@@ -50,13 +50,10 @@ CI bindings can render approved commands and configuration from the PR base SHA,
 [[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
 whole-value JSON operators. The gate derives at most 16 candidate pairs per
 binding and compares the observed digests with those candidates.
-[[crates/policy-cli/src/gate/native.rs#NativePolicy#validate_contextual_bindings]]
-rejects duplicate binding IDs in a check using contextual bindings.
 The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
 incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
-It refuses caret notation in paths because `gh` rewrites control characters to it.
-[[crates/policy-cli/src/gate/github.rs#verify_tree_ids]] recomputes each Git tree
-ID to reject entries altered in transit.
+It refuses caret notation in paths because `gh` rewrites control characters to it,
+and the replacement character because it may stand for undecodable path bytes.
 [[crates/policy-cli/src/gate/native.rs#NativePolicy#expected]] checks the subject
 inventory digest when a binding uses that source. Only those checks need
 the recursive tree observation.
@@ -94,10 +91,10 @@ keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
 checks contextual readiness and fixed-binding compatibility.
 [[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
 compares the tree reconstruction with Git's raw output.
-[[crates/policy-cli/src/gate/tests/contextual.rs#a_path_rewritten_by_the_transport_is_unknown]]
+[[crates/policy-cli/src/gate/tests/contextual.rs#paths_that_may_be_rewritten_control_characters_are_unknown]]
 keeps caret-notation paths unknown and other caret names usable.
-[[crates/policy-cli/src/gate/tests/contextual.rs#tree_entries_that_do_not_match_their_tree_id_are_unknown]]
-keeps evidence for altered tree entries from passing.
+[[crates/policy-cli/src/gate/tests/contextual.rs#duplicate_binding_ids_in_a_selected_check_are_unknown]]
+keeps a check with repeated binding IDs from passing.
 [[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
 keeps a tree read refused by the transport's size limit unknown.
 

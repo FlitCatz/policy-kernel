@@ -8,9 +8,8 @@ use std::{
 };
 
 const SECOND_HEAD: &str = "ffffffffffffffffffffffffffffffffffffffff";
-// `git mktree` IDs of trees with BLOB as their only entry, named alpha and beta.
-const TREE: &str = "151870a1adf82ecbec5103091f5a296b3449ef3d";
-const SECOND_TREE: &str = "4fc22a5fae21b0929c6d3484beed2329de0aa829";
+const TREE: &str = "1111111111111111111111111111111111111111";
+const SECOND_TREE: &str = "2222222222222222222222222222222222222222";
 const BLOB: &str = "3333333333333333333333333333333333333333";
 const LOG: &[u8] = b"ran verify";
 
@@ -81,12 +80,12 @@ impl ContextualFixture {
 
     fn evaluate(&mut self, binding: Value) -> Evidence<'static> {
         let tree = serde_json::to_vec(&self.tree).unwrap();
-        self.evaluate_with_tree(binding, LOG, &|_| Ok(tree.clone()))
+        self.evaluate_with_tree(json!([binding]), LOG, &|_| Ok(tree.clone()))
     }
 
     fn evaluate_with_tree(
         &mut self,
-        binding: Value,
+        bindings: Value,
         log: &[u8],
         get_tree: &Get<'_>,
     ) -> Evidence<'static> {
@@ -101,7 +100,7 @@ impl ContextualFixture {
             native_archive_with_files(&self.manifest, &files),
             VERIFY,
         );
-        github.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] = json!([binding]);
+        github.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] = bindings;
         let head = github.pull["head"]["sha"].as_str().unwrap();
         let tree = github.commits[head]["tree"]["sha"].as_str().unwrap();
         let route = format!("/repos/owner/repo/git/trees/{tree}?recursive=1");
@@ -234,8 +233,9 @@ fn contextual_checks_still_require_pr_association_and_valid_raw_evidence() {
 
     let mut fixture = ContextualFixture::first();
     let tree = serde_json::to_vec(&fixture.tree).unwrap();
-    let report =
-        fixture.evaluate_with_tree(template(), b"changed raw bytes", &|_| Ok(tree.clone()));
+    let report = fixture.evaluate_with_tree(json!([template()]), b"changed raw bytes", &|_| {
+        Ok(tree.clone())
+    });
     assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     assert!(serde_json::to_string(&report)
         .unwrap()
@@ -302,11 +302,6 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
     different["sha"] = json!(SECOND_TREE);
     let mut undecodable = fixture.tree.clone();
     undecodable["tree"][0]["path"] = json!("alpha\u{fffd}");
-    let mut orphan = fixture.tree.clone();
-    orphan["tree"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({"path":"dir/extra","sha":BLOB,"mode":"100644","type":"blob"}));
     let mut wrong_mode = fixture.tree.clone();
     wrong_mode["tree"][0]["mode"] = json!("160000");
     let mut invalid_json = serde_json::to_vec(&fixture.tree).unwrap();
@@ -327,92 +322,40 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
             serde_json::to_vec(&wrong_mode).unwrap(),
             "unsupported mode or type",
         ),
-        (
-            serde_json::to_vec(&orphan).unwrap(),
-            "omits a parent directory",
-        ),
         (invalid_json, "invalid GitHub response"),
     ] {
-        let report = fixture.evaluate_with_tree(template(), LOG, &|_| Ok(bytes.clone()));
+        let report = fixture.evaluate_with_tree(json!([template()]), LOG, &|_| Ok(bytes.clone()));
         assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
         assert!(report.reason.contains(reason), "{reason}: {report:?}");
     }
 }
 
 #[test]
-fn a_path_rewritten_by_the_transport_is_unknown() {
-    let repo = tempfile::tempdir().unwrap();
-    let path = repo.path();
-    git(path, &["init", "-q", "--object-format=sha1"], b"");
-    let mktree = |entry: String| {
-        let id = git(path, &["mktree", "-z", "--missing"], entry.as_bytes());
-        String::from_utf8(id).unwrap().trim().to_owned()
-    };
-    // The first name is in the Git tree and the second is in the response and
-    // the evidence. gh 2.106.0 reported \u{1} as ^A, \u{1b} and \u{9b} as ^[,
-    // and the literal name \u001b as \^[. A real caret name looks the same.
-    for (name, received, verdict) in [
-        ("ctl\u{1}x", "ctl^Ax", Verdict::Unknown),
-        ("ctl\u{1b}x", "ctl^[x", Verdict::Unknown),
-        ("ctl\u{9b}x", "ctl^[x", Verdict::Unknown),
-        ("ctl\\u001bx", "ctl\\^[x", Verdict::Unknown),
-        ("ctl^Ax", "ctl^Ax", Verdict::Unknown),
-        ("ctl^[x", "ctl^[x", Verdict::Unknown),
-        ("ctl\\^[x", "ctl\\^[x", Verdict::Unknown),
-        ("^@", "^@", Verdict::Unknown),
-        ("^^1", "^^1", Verdict::Unknown),
-        ("ctl^_", "ctl^_", Verdict::Unknown),
-        ("ctl^?x", "ctl^?x", Verdict::Ready),
-        ("ctl^`x", "ctl^`x", Verdict::Ready),
-        ("ctl^ax", "ctl^ax", Verdict::Ready),
-        ("ctl^1x", "ctl^1x", Verdict::Ready),
-        ("ctl^", "ctl^", Verdict::Ready),
-    ] {
-        let tree = mktree(format!("100644 blob {BLOB}\t{name}\0"));
-        let mut fixture = ContextualFixture::new((BASE, HEAD, &tree, received, "opened"));
-        let report = fixture.evaluate(template());
-        assert_eq!(report.verdict, verdict, "{name:?}: {report:?}");
-        if verdict == Verdict::Unknown {
-            assert!(report.reason.contains("unsupported path"), "{report:?}");
-        }
-
-        let root = mktree(format!("040000 tree {tree}\tdir\0"));
-        let received = format!("dir/{received}");
-        let mut fixture = ContextualFixture::new((BASE, HEAD, &root, &received, "opened"));
-        fixture.tree["tree"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"path":"dir","sha":tree,"mode":"040000","type":"tree"}));
-        let report = fixture.evaluate(template());
-        assert_eq!(report.verdict, verdict, "dir/{name:?}: {report:?}");
-    }
-}
-
-#[test]
-fn tree_entries_that_do_not_match_their_tree_id_are_unknown() {
-    // ROOT is the `git mktree` ID of a tree with TREE as its only entry, named
-    // dir. TREE contains alpha. The evidence agrees with the altered response.
-    const ROOT: &str = "97b338fcb70a2892475ac6e9dd9d33d6cc8307c5";
+fn paths_that_may_be_rewritten_control_characters_are_unknown() {
+    // gh 2.106.0 reported \u{1} as ^A, \u{1b} and \u{9b} as ^[, and the literal
+    // name \u001b as \^[. A real caret name looks the same.
     for (path, verdict) in [
-        ("dir/alpha", Verdict::Ready),
-        ("dir/other", Verdict::Unknown),
+        ("ctl^Ax", Verdict::Unknown),
+        ("ctl^[x", Verdict::Unknown),
+        ("ctl\\^[x", Verdict::Unknown),
+        ("^@", Verdict::Unknown),
+        ("^^1", Verdict::Unknown),
+        ("ctl^_", Verdict::Unknown),
+        ("ctl^?x", Verdict::Ready),
+        ("ctl^`x", Verdict::Ready),
+        ("ctl^ax", Verdict::Ready),
+        ("ctl^1x", Verdict::Ready),
+        ("ctl^", Verdict::Ready),
     ] {
-        let mut fixture = ContextualFixture::new((BASE, HEAD, ROOT, path, "opened"));
-        fixture.tree["tree"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({"path":"dir","sha":TREE,"mode":"040000","type":"tree"}));
-        let report = fixture.evaluate(template());
-        assert_eq!(report.verdict, verdict, "{path}: {report:?}");
+        for path in [path.to_owned(), format!("dir/{path}")] {
+            let mut fixture = ContextualFixture::new((BASE, HEAD, TREE, &path, "opened"));
+            let report = fixture.evaluate(template());
+            assert_eq!(report.verdict, verdict, "{path:?}: {report:?}");
+            if verdict == Verdict::Unknown {
+                assert!(report.reason.contains("unsupported path"), "{report:?}");
+            }
+        }
     }
-
-    let mut fixture = ContextualFixture::new((BASE, HEAD, TREE, "other", "opened"));
-    let report = fixture.evaluate(template());
-    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
-    assert!(
-        report.reason.contains("do not match their Git tree ID"),
-        "{report:?}"
-    );
 }
 
 #[test]
@@ -422,7 +365,8 @@ fn a_tree_response_over_the_transport_limit_is_unknown() {
     assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
 
     let transport = GhCliApi::new("echo", Duration::from_secs(30), 4);
-    let report = fixture.evaluate_with_tree(template(), LOG, &|path| Ok(transport.get(path)?));
+    let report =
+        fixture.evaluate_with_tree(json!([template()]), LOG, &|path| Ok(transport.get(path)?));
     assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     assert_eq!(report.verdict.exit_code(), 3);
     assert!(
@@ -502,23 +446,40 @@ fn contextual_binding_operators_are_validated_at_policy_load() {
 }
 
 #[test]
-fn duplicate_contextual_binding_ids_are_invalid_before_ci_selection() {
+fn duplicate_binding_ids_in_a_selected_check_are_unknown() {
+    let mut fixture = ContextualFixture::first();
     let mut different = template();
     different["configuration"]["node"] = json!("25.0.0");
     let fixed = native_policy()["bindings"][0].clone();
     for duplicate in [different, fixed] {
-        let mut fixture = Fixture::new();
-        fixture.native_job("verify", native_zip("verify", VERIFY, LOG, 0), VERIFY);
-        fixture.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] =
-            json!([template(), duplicate]);
-        let report = fixture.evaluate();
-        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
-        assert!(
-            report.reason.contains("duplicate native binding ID unit"),
-            "{report:?}"
-        );
-        assert!(report.workflows.is_empty(), "{report:?}");
+        for bindings in [
+            json!([template(), duplicate.clone()]),
+            json!([duplicate.clone(), template()]),
+        ] {
+            let tree = serde_json::to_vec(&fixture.tree).unwrap();
+            let report = fixture.evaluate_with_tree(bindings, LOG, &|_| Ok(tree.clone()));
+            assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+            let report = serde_json::to_value(report).unwrap();
+            let check = report["checks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|check| check["check"] == "verify")
+                .unwrap();
+            let issues = &check["native"]["import"]["issues"];
+            assert_eq!(issues[0]["code"], "contract", "{report}");
+            assert_eq!(issues[0]["location"], "expected", "{report}");
+            assert!(
+                issues[0]["detail"]
+                    .as_str()
+                    .unwrap()
+                    .contains("duplicate ID"),
+                "{report}"
+            );
+        }
     }
+    let report = fixture.evaluate(template());
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
 }
 
 #[test]

@@ -217,19 +217,18 @@ command and configuration pairs across all its choices. The observed digests
 must match one of those pairs. For an event action, this shows that the
 recorded value is permitted by that policy. Unknown sources, unknown `$` keys,
 empty lists and oversized candidate sets are gate policy errors.
-When a check uses contextual bindings, each of its binding IDs must be unique.
 
 When a check uses `source_inventory`, the gate also requires
 `subject.source.source_inventory_digest` in the manifest to equal the digest
 it computes from the recursive GitHub head tree response. A truncated,
 mismatched, malformed, ambiguous, or over-8-MiB response yields `unknown`.
-Paths must be representable as UTF-8 without the replacement character.
-A path that contains `^` followed by a byte from `@` to `_` (0x40 to 0x5f), such
-as `a^Ax`, also yields `unknown`: `gh` prints control characters in that caret
-notation, so the gate cannot tell which path the tree contains. The gate
-recomputes every Git tree ID from the entries it received, so any other path
-altered in transit yields `unknown`. Fixed bindings and contextual bindings that
-use only PR SHAs can be evaluated without the recursive tree API.
+A path that contains the replacement character (U+FFFD) also yields `unknown`,
+because it may stand for path bytes that are not valid UTF-8. So does a path that
+contains `^` followed by a byte from `@` to `_` (0x40 to 0x5f), such as `a^Ax`:
+`gh` prints control characters in that caret notation, so the gate cannot tell
+whether the tree contains that text or a control character. Fixed bindings and
+contextual bindings that use only PR SHAs can be evaluated without the recursive
+tree API.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the

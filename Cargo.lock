@@ -878,7 +878,6 @@ dependencies = [
  "clap",
  "flate2",
  "github-adapter",
- "hex",
  "policy-contracts",
  "policy-core",
  "policy-local-attest",
@@ -888,7 +887,6 @@ dependencies = [
  "rawzip",
  "serde",
  "serde_json",
- "sha1",
  "tempfile",
  "yaml-rust2",
 ]
@@ -1369,17 +1367,6 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
-]
-
-[[package]]
-name = "sha1"
-version = "0.10.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
-dependencies = [
- "cfg-if",
- "cpufeatures",
- "digest",
 ]
 
 [[package]]

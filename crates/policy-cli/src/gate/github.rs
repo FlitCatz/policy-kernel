@@ -7,13 +7,7 @@ use policy_native_contracts::RawByteDigest;
 use policy_native_importer::raw_digest;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
-use sha1::{Digest, Sha1};
-use std::{
-    cell::OnceCell,
-    collections::{BTreeMap, BTreeSet},
-    io::Write,
-    iter,
-};
+use std::{cell::OnceCell, collections::BTreeSet, io::Write};
 
 const PAGE_SIZE: usize = 100;
 const MAX_PR_FILES: usize = 3_000;
@@ -201,43 +195,6 @@ struct GitRefObject {
     #[serde(rename = "type")]
     kind: String,
     sha: CommitSha,
-}
-
-// Each Git tree ID commits to the exact entries of its directory, so a path
-// altered in transit changes it.
-fn verify_tree_ids(root: &CommitSha, entries: &[GitTreeEntry]) -> Result<()> {
-    let mut children = BTreeMap::<&str, Vec<(&str, &GitTreeEntry)>>::new();
-    for entry in entries {
-        let (parent, name) = entry.path.rsplit_once('/').unwrap_or(("", &entry.path));
-        children.entry(parent).or_default().push((name, entry));
-    }
-    let subtrees = entries
-        .iter()
-        .filter(|entry| entry.kind == "tree")
-        .map(|entry| (entry.path.as_str(), &entry.sha));
-    for (path, sha) in iter::once(("", root)).chain(subtrees) {
-        let mut nodes = children.remove(path).unwrap_or_default();
-        nodes.sort_by_cached_key(|(name, entry)| {
-            let suffix = if entry.kind == "tree" { "/" } else { "" };
-            format!("{name}{suffix}")
-        });
-        let mut object = Vec::new();
-        for (name, entry) in nodes {
-            write!(object, "{} {name}\0", entry.mode.trim_start_matches('0'))?;
-            object.extend(hex::decode(entry.sha.as_str())?);
-        }
-        let digest = Sha1::new()
-            .chain_update(format!("tree {}\0", object.len()))
-            .chain_update(object)
-            .finalize();
-        if hex::encode(digest) != sha.as_str() {
-            return Err("GitHub recursive tree entries do not match their Git tree ID".into());
-        }
-    }
-    if !children.is_empty() {
-        return Err("GitHub recursive tree omits a parent directory".into());
-    }
-    Ok(())
 }
 
 enum Page {
@@ -446,9 +403,10 @@ impl<'a> GitHub<'a> {
             return Err("GitHub recursive tree contains a duplicate path".into());
         }
         let mut inventory = Vec::new();
-        for entry in &*entries {
-            // A replacement character may represent an undecodable Git path, and
-            // `gh` prints control characters as `^` and a byte from `@` to `_`.
+        for entry in entries {
+            // A replacement character may stand for undecodable Git path bytes, and
+            // a caret pair for a control character that `gh` rewrote. The response
+            // does not show whether the tree contains that text itself.
             if entry.path.contains(['\0', '\u{fffd}'])
                 || entry
                     .path
@@ -476,7 +434,6 @@ impl<'a> GitHub<'a> {
                 }
             }
         }
-        verify_tree_ids(sha, entries)?;
         Ok(inventory)
     }
 

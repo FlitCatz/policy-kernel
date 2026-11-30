@@ -70,21 +70,6 @@ impl NativePolicy {
             .any(|binding| matches!(binding, Binding::Contextual(_)))
     }
 
-    pub fn validate_contextual_bindings(&self) -> Result<()> {
-        if self.uses_contextual_bindings() {
-            let mut ids = BTreeSet::new();
-            for binding in self.bindings.as_slice() {
-                let id = binding.id();
-                if !ids.insert(id) {
-                    return Err(
-                        format!("gate policy contains duplicate native binding ID {id}").into(),
-                    );
-                }
-            }
-        }
-        Ok(())
-    }
-
     pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
         self.bindings
             .as_slice()

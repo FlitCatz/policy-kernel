@@ -536,7 +536,6 @@ impl GatePolicy {
                 return Err("gate policy contains a duplicate check ID or workflow job".into());
             }
             if let Source::Native(native) = &check.source {
-                native.validate_contextual_bindings()?;
                 let key = native.artifact_key(&check.id);
                 if !valid_key(key) || !native_artifacts.insert((&check.workflow, key)) {
                     return Err(
