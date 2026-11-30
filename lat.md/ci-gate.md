@@ -32,9 +32,9 @@ link could replace at checkout. For producers these are the literal segments
 before the first wildcard segment. A wildcard-first pattern has none.
 The producer rule reuses the ASCII glob syntax in
 [[crates/policy-core/src/scope.rs#first_matching_path]]. The v5 scope rules keep
-their case-sensitive matching. A supplied list must be nonempty, contain only
-valid patterns, and cover indirect inputs such as configuration, lock files,
-and scripts the producer loads.
+their case-sensitive matching. A supplied list must be nonempty and every pattern
+must be valid. The gate does not discover indirect inputs such as configuration,
+lock files, and scripts the producer loads, so the policy author lists them.
 
 [[crates/policy-cli/src/gate/tests.rs#protected_producer_paths_ignore_case]] and
 [[crates/policy-cli/src/gate/tests.rs#workflow_and_action_change_guards_ignore_case]]
