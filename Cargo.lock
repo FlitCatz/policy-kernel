@@ -861,6 +861,7 @@ dependencies = [
  "policy-contracts",
  "policy-core",
  "policy-native-verifier",
+ "policy-sshsig",
  "rustix",
  "serde",
  "serde_json",
@@ -879,6 +880,7 @@ dependencies = [
  "github-adapter",
  "policy-contracts",
  "policy-core",
+ "policy-local-attest",
  "policy-native-contracts",
  "policy-native-importer",
  "policy-native-verifier",
@@ -924,7 +926,9 @@ dependencies = [
  "policy-core",
  "policy-native-importer",
  "policy-native-verifier",
+ "policy-sshsig",
  "rustix",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -989,6 +993,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror",
+]
+
+[[package]]
+name = "policy-sshsig"
+version = "0.1.6"
+dependencies = [
+ "base64",
+ "policy-contracts",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

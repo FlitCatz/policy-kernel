@@ -12,7 +12,9 @@ policy-contracts = { path = "../policy-contracts" }
 policy-core = { path = "../policy-core" }
 policy-native-importer = { path = "../policy-native-importer" }
 policy-native-verifier = { path = "../policy-native-verifier" }
+policy-sshsig = { path = "../policy-sshsig" }
 rustix = { workspace = true, features = ["termios"] }
+serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 

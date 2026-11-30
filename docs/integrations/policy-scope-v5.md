@@ -71,7 +71,7 @@ the required evidence. `policy-cli evaluate-pre FILE` runs the existing advisory
 entry point with the v5 input. It exits 0 for readiness, 2 for blocked, 3 for
 inconclusive and 64 for invalid input. Native `evaluate-scope` accepts an
 independently approved `ExpectedScopeV1`. The
-[advisory CI gate](ci-gate.md) resolves its required CI checks from the same v5
+[advisory PR gate](ci-gate.md) resolves its required checks from the same v5
 rules using the policy at the tip of the PR's base branch, changed files and labels.
 
 Policies v1 through v4 retain their existing bytes, digests and verdicts.

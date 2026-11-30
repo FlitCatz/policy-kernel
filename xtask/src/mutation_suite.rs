@@ -59,6 +59,7 @@ fn select(root: &Path, generated: &[Value], scope: &str) -> Result<(Vec<Value>, 
         let belongs = match scope {
             "core" => original["package"] == "policy-core",
             "controller" => original["file"] == "crates/policy-ci/src/controller.rs",
+            "sshsig" => original["package"] == "policy-sshsig",
             "workflow-source" => false,
             _ => return Err("unsupported mutation scope".into()),
         };
@@ -96,6 +97,7 @@ fn args(scope: &str) -> Result<Vec<String>> {
             None,
         ),
         "controller" => ("policy-ci", &["controller"], None),
+        "sshsig" => ("policy-sshsig", &["lib"], None),
         "workflow-source" => ("policy-ci", &["main"], Some("workflow_source_matches")),
         _ => return Err("unsupported mutation scope".into()),
     };
@@ -292,15 +294,13 @@ fn phases(root: &Path, output: &Path, package: &str, label: &str) -> Result<(Str
     Ok(("Success".into(), results))
 }
 fn replacements(root: &Path, output: &Path, scope: &str, repairs: &[Value]) -> Result<()> {
-    if repairs.is_empty() {
+    let Some(first) = repairs.first() else {
         return Ok(());
-    }
-    fs::create_dir_all(output).map_err(|e| e.to_string())?;
-    let package = if scope == "core" {
-        "policy-core"
-    } else {
-        "policy-ci"
     };
+    fs::create_dir_all(output).map_err(|e| e.to_string())?;
+    let package = first["original"]["package"]
+        .as_str()
+        .ok_or("missing repair package")?;
     let (baseline, phases) = phases(root, output, package, "baseline")?;
     let mut outcomes =
         vec![json!({"scenario":"Baseline","summary":baseline,"phase_results":phases})];
@@ -433,7 +433,7 @@ pub fn run(root: &Path, output: &Path, only_repairs: bool) -> Result<()> {
         &output.join("contract.json"),
         &serde_json::from_str(CONTRACT).map_err(|e| e.to_string())?,
     )?;
-    for scope in ["core", "controller", "workflow-source"] {
+    for scope in ["core", "controller", "sshsig", "workflow-source"] {
         let directory = output.join(scope);
         fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
         let inventory = generated(scratch.path(), scope)?;
@@ -614,7 +614,7 @@ pub fn check(root: &Path, output: &Path) -> Result<()> {
         &load(&output.join("source-manifest.json"))?,
         &snapshot(root, None)?,
     )?;
-    for scope in ["core", "controller", "workflow-source"] {
+    for scope in ["core", "controller", "sshsig", "workflow-source"] {
         check_scope(root, &output.join(scope), scope)?;
     }
     println!("complete mutation suite passed; all selected native and replacement mutants caught");
@@ -651,13 +651,20 @@ mod tests {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|r| (r["original"]["package"] == "policy-core") == (scope == "core"))
+            .filter(|r| {
+                r["original"]["package"]
+                    == match scope {
+                        "core" => "policy-core",
+                        "controller" => "policy-ci",
+                        _ => "policy-sshsig",
+                    }
+            })
             .map(|r| r["original"].clone())
             .collect()
     }
     #[test]
     fn every_generator_repair_is_exact_and_preserves_ordinary_mutants() {
-        for scope in ["core", "controller"] {
+        for scope in ["core", "controller", "sshsig"] {
             let mut generated = originals(scope);
             let mut ordinary = generated[0].clone();
             ordinary["name"] = Value::from("ordinary viable mutation");

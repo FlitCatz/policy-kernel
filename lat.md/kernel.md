@@ -263,10 +263,10 @@ Authentication [[crates/policy-ci/src/controller.rs#produce]]; producer payload 
 The v3 policy governs quorum. Controller configuration must mirror the policy
 minimum with a floor of two approving providers; mismatches fail before issuance.
 
-Schema-2 [[crates/policy-ci/src/controller.rs#local_registry]] restricts runner keys
-and rejects no-touch options. [[crates/policy-ci/src/controller.rs#local_signature_presence]]
-requires the signed FIDO presence bit; [[crates/policy-ci/src/controller.rs#verify_local]]
-uses bounded OpenSSH verification. [[crates/policy-ci/src/controller.rs#local_evidence]]
+Schema-2 [[crates/policy-ci/src/controller.rs#local_registry]] reads the owner's key
+files and [[crates/policy-ci/src/controller.rs#verify_local]] supplies the controller
+namespace and statement to [[kernel#Hardware signature rule]].
+[[crates/policy-ci/src/controller.rs#local_evidence]]
 checks GitHub bindings, approval digests, scope recomputation and controller-time
 freshness. [[crates/policy-ci/src/controller.rs#install_local]] replaces covered
 records and rebuilds adequacy; no review semantics change.
@@ -279,8 +279,8 @@ The [local controller suite](../crates/policy-ci/tests/support/local_controller.
 covers reconstruction, signatures/presence, runner policy, key options, replay,
 scope/digests, freshness and disjoint coverage. Independent cases pin each
 versioned configuration field, nonzero run intervals and local placeholders
-outside the CI freshness window. Parser tests pin the exact SSHSIG size limit
-and registry comment/blank-line handling. The
+outside the CI freshness window. Parser tests pin registry comment/blank-line
+handling. The
 [existing controller suite](../crates/policy-ci/tests/support/controller.rs)
 also pins v1 signing bytes and byte-identical output without local evidence.
 The [[crates/policy-ci/tests/support/attester_e2e.rs#issued_attestations_reach_ci_and_respect_required_paths]]
@@ -351,6 +351,24 @@ Negative fixtures [[crates/project-verification/tests/generated_files.rs#rejects
 native proof [[acceptance/tests/native_generated_files.rs#mapperly_files_are_generated_and_read_by_architecture_test]].
 See [contract and limits](../docs/integrations/consumer-schema3.md#compiler-generated-files-p2) and [[status]].
 
+## Hardware signature rule
+
+One crate owns the registered-key and SSHSIG trust rule used by the controller and the advisory gate. Callers keep their namespace, statement and registry source.
+
+[[crates/policy-sshsig/src/lib.rs#RegisteredKey#parse]] accepts one exact principal
+with a direct, complete hardware key and refuses no-touch and certificate-authority
+options. [[crates/policy-sshsig/src/lib.rs#require_distinct]] refuses shared keys and
+repeated runners. [[crates/policy-sshsig/src/lib.rs#require_user_presence]] binds the
+key and namespace and requires the signed presence flag before
+[[crates/policy-sshsig/src/lib.rs#RegisteredKey#verify]] runs OpenSSH in a clean UTC
+environment. [[crates/policy-sshsig/src/lib.rs#bounded_crypto]] applies the ten-second
+bound, also used for OpenSSL.
+
+Tests [[crates/policy-sshsig/tests/verify.rs#registered_hardware_signature_verifies_and_changed_payload_does_not]],
+time format [[crates/policy-sshsig/tests/verify.rs#verifier_receives_the_openssh_8_9_time_format_in_a_clean_utc_environment]]
+and bound [[crates/policy-sshsig/tests/verify.rs#verifier_that_never_finishes_is_stopped_after_ten_seconds]]
+need no device.
+
 ## Mutation gate
 
 Authorization modules, including sensor evaluation, must have every selected mutant built and caught; typed replacements stand in for uncompilable generator forms.
@@ -359,7 +377,7 @@ Scope and result validation [[xtask/src/verification.rs#mutation_scope]]; the co
 The trust iterator's generated `Default` forms cannot construct `TrustClass`;
 explicit CI-grade replacements test bypassing supplied trust assertions instead.
 Ordinary viable iterator mutations stay in the generated selection.
-Local-key, registry and reconstructed-evidence return types also have no `Default`;
+Registered-key, local-key, registry and reconstructed-evidence return types also have no `Default`;
 their exact replacements reject valid local input. Controller source hashes and
 shifted repair spans bind these checks to the current implementation.
 

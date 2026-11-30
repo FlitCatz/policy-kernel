@@ -14,6 +14,7 @@ path = "src/main.rs"
 policy-contracts = { path = "../policy-contracts" }
 policy-core = { path = "../policy-core" }
 policy-native-verifier = { path = "../policy-native-verifier" }
+policy-sshsig = { path = "../policy-sshsig" }
 base64 = "0.23.1"
 github-adapter = { path = "../github-adapter" }
 serde.workspace = true
