@@ -13,7 +13,7 @@ use policy_native_contracts::{
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 use serde::{de::DeserializeOwned, Deserialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
@@ -275,15 +275,7 @@ fn approval_digest(
             Ok(template.document().clone())
         })
         .collect::<Result<Vec<Value>>>()?;
-    Ok(canonical_local_digest(
-        LocalDigestRole::ScopeTemplate,
-        &json!({
-            "requirements": expected.requirements,
-            "observations": observations,
-            "maximum_age_seconds": expected.bindings.maximum_age_seconds,
-            "mode": expected.bindings.mode,
-        }),
-    )?)
+    Ok(expected.template_digest_with(&observations)?)
 }
 
 /// Name the first part of `check` that the signed scope does not cover.

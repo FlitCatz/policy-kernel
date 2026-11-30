@@ -245,7 +245,10 @@ reuses the native envelope encoder with separate local roles, preserving all
 existing schemas and digests.
 [[crates/policy-native-contracts/src/attestation.rs#ExpectedScopeV1#template_digest]]
 covers requirements, observation bindings, maximum age and mode, excluding
-subject and evaluation time. Standalone ratchet baselines remain outside scope;
+subject and evaluation time. The projection lives in
+[[crates/policy-native-contracts/src/attestation.rs#ExpectedScopeV1#template_digest_with]],
+which [[ci-gate#Signed local evidence]] calls with named-source observations.
+Standalone ratchet baselines remain outside scope;
 future scope integration must bind them into the approval template.
 The [contract reference](../docs/integrations/native-contracts-v1.md#local-runner-attestation-contracts)
 defines the projection and authentication boundary.
@@ -256,6 +259,7 @@ Synthetic vectors pin local and existing document digests, preserve original sch
 
 Schemas/corpus [[crates/policy-native-contracts/tests/attestation.rs#attestation_schemas_and_corpus_enforce_wire_and_relational_contracts]];
 template [[crates/policy-native-contracts/tests/attestation.rs#template_digest_excludes_subject_and_clock_but_binds_all_approval_fields]];
+supplied observations [[crates/policy-native-contracts/tests/attestation.rs#template_digest_with_projects_the_supplied_observations]];
 digests [[crates/policy-native-contracts/tests/attestation.rs#canonical_vectors_pin_new_and_existing_document_digests]];
 direct callers/signing bytes [[crates/policy-native-contracts/tests/attestation.rs#direct_call_validation_and_canonical_signing_bytes_preserve_the_boundary]].
 

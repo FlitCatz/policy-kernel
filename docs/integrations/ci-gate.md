@@ -95,10 +95,11 @@ local scope covers. Other required checks keep their CI source. A single
 signed run can cover all selected checks from that list. A listed check is
 ready only when the signed expected scope contains each of its declared native
 requirements, observation rules, and command, configuration and parser bindings.
-Every check listed in `local_attestation.checks` requires fixed
-`ObservationBindingV1` entries. Contextual bindings on a listed check make
-the gate policy invalid, including when CI would be required for that PR.
-The approved requirements-file digest must match. A signed exemption whose
+A check listed in `local_attestation.checks` can use fixed
+`ObservationBindingV1` entries and [contextual bindings](#contextual-bindings).
+The contextual binding ID rule below applies to the gate policy as a whole. A
+violation makes the policy invalid, including when CI would be required for
+that PR. The approved requirements-file digest must match. A signed exemption whose
 `scope` names one of the check's requirement or observation IDs must also
 appear in the check's declared exemptions. An uncovered check yields
 `unknown` with a reason identifying the mismatch.
@@ -138,10 +139,12 @@ its existing digest. The signature still covers the scope with its filled-in
 bindings. If the template lacks approval, the refusal includes the computed
 digest.
 
-Contextual binding IDs must be unique across the checks listed in
+Declare each contextual binding ID once across all checks listed in
 `local_attestation.checks`, including checks outside the current PR's scope.
-A contextual ID also cannot be a fixed binding ID in those checks. Local
-`pull_base_sha` uses the current base branch tip, which must equal the signed
+A second declaration of the ID is a gate policy error even if its template is
+identical. A contextual ID also cannot be a fixed binding ID in those checks.
+
+Local `pull_base_sha` uses the current base branch tip, which must equal the signed
 base. When a signed scope uses `source_inventory`, its
 `subject.source_inventory_digest` must match the inventory recomputed from
 the GitHub PR head tree. The gate uses the same recursive tree validation as

@@ -42,10 +42,19 @@ pub fn canonical_local_digest<T: Serialize>(
 impl ExpectedScopeV1 {
     /// Approval identity excluding the source subject and evaluation clock.
     pub fn template_digest(&self) -> Result<LocalDigest, policy_core::CanonicalError> {
+        self.template_digest_with(self.bindings.observations.as_slice())
+    }
+
+    /// Approval identity with `observations` in place of the scope's filled bindings.
+    /// Callers must check the observations against those bindings; this does not validate them.
+    pub fn template_digest_with<T: Serialize>(
+        &self,
+        observations: &[T],
+    ) -> Result<LocalDigest, policy_core::CanonicalError> {
         #[derive(Serialize)]
-        struct Template<'a> {
+        struct Template<'a, T> {
             requirements: &'a RequirementsV1,
-            observations: &'a RequiredSet<ObservationBindingV1>,
+            observations: &'a [T],
             maximum_age_seconds: u64,
             mode: LocalMode,
         }
@@ -53,7 +62,7 @@ impl ExpectedScopeV1 {
             LocalDigestRole::ScopeTemplate,
             &Template {
                 requirements: &self.requirements,
-                observations: &self.bindings.observations,
+                observations,
                 maximum_age_seconds: self.bindings.maximum_age_seconds,
                 mode: self.bindings.mode,
             },

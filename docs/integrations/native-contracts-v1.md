@@ -219,6 +219,10 @@ bindings and time/mode policy. It excludes the entire source subject, document v
 `bindings.evaluated_at`; the enclosing digest retains `schema: policy_native_v1`.
 The full expected-scope digest still covers those excluded fields.
 
+`ExpectedScopeV1::template_digest_with(observations)` hashes the same projection
+with the supplied observations instead of `bindings.observations`. It does not
+validate them; its caller must check them against the filled bindings.
+
 The merged [ratchet contract](debt-ratchet-v1.md) stores approved/head allowances
 in standalone `RatchetRuleV1`, whose `digest()` covers both arrays. There is no
 ratchet baseline or rule digest in `ExpectedScopeV1`, its requirements or its

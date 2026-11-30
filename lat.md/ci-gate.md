@@ -68,7 +68,7 @@ describes the policy and report fields.
 
 ### Contextual bindings
 
-CI bindings can render approved commands and configuration from the PR base SHA, head SHA, and independently hashed head tree inventory. Fixed bindings use the existing native v1 digests.
+CI and signed local evidence can match commands and configuration rendered from the base SHA, head SHA, and recomputed head tree inventory. Fixed bindings use the existing native v1 digests.
 
 [[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
 whole-value JSON operators. The gate derives at most 16 candidate pairs per
@@ -164,9 +164,11 @@ exemptions to those requirements or observations. [[crates/policy-cli/src/gate/l
 matches each signed contextual binding against the base policy rendered with
 the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
-binding and the existing representation for each fixed binding. The signed
-digest still covers the filled scope. A contextual ID can appear only once
-across all locally listed checks and cannot also name a fixed binding.
+binding and the existing representation for each fixed binding. It uses the
+projection in [[native-contracts#Local-runner attestations]]. The signed
+digest still covers the filled scope. A contextual ID is declared once across
+all locally listed checks, even when a second template would be identical, and
+cannot also name a fixed binding.
 The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
