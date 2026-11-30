@@ -166,8 +166,8 @@ repository/head/tree/base/source/run bindings, approved scope-template identity,
 all input/result digests, satisfied scope recomputation and freshness at its own
 clock. Only covered sensors/executions use `local_runner_attested`; their
 adequacy is reconstructed from verified scopes. Other evidence retains the
-existing producer/observer authentication and class. The new internal dependency
-is `policy-ci` to `policy-native-verifier`, which exposes its typed contracts.
+existing producer/observer authentication and class. The
+[structure gates](integrations/structure-gates.md) list its internal dependencies.
 No report parser or contributor command execution enters the controller.
 
 Local cryptographic fixtures generate temporary software keys and synthetic

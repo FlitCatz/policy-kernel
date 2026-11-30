@@ -338,10 +338,10 @@ cargo test --locked -p policy-native-importer
 ## Native import command
 
 The Unix `policy-native-importer` binary calls `import_run` directly.
-The [GitHub Actions gate](ci-gate.md) shares that importer library.
+The [advisory PR gate](ci-gate.md) shares that importer library.
 `policy-cli evaluate-scope` still evaluates typed JSON, and the kernel verifier
-remains independent of the importer and report adapters. Both binaries ship in
-the release.
+remains independent of the importer and report adapters. See
+[pinned binary releases](#pinned-binary-releases).
 
 Keep the typed input documents outside the artifact-only run directory. Obtain
 the approved scope, run ID, scope ID and evaluation time independently of the
