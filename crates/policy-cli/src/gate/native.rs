@@ -50,6 +50,8 @@ pub(super) struct NativeEvidence {
     import: Option<ImportRecord>,
     evaluation: Option<LocalScopeResultV1>,
     observations: Vec<SensorId>,
+    #[serde(skip)]
+    pub participating_checks: BTreeSet<SensorId>,
 }
 
 pub(super) struct JobContext<'a> {
@@ -91,6 +93,7 @@ impl NativePolicy {
             import: None,
             evaluation: None,
             observations: vec![],
+            participating_checks: BTreeSet::new(),
         };
         let verdict = self.import(context, key, &mut details, members);
         evidence.native = Some(Rc::new(details));
@@ -186,7 +189,23 @@ impl NativePolicy {
         // checkout above are independently bound by GitHub, and the policy
         // supplies the approved commands, configurations and test requirements.
         let combined = if members.len() > 1 {
-            Some(self.active_scope(members, context, &run)?)
+            let observed = run
+                .observations
+                .iter()
+                .map(|observation| &observation.id)
+                .collect();
+            // Artifact contents can activate a whole check. They cannot deactivate a required check.
+            let active = members
+                .iter()
+                .filter(|member| member.participates(&observed));
+            evidence.participating_checks =
+                active.clone().map(|member| member.id.clone()).collect();
+            Some(self.active_scope(
+                active.map(|member| member.policy),
+                context,
+                subject,
+                &observed,
+            )?)
         } else {
             None
         };

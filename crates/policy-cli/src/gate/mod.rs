@@ -506,6 +506,7 @@ impl Evidence<'_> {
                     .filter_map(|member| match &member.source {
                         Source::Light => None,
                         Source::Native(policy) => Some(NativeMember {
+                            id: &member.id,
                             policy,
                             required: selected.contains(&member.id),
                         }),
@@ -524,7 +525,11 @@ impl Evidence<'_> {
             // A signed local run supplies its own report for a locally routed check.
             let other_members = members.iter().copied().filter(|member| {
                 member.id != check.id
-                    && (selected.contains(&member.id) || !self.required_checks.contains(&member.id))
+                    && (selected.contains(&member.id)
+                        || (!self.required_checks.contains(&member.id)
+                            && result.native.as_ref().is_some_and(|native| {
+                                native.participating_checks.contains(&member.id)
+                            })))
             });
             self.checks
                 .extend(

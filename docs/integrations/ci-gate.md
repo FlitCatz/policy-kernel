@@ -169,20 +169,25 @@ namespace withhold readiness.
 
 Checks that name the same workflow and job must all be native and use the
 same effective artifact key and `requirements.approved_file_digest`. Use
-distinct observation and requirement IDs across the whole group. Each check
-declares its own requirements and bindings.
+distinct observation, requirement, and binding IDs across the whole group.
+Each check's report selections, mapping selections, and requirement references
+must refer to observations and requirements declared by that check.
 
 When the scope selects a check for CI, the gate reads its shared job and
 verifies its artifact once. The checks selected for CI require all their
 declared observations. An unselected member joins in full when the artifact
 contains any of its declared observations. A missing observation for any
 participating member yields `unknown` with `MISSING_OBSERVATION` after successful
-import. An observation outside the group withholds readiness.
+import. An observation outside the group withholds readiness. The verifier
+checks the artifact's exclusions against the approved list and still evaluates
+every participating observation and requirement.
 
-The report lists the original scope in `required_checks`. Each member
-reported for the shared job has the same CI verdict and native diagnostics,
-even when it did not have to contribute observations. A check routed to a
-signed local run still requires coverage from its signed scope.
+The report lists the original scope in `required_checks`. Checks selected for
+CI and unselected members activated by observations share the same CI verdict
+and native diagnostics. An unselected member with no observed rule is omitted.
+A check routed to a signed local run still requires coverage from its signed
+scope and keeps its local report. Its observations in a shared CI artifact also
+activate its rules for that CI evaluation.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the

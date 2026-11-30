@@ -38,14 +38,16 @@ Native checks with the same workflow, job, artifact key, and approved file diges
 
 [[crates/policy-cli/src/gate/mod.rs#GatePolicy#validate]] checks job and artifact
 identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_group]]
-requires distinct observation and requirement IDs across members.
+requires distinct observation, requirement, and binding IDs across members
+and keeps references within each member.
 [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
 and bindings for selected CI checks and members with any observed rule. The
-verifier requires every active observation and refuses undeclared ones. Claim
-preparation omits a member's report or mapping selection only when that member
-declares the named observation and the run lacks it. Other selections reach
-[[crates/policy-native-importer/src/claims.rs#populate_claims]] for validation. The
-CI reports for the shared job use its common verdict and diagnostics. The
+verifier requires every active observation and refuses undeclared ones.
+Approved exclusions are checked as metadata and never waive active rules.
+Claim preparation omits selections for missing observations while retaining
+their rules for verification. Selected CI checks and activated unselected
+members share the CI verdict. Locally routed checks keep their signed-run
+reports. The
 [gate guide](../docs/integrations/ci-gate.md#native-checks-that-share-a-job)
 describes the policy and report fields.
 
@@ -81,14 +83,21 @@ keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
 [[crates/policy-cli/src/gate/tests.rs#selected_native_checks_share_one_job_evaluation]]
 checks one artifact download and the common verdict.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_checks_selected_and_observed_members_in_full]]
-checks required, absent, partial, failing and undeclared observations.
+checks required, absent, partial, failing and undeclared observations, and
+omits inactive members from the check report.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_mismatched_members_before_reading_ci]]
 checks policy rejection before evidence intake.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_prepares_claims_for_an_observed_suite]]
 checks raw report preparation for participating suites and missing observations.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_withholds_readiness_for_mistyped_suite_selections]]
-checks that report and mapping selections naming an undeclared observation yield unknown,
-alone or beside a valid selection.
+checks that undeclared report and mapping selections yield unknown at policy
+load, alone or beside a valid selection.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_references_at_policy_load]]
+checks that references stay inside each member.
+[[crates/policy-cli/src/gate/tests.rs#activating_an_optional_member_never_exempts_a_selected_member]]
+keeps a selected observation required when an activated member declares an overlapping exclusion.
+[[crates/policy-cli/src/gate/tests.rs#a_local_member_of_a_shared_job_still_requires_its_signed_run]]
+checks that artifact coverage cannot replace required local evidence.
 
 ## Signed local evidence
 
