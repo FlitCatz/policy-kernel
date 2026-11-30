@@ -74,6 +74,19 @@ controls which checks are required. The workflow-change rule withholds
 readiness when the PR edits any CI workflow or action, whether or not a
 required check uses it, because the evidence from that PR cannot be trusted.
 
+Set the optional top-level `protected_producer_paths` array in the gate policy
+to protect evidence producers, for example
+`"protected_producer_paths": ["tools/evidence/recorder.rs", "scripts/collect-*.sh"]`.
+Use repository-relative, case-sensitive patterns with ASCII letters, digits,
+`.`, `_`, `-` and `/`. A `*` matches within a path segment and a whole-segment
+`**` can match across directories. Omit the field to leave producer paths
+unconfigured. An empty array or invalid pattern yields `unknown` with a policy error.
+
+The gate uses the list at the tip of the PR's base branch. An addition,
+modification, deletion, or rename with either path matching the list yields
+`unknown` with the matching path in the reason. The same changed-file check
+applies before reading CI jobs or signed local runs.
+
 ## Signed local runs
 
 To use a registered local runner, the base policy must opt in with

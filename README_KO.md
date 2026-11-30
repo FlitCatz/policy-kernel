@@ -234,6 +234,8 @@ CI 근거를 평가하고, 대상 브랜치 정책이 허용하면 `--local-atte
 평가할 각 검사의 native 규칙과 바인딩을 포함해야 합니다.
 `ready`(0), `not ready`(2), `unknown`(3) 판정에 사용한
 근거 등급을 표시하고 상세 JSON을 기록합니다. 리뷰는 참고 정보로 표시합니다.
+대상 브랜치의 gate 정책에 `protected_producer_paths`를 설정하면 해당 패턴과
+일치하는 증거 생성 경로가 변경된 PR은 `unknown`으로 판정합니다.
 [Gate 정책 및 아티팩트 계약](docs/integrations/ci-gate.md)
 
 ## 워크스페이스 구성

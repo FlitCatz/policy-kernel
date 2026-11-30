@@ -229,6 +229,8 @@ each locally routed check's native rules and bindings under the same approved
 requirements file. It prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.
+Use `protected_producer_paths` in the base gate policy to make changes to
+matching evidence producer paths yield `unknown`.
 [Gate policy and artifact contract](docs/integrations/ci-gate.md)
 
 ## Workspace map
