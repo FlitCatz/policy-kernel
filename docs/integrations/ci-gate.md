@@ -43,9 +43,9 @@ reports review observations for reference.
 
 Each check has a unique `id`, an exact workflow file path under
 `.github/workflows/`, an exact `job` display name, and a `source`. IDs use ASCII
-letters, digits, hyphens and underscores. A workflow and job pair appears once.
-For matrix jobs, use the full display name. Path and label rules can require
-different checks. A rename contributes both paths.
+letters, digits, hyphens and underscores. For matrix jobs, use the full display
+name. Path and label rules can require different checks. A rename contributes
+both paths. A job can be bound to one light check or to one or more native checks.
 
 - `{"kind":"light"}` requires a completed successful job on the selected
   workflow attempt. The evidence record marks it as `light`.
@@ -150,12 +150,13 @@ statement and the class for each check. See [key registration and signing](local
 
 A native `source` provides the approved `requirements` (`RequirementsV1`)
 and `bindings`. Each binding is a fixed `ObservationBindingV1` or a
-[contextual binding](#contextual-bindings) rendered by the gate. Every native
-check requires its job's declared native scope. The artifact, importer and
+[contextual binding](#contextual-bindings) rendered by the gate. Every selected
+native check requires its declared native scope. The artifact, importer and
 verifier use the [native v1 contract](native-contracts-v1.md).
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
-  base policy defaults to the check ID. Keys must be unique within a workflow.
+  base policy defaults to the check ID. An artifact key can identify only one
+  job within a workflow.
 - The ZIP contains `run.json` at the root and raw files under `artifacts/`.
   `NativeRunV1.artifacts[].path` is relative to `artifacts/`.
 - Use `<GITHUB_RUN_ID>-<key>` for `subject.run_id` and `<key>` for
@@ -182,8 +183,40 @@ MiB. The importer checks raw hashes and recomputes report claims. The verifier
 applies the base policy's command, configuration, result and test bindings.
 Evidence from multiple jobs is evaluated together under distinct check IDs.
 An observation named `unit` in two different jobs remains two observations.
-Duplicate job, artifact, or observation identities within their namespace
-withhold readiness.
+Duplicate observed job, artifact, or observation identities within their
+namespace withhold readiness.
+
+### Native checks that share a job
+
+Checks that name the same workflow and job must all be native and use the
+same effective artifact key and `requirements.approved_file_digest`. Use
+distinct observation and requirement IDs across the whole group.
+Report selections must name observations declared by the same check. Mapping
+selections must name a requirement of the same check and a suite listed by that
+requirement. The gate refuses other selections when it loads the policy.
+
+Each member keeps its own binding expectations. After reading the shared CI
+evidence, the gate resolves the participating members' contextual bindings
+together, then validates the resolved native scopes. A participating member's
+requirements must refer only to its own observations. Otherwise, the verdict is
+`unknown`. Requirement references of a member that does not participate are not
+checked for that PR.
+
+When the scope selects a check for CI, the gate reads its shared job and
+verifies its artifact once. The checks selected for CI require all their
+declared observations. An unselected member joins in full when the artifact
+contains any of its declared observations. A missing observation for any
+participating member yields `unknown` with `MISSING_OBSERVATION` after successful
+import. An observation outside the group withholds readiness. The verifier
+checks the artifact's exclusions against the approved list and still evaluates
+every participating observation and requirement.
+
+The report lists the original scope in `required_checks`. Checks selected for
+CI and unselected members activated by observations share the same CI verdict
+and native diagnostics. An unselected member with no observed rule is omitted.
+A check routed to a signed local run still requires coverage from its signed
+scope and keeps its local report. Its observations in a shared CI artifact also
+activate its rules for that CI evaluation.
 
 ### Contextual bindings
 
@@ -223,7 +256,8 @@ must match one of those pairs. For an event action, this shows that the
 recorded value is permitted by that policy. Unknown sources, unknown `$` keys,
 empty lists and oversized candidate sets are gate policy errors.
 
-When a check uses `source_inventory`, the gate also requires
+When a check or a participating member of its shared job uses
+`source_inventory`, the gate also requires
 `subject.source.source_inventory_digest` in the manifest to equal the digest
 it computes from the recursive GitHub head tree response. A truncated,
 mismatched, malformed, ambiguous, or over-8-MiB response yields `unknown`.
@@ -231,9 +265,9 @@ A path that contains the replacement character (U+FFFD) also yields `unknown`,
 because it may stand for path bytes that are not valid UTF-8. So does a path that
 contains `^` followed by a byte from `@` to `_` (0x40 to 0x5f), such as `a^Ax`:
 `gh` prints control characters in that caret notation, so the gate cannot tell
-whether the tree contains that text or a control character. Fixed bindings and
-contextual bindings that use only PR SHAs can be evaluated without the recursive
-tree API.
+whether the tree contains that text or a control character. A job whose
+participating checks use only fixed bindings and contextual bindings on PR SHAs
+can be evaluated without the recursive tree API.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the

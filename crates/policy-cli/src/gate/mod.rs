@@ -9,7 +9,7 @@ mod tests;
 use github::{Get, GitHub, Job, Pull, Review, Run};
 use github_adapter::GhCliApi;
 use local::{LocalPolicy, LocalRequest};
-use native::{JobContext, NativeEvidence, NativePolicy};
+use native::{JobContext, NativeEvidence, NativeMember, NativePolicy};
 use policy_contracts::{
     CommitSha, PolicySnapshot, SensorDefinition, SensorId, SensorProfile, SensorResultRequirement,
     Sha256Digest, TestAdequacyPolicy, TrustClass, UtcTimestamp,
@@ -23,6 +23,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io::{self, Write},
     path::Path,
+    rc::Rc,
     time::{Duration, SystemTime},
 };
 
@@ -64,6 +65,19 @@ struct Check {
 enum Source {
     Light,
     Native(Box<NativePolicy>),
+}
+
+type ChecksByJob<'a> = BTreeMap<&'a str, Vec<&'a Check>>;
+
+struct CheckIndex<'a> {
+    by_id: BTreeMap<&'a SensorId, &'a Check>,
+    by_workflow: BTreeMap<&'a str, ChecksByJob<'a>>,
+}
+
+struct WorkflowChecks<'a> {
+    path: &'a str,
+    selected: Vec<&'a Check>,
+    jobs: &'a ChecksByJob<'a>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -117,14 +131,14 @@ struct Evidence<'a> {
     advisory_review_error: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 struct CheckEvidence {
     check: SensorId,
     workflow: String,
     job_name: String,
     kind: &'static str,
     job: Option<Job>,
-    native: Option<NativeEvidence>,
+    native: Option<Rc<NativeEvidence>>,
     evidence_class: Option<TrustClass>,
     verdict: Verdict,
     reason: String,
@@ -354,6 +368,7 @@ impl Evidence<'_> {
         let mut local_group = Vec::new();
         for id in &self.required_checks {
             let check = checks
+                .by_id
                 .get(id)
                 .ok_or_else(|| format!("scoped check {id} has no CI binding"))?;
             if local_checks.is_some_and(|config| config.checks.contains(id)) {
@@ -403,8 +418,18 @@ impl Evidence<'_> {
                 }
             }));
         }
-        for group in groups {
-            self.read_workflow(api, pull, group, settings.policy.max_evidence_age_seconds);
+        for (path, selected) in groups {
+            let workflow = WorkflowChecks {
+                path,
+                selected,
+                jobs: &checks.by_workflow[path],
+            };
+            self.read_workflow(
+                api,
+                pull,
+                workflow,
+                settings.policy.max_evidence_age_seconds,
+            );
         }
         // A new run or rerun can arrive with the same PR head and base.
         for (workflow, observed) in &self.workflows {
@@ -431,21 +456,32 @@ impl Evidence<'_> {
         &mut self,
         api: &GitHub<'_>,
         pull: &Pull,
-        (workflow, checks): (&str, Vec<&Check>),
+        workflow: WorkflowChecks<'_>,
         maximum_age_seconds: u64,
     ) {
         let jobs = (|| -> Result<_> {
-            let selected = api.select_run(pull, workflow)?;
-            self.workflows.insert(workflow.to_owned(), selected.clone());
+            let selected = api.select_run(pull, workflow.path)?;
+            self.workflows
+                .insert(workflow.path.to_owned(), selected.clone());
             let run = api.attempt(&selected)?;
             let jobs = api.jobs(&run)?;
             Ok((run, jobs))
         })();
         let artifacts = OnceCell::new();
-        for check in checks {
+        let selected = workflow
+            .selected
+            .iter()
+            .map(|check| &check.id)
+            .collect::<BTreeSet<_>>();
+        let mut evaluated_jobs = BTreeSet::new();
+        for check in workflow.selected {
+            if !evaluated_jobs.insert(check.job.as_str()) {
+                continue;
+            }
+            let members = &workflow.jobs[check.job.as_str()];
             let mut result = CheckEvidence {
                 check: check.id.clone(),
-                workflow: workflow.to_owned(),
+                workflow: workflow.path.to_owned(),
                 job_name: check.job.clone(),
                 kind: match check.source {
                     Source::Light => "light",
@@ -475,7 +511,18 @@ impl Evidence<'_> {
                     evaluated_at: self.evaluated_at,
                     maximum_age_seconds,
                 };
-                evaluate_job(check, &context, &mut result, &artifacts)
+                let native_members = members
+                    .iter()
+                    .filter_map(|member| match &member.source {
+                        Source::Light => None,
+                        Source::Native(policy) => Some(NativeMember {
+                            id: &member.id,
+                            policy,
+                            required: selected.contains(&member.id),
+                        }),
+                    })
+                    .collect::<Vec<_>>();
+                evaluate_job(check, &context, &mut result, &artifacts, &native_members)
             })();
             match evaluated {
                 Ok((verdict, reason)) => {
@@ -485,7 +532,24 @@ impl Evidence<'_> {
                 }
                 Err(error) => result.reason = error.to_string(),
             }
-            self.checks.push(result);
+            // A signed local run supplies its own report for a locally routed check.
+            let other_members = members.iter().copied().filter(|member| {
+                member.id != check.id
+                    && (selected.contains(&member.id)
+                        || (!self.required_checks.contains(&member.id)
+                            && result.native.as_ref().is_some_and(|native| {
+                                native.participating_checks.contains(&member.id)
+                            })))
+            });
+            self.checks
+                .extend(
+                    std::iter::once(check)
+                        .chain(other_members)
+                        .map(|member| CheckEvidence {
+                            check: member.id.clone(),
+                            ..result.clone()
+                        }),
+                );
         }
     }
 }
@@ -540,13 +604,13 @@ impl GatePolicy {
             }))
     }
 
-    fn validate(&self) -> Result<BTreeMap<&SensorId, &Check>> {
+    fn validate(&self) -> Result<CheckIndex<'_>> {
         if self.policy.max_evidence_age_seconds == 0 {
             return Err("gate policy maximum evidence age must be positive".into());
         }
-        let mut checks = BTreeMap::new();
-        let mut jobs = BTreeSet::new();
-        let mut native_artifacts = BTreeSet::new();
+        let mut by_id = BTreeMap::new();
+        let mut by_workflow = BTreeMap::<&str, ChecksByJob<'_>>::new();
+        let mut native_artifacts = BTreeMap::new();
         for check in &self.checks {
             let file = check.workflow.strip_prefix(".github/workflows/");
             let valid_workflow = file.is_some_and(|path| {
@@ -561,24 +625,57 @@ impl GatePolicy {
             {
                 return Err(format!("invalid CI identity for check {}", check.id).into());
             }
-            if checks.insert(&check.id, check).is_some()
-                || !jobs.insert((&check.workflow, &check.job))
-            {
-                return Err("gate policy contains a duplicate check ID or workflow job".into());
+            if by_id.insert(&check.id, check).is_some() {
+                return Err("gate policy contains a duplicate check ID".into());
             }
+            let members = by_workflow
+                .entry(&check.workflow)
+                .or_default()
+                .entry(&check.job)
+                .or_default();
+            if let Some(first) = members.first() {
+                let (Source::Native(existing), Source::Native(native)) =
+                    (&first.source, &check.source)
+                else {
+                    return Err(
+                        "gate policy can only share a workflow job between native checks".into(),
+                    );
+                };
+                if existing.artifact_key(&first.id) != native.artifact_key(&check.id)
+                    || existing.requirements.approved_file_digest
+                        != native.requirements.approved_file_digest
+                {
+                    return Err("gate policy requires checks sharing a workflow job to use the same artifact key and approved file digest".into());
+                }
+            }
+            members.push(check);
             if let Source::Native(native) = &check.source {
                 let key = native.artifact_key(&check.id);
-                if !valid_key(key) || !native_artifacts.insert((&check.workflow, key)) {
+                if !valid_key(key)
+                    || native_artifacts
+                        .insert((&check.workflow, key), &check.job)
+                        .is_some_and(|job| job != &check.job)
+                {
                     return Err(
                         "gate policy contains an invalid or duplicate workflow artifact key".into(),
                     );
                 }
             }
         }
-        if let Some(local) = &self.local_attestation {
-            local.validate(&checks)?;
+        for members in by_workflow.values().flat_map(BTreeMap::values) {
+            if members.len() > 1 {
+                NativePolicy::validate_group(members.iter().filter_map(
+                    |check| match &check.source {
+                        Source::Light => None,
+                        Source::Native(policy) => Some(policy.as_ref()),
+                    },
+                ))?;
+            }
         }
-        Ok(checks)
+        if let Some(local) = &self.local_attestation {
+            local.validate(&by_id)?;
+        }
+        Ok(CheckIndex { by_id, by_workflow })
     }
 }
 
@@ -618,6 +715,7 @@ fn evaluate_job(
     context: &JobContext<'_>,
     result: &mut CheckEvidence,
     artifacts: &OnceCell<Result<Vec<github::Artifact>>>,
+    members: &[NativeMember<'_>],
 ) -> Result<(Verdict, String)> {
     let job = context.job;
     let conclusion = job.conclusion.as_deref();
@@ -654,7 +752,7 @@ fn evaluate_job(
                 .get_or_init(|| context.api.artifacts(context.run))
                 .as_ref()
                 .map_err(ToString::to_string)?;
-            match policy.evaluate(context, result, artifacts)? {
+            match policy.evaluate(context, result, artifacts, members)? {
                 Verdict::Ready => Ok((Verdict::Ready, "verified native scope satisfied".into())),
                 Verdict::NotReady => Ok((
                     Verdict::NotReady,

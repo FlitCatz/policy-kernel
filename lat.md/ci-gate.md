@@ -45,10 +45,33 @@ Light evidence records successful named jobs. Native checks additionally require
 [[crates/policy-cli/src/gate/native.rs#NativePolicy#evaluate]] binds the upload to
 the run attempt and the job's time window. It reuses [[native-contracts#Adapter importer]] and
 [[native-contracts#Local scope verifier]]. The gate keeps each job's sensor
-identities under its distinct scoped check ID. A conflicting duplicate or
+identities separate from those of other jobs. A conflicting duplicate or
 missing artifact yields unknown. Only successful jobs proceed to artifact
 intake. Light and native checks share one conclusion mapping: failed or
 timed-out jobs yield not ready, and other unsuccessful conclusions yield unknown.
+
+### Native checks that share a job
+
+Native checks with the same workflow, job, artifact key, and approved file digest share one CI evaluation. A selected check requires its full scope. An observed member adds its full scope.
+
+[[crates/policy-cli/src/gate/mod.rs#GatePolicy#validate]] checks job and artifact
+identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_group]]
+requires distinct observation and requirement IDs across members
+and refuses each member's out-of-scope report and mapping selections at policy load.
+[[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
+and bindings for selected CI checks and members with any observed rule. The
+verifier requires every active observation and refuses undeclared ones.
+Approved exclusions are checked as metadata and never waive active rules.
+After reading CI evidence, the gate resolves contextual bindings once across the
+active scope and validates the combined and individual scopes under the native
+contract. This evaluation stage also refuses requirement references outside an
+active member. Inactive members' requirement references are not checked.
+Claim preparation omits selections for missing observations while retaining
+their rules for verification. Selected CI checks and activated unselected
+members share the CI verdict. Locally routed checks keep their signed-run
+reports. The
+[gate guide](../docs/integrations/ci-gate.md#native-checks-that-share-a-job)
+describes the policy and report fields.
 
 ### Contextual bindings
 
@@ -94,6 +117,27 @@ separates failed jobs from cancelled ones without an artifact.
 keeps cancelled, skipped, and neutral jobs unknown even with valid uploads.
 [[crates/policy-cli/src/gate/tests.rs#own_gate_policy_scopes_jobs_present_in_pull_request_workflows]]
 keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
+[[crates/policy-cli/src/gate/tests.rs#selected_native_checks_share_one_job_evaluation]]
+checks one artifact download and the common verdict.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_checks_selected_and_observed_members_in_full]]
+checks required, absent, partial, failing and undeclared observations, and
+omits inactive members from the check report.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_mismatched_members_before_reading_ci]]
+checks policy rejection before evidence intake.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_prepares_claims_for_an_observed_suite]]
+checks raw report preparation for participating suites and missing observations.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_withholds_readiness_for_mistyped_suite_selections]]
+checks that undeclared report and mapping selections yield unknown at policy
+load, alone or beside a valid selection.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_selections_at_policy_load]]
+checks that report and mapping selections stay inside each member before CI is read.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_requirements_when_a_member_participates]]
+checks that requirement references stay inside selected or activated members
+after CI is read, and that an inactive member does not affect the verdict.
+[[crates/policy-cli/src/gate/tests.rs#activating_an_optional_member_never_exempts_a_selected_member]]
+keeps a selected observation required when an activated member declares an overlapping exclusion.
+[[crates/policy-cli/src/gate/tests.rs#a_local_member_of_a_shared_job_still_requires_its_signed_run]]
+checks that artifact coverage cannot replace required local evidence.
 [[crates/policy-cli/src/gate/tests/contextual.rs#one_policy_accepts_two_runs_with_different_contexts]]
 checks contextual readiness and fixed-binding compatibility.
 [[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
@@ -104,6 +148,10 @@ keeps caret-notation paths unknown and other caret names usable.
 keeps a check with repeated binding IDs from passing.
 [[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
 keeps a tree read refused by the transport's size limit unknown.
+[[crates/policy-cli/src/gate/tests/contextual.rs#shared_job_resolves_contextual_and_fixed_bindings_together]]
+checks mixed binding resolution, tree read counts, and source inventory errors.
+[[crates/policy-cli/src/gate/tests/contextual.rs#shared_job_validates_resolved_binding_ids_and_member_ownership]]
+checks that the native scope rejects duplicate and cross-member bindings.
 
 ## Signed local evidence
 

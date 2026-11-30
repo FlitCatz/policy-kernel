@@ -78,6 +78,34 @@ impl ContextualFixture {
         Self::new((BASE, HEAD, TREE, "alpha", "opened"))
     }
 
+    fn use_shared_job(&mut self, contextual_ids: &[&str]) -> Value {
+        self.github.pull["labels"] = json!([{"name":"run-ci"}]);
+        let policy = self.github.policy.as_mut().unwrap();
+        add_optional_native_check(policy);
+        let mut lint_template = template();
+        lint_template["id"] = json!("lint");
+        if contextual_ids.contains(&"lint") {
+            policy["checks"][2]["source"]["bindings"][0] = lint_template;
+        }
+
+        let contextual = self.manifest["observations"][0].clone();
+        let mut manifest = shared_native_run(&[("unit", 0), ("lint", 0), ("format", 0)]);
+        let observations = manifest["observations"].as_array_mut().unwrap();
+        for observation in observations.iter_mut() {
+            observation["subject"] = self.manifest["subject"].clone();
+            if contextual_ids.contains(&observation["id"].as_str().unwrap()) {
+                observation["command"] = contextual["command"].clone();
+                observation["configuration_digest"] = contextual["configuration_digest"].clone();
+            }
+        }
+        self.manifest["observations"] = manifest["observations"].take();
+        if contextual_ids.contains(&"unit") {
+            template()
+        } else {
+            native_policy()["bindings"][0].clone()
+        }
+    }
+
     fn evaluate(&mut self, binding: Value) -> Evidence<'static> {
         let tree = serde_json::to_vec(&self.tree).unwrap();
         self.evaluate_with_tree(json!([binding]), LOG, &|_| Ok(tree.clone()))
@@ -171,6 +199,84 @@ fn one_policy_accepts_two_runs_with_different_contexts() {
         second.tree_reads.get(),
         1,
         "fixed binding must skip the tree API"
+    );
+}
+
+#[test]
+fn shared_job_resolves_contextual_and_fixed_bindings_together() {
+    for contextual in [
+        [].as_slice(),
+        ["unit"].as_slice(),
+        ["lint"].as_slice(),
+        ["unit", "lint"].as_slice(),
+    ] {
+        let mut fixture = ContextualFixture::first();
+        let binding = fixture.use_shared_job(contextual);
+        let report = fixture.evaluate(binding);
+        assert_eq!(report.verdict, Verdict::Ready, "{contextual:?}: {report:?}");
+        assert_eq!(report.checks.len(), 2);
+        assert!(report
+            .checks
+            .iter()
+            .all(|check| check.verdict == Verdict::Ready));
+        assert_eq!(
+            fixture.tree_reads.get(),
+            usize::from(!contextual.is_empty())
+        );
+    }
+
+    for (optional_observed, expected_checks, expected_reads) in [(false, 1, 0), (true, 2, 1)] {
+        let mut fixture = ContextualFixture::first();
+        let binding = fixture.use_shared_job(&["lint"]);
+        fixture.github.pull["labels"] = json!([]);
+        if !optional_observed {
+            fixture.manifest["observations"]
+                .as_array_mut()
+                .unwrap()
+                .truncate(1);
+        }
+        let report = fixture.evaluate(binding);
+        assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+        assert_eq!(report.checks.len(), expected_checks);
+        assert_eq!(fixture.tree_reads.get(), expected_reads);
+    }
+
+    let mut fixture = ContextualFixture::first();
+    let binding = fixture.use_shared_job(&["lint"]);
+    fixture.tree["truncated"] = json!(true);
+    let report = fixture.evaluate(binding);
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(
+        report.reason.contains("GitHub recursive tree is truncated"),
+        "{report:?}"
+    );
+    assert_eq!(fixture.tree_reads.get(), 1);
+
+    let mut fixture = ContextualFixture::first();
+    let binding = fixture.use_shared_job(&["lint"]);
+    fixture.manifest["observations"][2]["command"]["argv"] = json!(["different"]);
+    require_native_reason(fixture.evaluate(binding), "BINDING_MISMATCH");
+}
+
+#[test]
+fn shared_job_validates_resolved_binding_ids_and_member_ownership() {
+    let mut fixture = ContextualFixture::first();
+    let binding = fixture.use_shared_job(&["unit"]);
+    fixture.github.policy.as_mut().unwrap()["checks"][2]["source"]["bindings"][0]["id"] =
+        json!("unit");
+    let report = fixture.evaluate(binding);
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(report.reason.contains("duplicate ID or path"), "{report:?}");
+
+    let mut fixture = ContextualFixture::first();
+    let binding = fixture.use_shared_job(&["unit"]);
+    let other = &mut fixture.github.policy.as_mut().unwrap()["checks"][2]["source"]["bindings"][0];
+    let fixed = std::mem::replace(other, binding);
+    let report = fixture.evaluate(fixed);
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(
+        report.reason.contains("missing observation binding"),
+        "{report:?}"
     );
 }
 
