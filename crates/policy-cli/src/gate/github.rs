@@ -3,10 +3,13 @@ use super::Result;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use github_adapter::encode_route_segment;
 use policy_contracts::{CommitSha, RepositoryId, UtcTimestamp};
+use policy_native_contracts::RawByteDigest;
+use policy_native_importer::raw_digest;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::{cell::OnceCell, collections::BTreeSet, io::Write};
 
+pub(super) const MAX_JSON_RESPONSE: usize = 8 * 1024 * 1024;
 const PAGE_SIZE: usize = 100;
 const MAX_PR_FILES: usize = 3_000;
 const MAX_FILTERED_RUNS: usize = 1_000;
@@ -18,6 +21,7 @@ pub(super) struct GitHub<'a> {
     repository: &'a str,
     prefix: String,
     number: u64,
+    inventory: OnceCell<(CommitSha, Result<RawByteDigest>)>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq, Serialize)]
@@ -165,6 +169,22 @@ struct GitObject {
 }
 
 #[derive(Debug, Deserialize)]
+struct GitTree {
+    sha: CommitSha,
+    truncated: bool,
+    tree: Vec<GitTreeEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GitTreeEntry {
+    path: String,
+    mode: String,
+    #[serde(rename = "type")]
+    kind: String,
+    sha: CommitSha,
+}
+
+#[derive(Debug, Deserialize)]
 struct GitRef {
     #[serde(rename = "ref")]
     name: String,
@@ -197,6 +217,7 @@ impl<'a> GitHub<'a> {
             repository,
             prefix: format!("/repos/{owner}/{name}"),
             number,
+            inventory: OnceCell::new(),
         })
     }
 
@@ -357,6 +378,67 @@ impl<'a> GitHub<'a> {
             return Err("GitHub commit response does not match the PR head".into());
         }
         Ok(commit.tree.sha)
+    }
+
+    pub fn source_inventory(&self, head: &CommitSha) -> Result<&RawByteDigest> {
+        let (cached_head, digest) = self.inventory.get_or_init(|| {
+            let digest = self
+                .head_tree(head)
+                .and_then(|tree| self.tree_inventory(&tree))
+                .map(|bytes| raw_digest(&bytes));
+            (head.clone(), digest)
+        });
+        if cached_head != head {
+            return Err("source inventory was read for a different PR head".into());
+        }
+        digest.as_ref().map_err(|error| error.to_string().into())
+    }
+
+    pub(super) fn tree_inventory(&self, sha: &CommitSha) -> Result<Vec<u8>> {
+        let path = format!("/git/trees/{sha}?recursive=1");
+        let bytes = self.bytes(&path)?;
+        if bytes.len() > MAX_JSON_RESPONSE {
+            return Err("GitHub recursive tree response exceeds 8 MiB".into());
+        }
+        let mut response: GitTree = serde_json::from_slice(&bytes)
+            .map_err(|error| format!("invalid GitHub response for {path}: {error}"))?;
+        if &response.sha != sha || response.truncated {
+            return Err("GitHub recursive tree is truncated or identifies a different tree".into());
+        }
+
+        // Full path byte order gives Git's recursive order, where a directory
+        // sorts as its name followed by a slash. Omit tree entries, as -r does.
+        let entries = &mut response.tree;
+        entries.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+        if entries.windows(2).any(|pair| pair[0].path == pair[1].path) {
+            return Err("GitHub recursive tree contains a duplicate path".into());
+        }
+        let mut inventory = Vec::new();
+        for entry in entries {
+            // A replacement character may represent an undecodable Git path.
+            if entry.path.contains(['\0', '\u{fffd}'])
+                || entry
+                    .path
+                    .split('/')
+                    .any(|part| matches!(part, "" | "." | ".."))
+            {
+                return Err("GitHub recursive tree contains an unsupported path".into());
+            }
+            match (entry.mode.as_str(), entry.kind.as_str()) {
+                ("040000", "tree") => continue,
+                ("100644" | "100755" | "120000", "blob") | ("160000", "commit") => {
+                    write!(
+                        inventory,
+                        "{} {} {}\t{}\0",
+                        entry.mode, entry.kind, entry.sha, entry.path
+                    )?;
+                }
+                _ => {
+                    return Err("GitHub recursive tree contains an unsupported mode or type".into())
+                }
+            }
+        }
+        Ok(inventory)
     }
 
     pub fn reviews(&self) -> Result<Vec<Review>> {

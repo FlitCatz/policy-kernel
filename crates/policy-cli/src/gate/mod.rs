@@ -1,11 +1,12 @@
 //! Advisory gate for GitHub Actions evidence associated with a pull request.
+mod bindings;
 mod github;
 mod local;
 mod native;
 #[cfg(test)]
 mod tests;
 
-use github::{Get, GitHub, Job, Pull, Review, Run};
+use github::{Get, GitHub, Job, Pull, Review, Run, MAX_JSON_RESPONSE};
 use github_adapter::GhCliApi;
 use local::{LocalPolicy, LocalRequest};
 use native::{JobContext, NativeEvidence, NativePolicy};
@@ -123,7 +124,7 @@ pub(super) fn run(
     output: &Path,
 ) -> std::result::Result<u8, String> {
     let now = UtcTimestamp::try_from(SystemTime::now()).map_err(|error| error.to_string())?;
-    let gh = GhCliApi::new("gh", Duration::from_secs(30), 8 * 1024 * 1024);
+    let gh = GhCliApi::new("gh", Duration::from_secs(30), MAX_JSON_RESPONSE);
     let archives = GhCliApi::new("gh", Duration::from_secs(120), native::MAX_ARCHIVE);
     let get = |route: &str| {
         let api = if route.ends_with("/zip") {

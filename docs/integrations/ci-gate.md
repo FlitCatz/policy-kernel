@@ -83,6 +83,9 @@ local scope covers. Other required checks keep their CI source. A single
 signed run can cover all selected checks from that list. A listed check is
 ready only when the signed expected scope contains each of its declared native
 requirements, observation rules, and command, configuration and parser bindings.
+Every check listed in `local_attestation.checks` requires fixed
+`ObservationBindingV1` entries. Contextual bindings on a listed check make
+the gate policy invalid, including when CI would be required for that PR.
 The approved requirements-file digest must match. A signed exemption whose
 `scope` names one of the check's requirement or observation IDs must also
 appear in the check's declared exemptions. An uncovered check yields
@@ -128,10 +131,11 @@ statement and the class for each check. See [key registration and signing](local
 
 ## Native job artifacts
 
-A native `source` provides the approved `requirements`
-(`RequirementsV1`) and `bindings` (an array of `ObservationBindingV1`).
-These use the [native v1 contract](native-contracts-v1.md). Every native
-check requires its job's declared native scope.
+A native `source` provides the approved `requirements` (`RequirementsV1`)
+and `bindings`. Each binding is a fixed `ObservationBindingV1` or a
+[contextual binding](#contextual-bindings) rendered by the gate. Every native
+check requires its job's declared native scope. The artifact, importer and
+verifier use the [native v1 contract](native-contracts-v1.md).
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
   base policy defaults to the check ID. Keys must be unique within a workflow.
@@ -163,6 +167,52 @@ Evidence from multiple jobs is evaluated together under distinct check IDs.
 An observation named `unit` in two different jobs remains two observations.
 Duplicate job, artifact, or observation identities within their namespace
 withhold readiness.
+
+### Contextual bindings
+
+Use a contextual binding in the base gate document when a CI observation's
+command or configuration varies with the PR. For example, a binding for a
+process observation could be written as follows.
+
+```json
+{
+  "id": "range-scan",
+  "command": {
+    "argv": ["scan", {"$from": "pull_base_sha"}, {"$from": "pull_head_sha"}],
+    "cwd": "."
+  },
+  "configuration": {
+    "source_inventory": {"$from": "source_inventory"},
+    "environment": {"EVENT_ACTION": {"$one_of": ["opened", "synchronize"]}}
+  },
+  "parser": null
+}
+```
+
+The gate computes the existing native command and configuration digests from
+the rendered values. `parser` has the same shape as in a fixed binding.
+Each operator occupies a whole JSON value in `command` or `configuration`
+and is the only key of its object. Strings such as `${SECONDS}` remain literal.
+
+| `$from` source | Rendered value |
+| --- | --- |
+| `pull_base_sha` | The PR API's `base.sha` string. The current base branch tip still selects the gate policy. |
+| `pull_head_sha` | The PR API's `head.sha` string, including when the actual checkout is an accepted synthetic merge. |
+| `source_inventory` | The raw digest object, with `kind: "raw_byte_sha256"` and the `sha256` of the PR head tree serialized as `git ls-tree -r -z`. |
+
+`$one_of` lists approved alternatives. An entry may render to at most 16
+command and configuration pairs across all its choices. The observed digests
+must match one of those pairs. For an event action, this shows that the
+recorded value is permitted by that policy. Unknown sources, unknown `$` keys,
+empty lists and oversized candidate sets are gate policy errors.
+
+When a check uses `source_inventory`, the gate also requires
+`subject.source.source_inventory_digest` in the manifest to equal the digest
+it computes from the recursive GitHub head tree response. A truncated,
+mismatched, malformed, ambiguous, or over-8-MiB response yields `unknown`.
+Paths must be representable
+as UTF-8 without the replacement character. Fixed bindings and contextual
+bindings that use only PR SHAs can be evaluated without the recursive tree API.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the
