@@ -3,9 +3,11 @@ use super::Result;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use github_adapter::encode_route_segment;
 use policy_contracts::{CommitSha, RepositoryId, UtcTimestamp};
+use policy_native_contracts::RawByteDigest;
+use policy_native_importer::raw_digest;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::{cell::OnceCell, collections::BTreeSet, io::Write};
 
 const PAGE_SIZE: usize = 100;
 const MAX_PR_FILES: usize = 3_000;
@@ -18,6 +20,7 @@ pub(super) struct GitHub<'a> {
     repository: &'a str,
     prefix: String,
     number: u64,
+    inventory: OnceCell<Result<RawByteDigest>>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq, Serialize)]
@@ -165,6 +168,22 @@ struct GitObject {
 }
 
 #[derive(Debug, Deserialize)]
+struct GitTree {
+    sha: CommitSha,
+    truncated: bool,
+    tree: Vec<GitTreeEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GitTreeEntry {
+    path: String,
+    mode: String,
+    #[serde(rename = "type")]
+    kind: String,
+    sha: CommitSha,
+}
+
+#[derive(Debug, Deserialize)]
 struct GitRef {
     #[serde(rename = "ref")]
     name: String,
@@ -197,6 +216,7 @@ impl<'a> GitHub<'a> {
             repository,
             prefix: format!("/repos/{owner}/{name}"),
             number,
+            inventory: OnceCell::new(),
         })
     }
 
@@ -357,6 +377,64 @@ impl<'a> GitHub<'a> {
             return Err("GitHub commit response does not match the PR head".into());
         }
         Ok(commit.tree.sha)
+    }
+
+    pub fn source_inventory(&self, head: &CommitSha) -> Result<&RawByteDigest> {
+        self.inventory
+            .get_or_init(|| {
+                let tree = self.head_tree(head)?;
+                Ok(raw_digest(&self.tree_inventory(&tree)?))
+            })
+            .as_ref()
+            .map_err(|error| error.to_string().into())
+    }
+
+    pub(super) fn tree_inventory(&self, sha: &CommitSha) -> Result<Vec<u8>> {
+        let mut response: GitTree = self.json(&format!("/git/trees/{sha}?recursive=1"))?;
+        if &response.sha != sha || response.truncated {
+            return Err("GitHub recursive tree is truncated or identifies a different tree".into());
+        }
+
+        // Full path byte order gives Git's recursive order, where a directory
+        // sorts as its name followed by a slash. Omit tree entries, as -r does.
+        let entries = &mut response.tree;
+        entries.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+        if entries.windows(2).any(|pair| pair[0].path == pair[1].path) {
+            return Err("GitHub recursive tree contains a duplicate path".into());
+        }
+        let mut inventory = Vec::new();
+        for entry in entries {
+            // A replacement character may stand for undecodable Git path bytes, and
+            // a caret pair for a control character that `gh` rewrote. The response
+            // does not show whether the tree contains that text itself.
+            if entry.path.contains(['\0', '\u{fffd}'])
+                || entry
+                    .path
+                    .as_bytes()
+                    .windows(2)
+                    .any(|pair| matches!(pair, [b'^', b'@'..=b'_']))
+                || entry
+                    .path
+                    .split('/')
+                    .any(|part| matches!(part, "" | "." | ".."))
+            {
+                return Err("GitHub recursive tree contains an unsupported path".into());
+            }
+            match (entry.mode.as_str(), entry.kind.as_str()) {
+                ("040000", "tree") => continue,
+                ("100644" | "100755" | "120000", "blob") | ("160000", "commit") => {
+                    write!(
+                        inventory,
+                        "{} {} {}\t{}\0",
+                        entry.mode, entry.kind, entry.sha, entry.path
+                    )?;
+                }
+                _ => {
+                    return Err("GitHub recursive tree contains an unsupported mode or type".into())
+                }
+            }
+        }
+        Ok(inventory)
     }
 
     pub fn reviews(&self) -> Result<Vec<Review>> {

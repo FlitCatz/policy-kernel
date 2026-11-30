@@ -1,5 +1,6 @@
 //! Binds a GitHub Actions artifact to its job and imports its raw native evidence.
 use super::{
+    bindings::{Binding, BindingValues},
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
@@ -7,7 +8,7 @@ use flate2::bufread::DeflateDecoder;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
-    ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, SubjectV1, VersionV1,
+    ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, VersionV1,
 };
 use policy_native_importer::{
     import_run, populate_claims, raw_digest, ExpectedIdentity, ImportRecord, MappingSelection,
@@ -33,7 +34,7 @@ const MANIFEST: &str = "run.json";
 pub(super) struct NativePolicy {
     artifact_key: Option<SensorId>,
     pub requirements: RequirementsV1,
-    pub bindings: RequiredSet<ObservationBindingV1>,
+    bindings: RequiredSet<Binding>,
     #[serde(default)]
     reports: Vec<ReportSelection>,
     #[serde(default)]
@@ -60,6 +61,23 @@ pub(super) struct JobContext<'a> {
 impl NativePolicy {
     pub fn artifact_key<'a>(&'a self, check: &'a SensorId) -> &'a SensorId {
         self.artifact_key.as_ref().unwrap_or(check)
+    }
+
+    pub fn uses_contextual_bindings(&self) -> bool {
+        self.bindings
+            .as_slice()
+            .iter()
+            .any(|binding| matches!(binding, Binding::Contextual(_)))
+    }
+
+    pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
+        self.bindings
+            .as_slice()
+            .iter()
+            .filter_map(|binding| match binding {
+                Binding::Fixed(binding) => Some(binding),
+                Binding::Contextual(_) => None,
+            })
     }
 
     pub fn evaluate(
@@ -92,18 +110,47 @@ impl NativePolicy {
         verdict
     }
 
-    fn expected(&self, context: &JobContext<'_>, subject: SubjectV1) -> ExpectedScopeV1 {
-        ExpectedScopeV1 {
+    fn expected(&self, context: &JobContext<'_>, run: &NativeRunV1) -> Result<ExpectedScopeV1> {
+        let subject = &run.subject.source;
+        let needs_inventory = self.bindings.as_slice().iter().any(|binding| {
+            matches!(binding, Binding::Contextual(contextual) if contextual.uses_inventory())
+        });
+        let inventory = if needs_inventory {
+            let inventory = context.api.source_inventory(&context.pull.head.sha)?;
+            if inventory != &subject.source_inventory_digest {
+                return Err(
+                    "native subject source inventory digest does not match the PR head tree".into(),
+                );
+            }
+            Some(inventory)
+        } else {
+            None
+        };
+        let values = BindingValues {
+            base: context.pull.base.sha.as_str(),
+            head: context.pull.head.sha.as_str(),
+            inventory,
+        };
+        let observations = self
+            .bindings
+            .as_slice()
+            .iter()
+            .map(|binding| match binding {
+                Binding::Fixed(binding) => Ok(binding.clone()),
+                Binding::Contextual(binding) => binding.resolve(&values, &run.observations),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(ExpectedScopeV1 {
             schema_version: VersionV1::default(),
-            subject,
+            subject: subject.clone(),
             requirements: self.requirements.clone(),
             bindings: BindingsV1 {
-                observations: self.bindings.clone(),
+                observations: RequiredSet::new(observations)?,
                 evaluated_at: context.evaluated_at.clone(),
                 maximum_age_seconds: context.maximum_age_seconds,
                 mode: LocalMode::LocalAdvisory,
             },
-        }
+        })
     }
 
     fn import(
@@ -179,7 +226,7 @@ impl NativePolicy {
         // Source/scope set digests are producer metadata. The repository and
         // checkout above are independently bound by GitHub, and the policy
         // supplies the approved commands, configurations and test requirements.
-        let expected = self.expected(context, subject.clone());
+        let expected = self.expected(context, &run)?;
         let identity = ExpectedIdentity {
             run_id: ExecutionId::parse(format!("{}-{key}", context.run.id))?,
             scope_id: RecordId::parse(key.as_str())?,

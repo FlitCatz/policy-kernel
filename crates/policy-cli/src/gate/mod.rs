@@ -1,4 +1,5 @@
 //! Advisory gate for GitHub Actions evidence associated with a pull request.
+mod bindings;
 mod github;
 mod local;
 mod native;

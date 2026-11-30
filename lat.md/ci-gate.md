@@ -43,6 +43,21 @@ missing artifact yields unknown. Only successful jobs proceed to artifact
 intake. Light and native checks share one conclusion mapping: failed or
 timed-out jobs yield not ready, and other unsuccessful conclusions yield unknown.
 
+### Contextual bindings
+
+CI bindings can render approved commands and configuration from the PR base SHA, head SHA, and independently hashed head tree inventory. Fixed bindings use the existing native v1 digests.
+
+[[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
+whole-value JSON operators. The gate derives at most 16 candidate pairs per
+binding and compares the observed digests with those candidates.
+The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
+incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
+It refuses caret notation in paths because `gh` rewrites control characters to it,
+and the replacement character because it may stand for undecodable path bytes.
+[[crates/policy-cli/src/gate/native.rs#NativePolicy#expected]] checks the subject
+inventory digest when a binding uses that source. Only those checks need
+the recursive tree observation.
+
 ## Fixture coverage
 
 Recorded API response fixtures exercise the base policy read, latest attempt, head or base changes, reviews, artifact provenance, and all three verdicts.
@@ -72,6 +87,16 @@ separates failed jobs from cancelled ones without an artifact.
 keeps cancelled, skipped, and neutral jobs unknown even with valid uploads.
 [[crates/policy-cli/src/gate/tests.rs#own_gate_policy_scopes_jobs_present_in_pull_request_workflows]]
 keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
+[[crates/policy-cli/src/gate/tests/contextual.rs#one_policy_accepts_two_runs_with_different_contexts]]
+checks contextual readiness and fixed-binding compatibility.
+[[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
+compares the tree reconstruction with Git's raw output.
+[[crates/policy-cli/src/gate/tests/contextual.rs#paths_that_may_be_rewritten_control_characters_are_unknown]]
+keeps caret-notation paths unknown and other caret names usable.
+[[crates/policy-cli/src/gate/tests/contextual.rs#duplicate_binding_ids_in_a_selected_check_are_unknown]]
+keeps a check with repeated binding IDs from passing.
+[[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
+keeps a tree read refused by the transport's size limit unknown.
 
 ## Signed local evidence
 
@@ -87,7 +112,8 @@ CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
 unless the signed scope matches the approved file digest, includes the check's
 native requirements, observation rules and bindings, and applies only declared
-exemptions to those requirements or observations. The advisory verdict names
+exemptions to those requirements or observations. A listed check must use
+fixed bindings. The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
 

@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use std::{cell::Cell, collections::BTreeMap, fs, io::Write, path::Path};
 use yaml_rust2::{Yaml, YamlLoader};
 
+mod contextual;
+
 const BASE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const NEW_BASE: &str = "dddddddddddddddddddddddddddddddddddddddd";
 const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -180,7 +182,10 @@ impl Fixture {
                     .unwrap();
                 assert_eq!(
                     query,
-                    format!("event=pull_request&head_sha={HEAD}&per_page=100&page=1")
+                    format!(
+                        "event=pull_request&head_sha={}&per_page=100&page=1",
+                        self.pull["head"]["sha"].as_str().unwrap()
+                    )
                 );
                 let workflow = &self.workflows[file];
                 let mut runs = workflow.listing.clone();
@@ -251,6 +256,7 @@ impl Fixture {
         let mut artifact = recorded()["artifact"].clone();
         artifact["id"] = json!(job.artifact);
         artifact["workflow_run"]["id"] = json!(job.run);
+        artifact["workflow_run"]["head_sha"] = self.pull["head"]["sha"].clone();
         artifact["name"] = json!(format!("native-run-{id}"));
         artifact["digest"] = json!(format!("sha256:{}", raw_digest(&bytes).sha256));
         artifact["size_in_bytes"] = json!(bytes.len());
@@ -862,6 +868,10 @@ fn native_zip(id: &str, job: NativeJob, log: &[u8], code: i32) -> Vec<u8> {
 }
 
 fn native_zip_at(id: &str, job: NativeJob, log: &[u8], code: i32, head: &str) -> Vec<u8> {
+    native_archive(&native_manifest(id, job, code, head), log)
+}
+
+fn native_manifest(id: &str, job: NativeJob, code: i32, head: &str) -> Value {
     let policy = native_policy();
     let checkout = ("owner/repo", head);
     let subject = json!({
@@ -875,7 +885,7 @@ fn native_zip_at(id: &str, job: NativeJob, log: &[u8], code: i32, head: &str) ->
         "run_id":format!("{}-{id}",job.run),
         "scope_id":id
     });
-    let run = json!({
+    json!({
         "schema_version":1,
         "subject":subject,
         "observations":[{
@@ -889,13 +899,19 @@ fn native_zip_at(id: &str, job: NativeJob, log: &[u8], code: i32, head: &str) ->
         }],
         "artifacts":[{"id":"log","path":"command.log","role":"command_log","digest":raw_digest(b"ran verify")}],
         "test_observations":[],"mappings":[],"exclusions":[]
-    });
+    })
+}
+
+fn native_archive(run: &Value, log: &[u8]) -> Vec<u8> {
+    native_archive_with_files(run, &[("artifacts/command.log", log)])
+}
+
+fn native_archive_with_files(run: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut archive = rawzip::ZipArchiveWriter::new(Vec::new());
-    let manifest = serde_json::to_vec(&run).unwrap();
-    for (name, bytes) in [
-        ("run.json", manifest.as_slice()),
-        ("artifacts/command.log", log),
-    ] {
+    let manifest = serde_json::to_vec(run).unwrap();
+    for (name, bytes) in
+        std::iter::once(("run.json", manifest.as_slice())).chain(files.iter().copied())
+    {
         let (mut entry, config) = archive
             .new_file(name)
             .compression_method(rawzip::CompressionMethod::DEFLATE)
