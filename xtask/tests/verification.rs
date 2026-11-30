@@ -83,14 +83,22 @@ fn mutation_accepts_complete_inventory() {
 
 #[test]
 fn additional_mutation_scopes_keep_exact_inventory_and_cannot_replace_core_coverage() {
-    for (scope, file, function) in [
+    for (scope, package, file, function) in [
         (
             "controller",
+            "policy-ci",
             "crates/policy-ci/src/controller.rs",
             "produce",
         ),
         (
+            "sshsig",
+            "policy-sshsig",
+            "crates/policy-sshsig/src/lib.rs",
+            "require_user_presence",
+        ),
+        (
             "workflow-source",
+            "policy-ci",
             "crates/policy-ci/src/main.rs",
             "workflow_source_matches",
         ),
@@ -101,7 +109,7 @@ fn additional_mutation_scopes_keep_exact_inventory_and_cannot_replace_core_cover
         payload["outcomes"].as_array_mut().unwrap().truncate(2);
         payload["total_mutants"] = json!(1);
         payload["caught"] = json!(1);
-        payload["outcomes"][1]["scenario"]["Mutant"]["package"] = json!("policy-ci");
+        payload["outcomes"][1]["scenario"]["Mutant"]["package"] = json!(package);
         payload["outcomes"][1]["scenario"]["Mutant"]["file"] = json!(file);
         payload["outcomes"][1]["scenario"]["Mutant"]["function"] =
             json!({"function_name":function});

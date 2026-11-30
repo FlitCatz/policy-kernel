@@ -38,6 +38,12 @@ policy and toolchain pins in `ci_required_when`, and configure the labels that
 require hosted CI in `local_attestation.ci_required_labels`. See the
 [gate configuration](ci-gate.md#signed-local-runs).
 
+The gate parses the whole registry. An invalid entry, a repeated runner ID, or
+one key under two runner IDs makes every local evaluation `unknown`. OpenSSH
+enforces the remaining options. Write `valid-after` and `valid-before` without a
+`Z` suffix; the verifier reads them in UTC. Verification supports OpenSSH 8.9 and
+newer and stops after ten seconds.
+
 To rotate the key, generate a new handle and replace the old public key in
 the base-branch registry in a reviewed change. Use one entry per runner ID.
 To revoke a lost key, remove its entry and runner ID from the base policy.

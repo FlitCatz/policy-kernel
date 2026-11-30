@@ -250,6 +250,7 @@ CI 근거를 평가하고, 대상 브랜치 정책이 허용하면 `--local-atte
 | `github-adapter` | 자문 gate와 CI 통합에 사용하는 GitHub 관측 및 프로세스 어댑터 |
 | `project-verification` | 프로젝트 프로필 검증·준비·실행·보고서 정규화 |
 | `policy-native-importer` | Unix adapter 라이브러리와 명령: 원본·subject 검증, 공용 parser 재계산과 실패 자료 보존; scope 판정 없음 |
+| `policy-sshsig` | controller와 gate가 함께 쓰는 등록된 하드웨어 키 및 SSH 서명 검증 규칙 |
 | `policy-report-adapters` | 공용 TRX·Vitest·Jest·Playwright reader; `project_verification::reports`에서 재노출 |
 | `policy-bootstrap` | 프로필의 트랜잭션 설치·복구·제거 |
 | `policy-acceptance` | 네이티브 소비 프로젝트 fixture를 stage하고 실행하는 Rust harness |
@@ -277,10 +278,10 @@ cargo run --locked --offline -p xtask -- check-mutation-suite target/promotion-m
 cargo test --locked -p xtask
 ```
 
-전체 실행은 core 권한 판정 모듈 여섯 개, controller, workflow-source를 포함합니다.
+전체 실행은 core 권한 판정 모듈 여섯 개, controller, sshsig, workflow-source를 포함합니다.
 실행 불가·미검출·시간 초과·불완전 결과를 거부하고, 필터 전 인벤토리를 모든 원본 및
 타입이 유효한 대체 변형의 실행과 대조합니다. 매번 새 출력 디렉터리를 사용하세요.
-개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|workflow-source]`의
+개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]`의
 기본 범위는 core이며, 이 검사만으로 전체 실행 완료를 판정할 수 없습니다.
 자세한 내용은 [mutation 계약과 명령](docs/promotion.md#mutation-generation-and-execution-contract)을 참고하세요.
 

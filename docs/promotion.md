@@ -39,7 +39,7 @@ The approval packet must contain:
   documented in
   [structural verification gates](integrations/structure-gates.md).
 - Complete pinned mutation output for canonical, provenance, reviews, pre_merge,
-  post_merge, controller and workflow-source: successful baselines and every
+  post_merge, controller, sshsig and workflow-source: successful baselines and every
   selected native or replacement mutant caught. Missed, timed-out, unviable,
   unclassified, missing or duplicate outcomes prevent passage. The unfiltered
   generated inventory must reconcile with native selection and every exact
@@ -74,7 +74,7 @@ Use a new output directory for every run; existing evidence is never overwritten
 Both commands exit 0 only on success and 1 on invalid/incomplete evidence or
 execution failure. `run-mutation-repairs NEW_OUTPUT` probes only the replacements;
 its output is explicitly ineligible for `check-mutation-suite`.
-`check-mutation-results OUTCOMES [--scope core|controller|workflow-source]` remains
+`check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]` remains
 the per-inventory component check, including zero unviable. Passing that component
 alone does not establish complete generation or authorize promotion.
 

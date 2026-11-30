@@ -67,7 +67,7 @@ keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
 One attestation can satisfy the base policy's named native checks. The base must approve the runner and scope template and supply the exact-principal public key registry.
 
 [[crates/policy-cli/src/gate/local.rs#LocalPolicy#evaluate]] verifies the
-signature and matches the statement to the observed PR number, head, tree,
+signature under [[kernel#Hardware signature rule]] and matches the statement to the observed PR number, head, tree,
 base and exact policy bytes. It checks the signed scope and run digests and
 re-evaluates scope at the attested clock, subject to freshness measured by the
 gate. [[crates/policy-core/src/scope.rs#requires_ci_for_local_evidence]] applies
@@ -88,7 +88,9 @@ Recorded signatures and GitHub responses exercise the same gate path as the CLI,
 asserts local readiness.
 [[crates/policy-cli/src/gate/tests.rs#signed_run_leaves_a_required_local_check_it_did_not_cover_unknown]]
 keeps a second required local check unknown when the signed run omits its
-requirement. Missing base keys, invalid signatures
+requirement.
+[[crates/policy-cli/src/gate/tests.rs#invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed]]
+refuses shared keys and ambiguous registry entries. Missing base keys, invalid signatures
 and absent presence are covered by
 [[crates/policy-cli/src/gate/tests.rs#unavailable_or_unsigned_local_evidence_never_passes]].
 [[crates/policy-cli/src/gate/tests.rs#expired_or_obsolete_attestations_never_pass]]

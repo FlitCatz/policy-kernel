@@ -325,6 +325,41 @@ mod local_runner {
     }
 
     #[test]
+    fn local_registry_refuses_shared_and_incomplete_keys() {
+        let mut local = LocalFixture::new();
+        let path = local.fixture.config.local_runners[0].public_key.clone();
+        let original = fs::read_to_string(&path).unwrap();
+        let other = local.fixture.ci.root.join("other.pub");
+        fs::write(&other, original.replace("runner-test", "runner-other")).unwrap();
+        local.fixture.config.local_runners.push(LocalRunnerKey { runner_id: "runner-other".into(), public_key: other });
+        local.fixture.reject("local runner keys must be distinct and unambiguous");
+        local.fixture.config.local_runners.pop();
+        let incomplete = STANDARD.encode(string(SK.as_bytes()));
+        fs::write(&path, format!("runner-test {SK} {incomplete}\n")).unwrap();
+        local.fixture.reject("truncated OpenSSH field");
+        fs::write(&path, format!("{} a\u{7f}b\n", original.trim_end())).unwrap();
+        local.fixture.reject("invalid local runner registry entry");
+    }
+
+    #[test]
+    fn local_signature_armor_whitespace_is_refused() {
+        let mut local = LocalFixture::new();
+        let original = local.fixture.signed.clone();
+        let armored = original.observation.local_attestations[0].attestation.signature.value.as_str().to_owned();
+        for (signature, reason) in [
+            (format!(" {armored}"), "invalid SSH SIGNATURE armor"),
+            (armored.replacen('\n', "", 1), "invalid SSH SIGNATURE armor"),
+            (armored.replace("U1NI", "U1 NI"), "Invalid symbol"),
+        ] {
+            local.fixture.signed = original.clone();
+            local.fixture.signed.observation.local_attestations[0].attestation.signature.value =
+                native::RecordId::parse(signature).unwrap();
+            local.fixture.sign();
+            local.fixture.reject(reason);
+        }
+    }
+
+    #[test]
     fn local_attestations_cannot_replay_repository_head_tree_base_or_source() {
         let mut local = LocalFixture::new();
         let original = local.fixture.signed.clone();

@@ -454,7 +454,7 @@ fn unavailable_or_unsigned_local_evidence_never_passes() {
     let mut envelope = tampered.material["attestation"].clone();
     envelope["statement"]["run"]["runner"]["os"] = json!("changed");
     tampered.write("gate-attestation.json", &envelope);
-    tampered.require_unknown("signature could not be verified");
+    tampered.require_unknown("signature authentication failed");
 }
 
 #[test]
@@ -560,7 +560,10 @@ fn a_signed_run_must_contain_its_observations_in_the_signed_interval() {
 
 #[test]
 fn invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed() {
-    for option in ["no-touch-required", "cert-authority"] {
+    for (option, reason) in [
+        ("no-touch-required", "no-touch-required option is forbidden"),
+        ("cert-authority", "exact principal and direct key"),
+    ] {
         let mut fixture = LocalFixture::new();
         fixture.github.signers = Some(
             fixture
@@ -570,18 +573,34 @@ fn invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed() {
                 .unwrap()
                 .replace("namespaces=", &format!("{option},namespaces=")),
         );
-        fixture.require_unknown("must use a direct key that requires touch");
+        fixture.require_unknown(reason);
     }
 
     let mut duplicate = LocalFixture::new();
     duplicate.github.signers = Some(duplicate.github.signers.as_ref().unwrap().repeat(2));
-    duplicate.require_unknown("multiple allowed-signers entries");
+    duplicate.require_unknown("distinct and unambiguous");
+
+    let mut shared_key = LocalFixture::new();
+    let registered = shared_key.material["signers"].as_str().unwrap();
+    shared_key.github.signers = Some(format!(
+        "# owner keys\n\n{registered}{}",
+        registered.replace("runner-test", "runner-other")
+    ));
+    shared_key.require_unknown("distinct and unambiguous");
+
+    let mut ambiguous_entry = LocalFixture::new();
+    let registered = ambiguous_entry.material["signers"].as_str().unwrap();
+    ambiguous_entry.github.signers = Some(format!(
+        "{registered}{}",
+        registered.replace("runner-test", "runner-*")
+    ));
+    ambiguous_entry.require_unknown("exact principal and direct key");
 
     let fixture = LocalFixture::new();
     let mut envelope = fixture.material["attestation"].clone();
     envelope["signature"]["value"] = local_variants()["other_namespace_signature"].clone();
     fixture.write("gate-attestation.json", &envelope);
-    fixture.require_unknown("wrong key, namespace, or format");
+    fixture.require_unknown("local signature domain mismatch");
 }
 
 #[test]

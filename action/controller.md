@@ -94,6 +94,11 @@ rejected. Allowed key types are exactly `sk-ssh-ed25519@openssh.com` and
 `sk-ecdsa-sha2-nistp256@openssh.com`. A `no-touch-required` option is rejected
 with a distinct error from an unsupported key type. OpenSSH enforces other
 allowed-signers options, including `namespaces`, `valid-after` and `valid-before`.
+Validity times without a `Z` suffix are read in UTC. Key bytes must be one
+complete hardware public key, entries cannot contain control characters, and
+signature armor cannot contain extra whitespace before or inside its body. The
+controller and the advisory gate share these rules in `policy-sshsig`, which
+supports OpenSSH 8.9 and newer and stops verification after ten seconds.
 Schema 1 accepts no local runner configuration or local observations and retains
 its existing bytes and behavior.
 
@@ -278,6 +283,7 @@ steps may run in the publication process's security context.
 ```console
 cargo test --locked --offline -p policy-ci
 cargo test --locked --offline -p policy-local-attest
+cargo test --locked --offline -p policy-sshsig
 ```
 
 Cryptographic controller tests require OpenSSL (optionally set the absolute

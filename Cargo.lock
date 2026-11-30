@@ -861,6 +861,7 @@ dependencies = [
  "policy-contracts",
  "policy-core",
  "policy-native-verifier",
+ "policy-sshsig",
  "rustix",
  "serde",
  "serde_json",
@@ -920,12 +921,12 @@ dependencies = [
 name = "policy-local-attest"
 version = "0.1.6"
 dependencies = [
- "base64",
  "clap",
  "policy-contracts",
  "policy-core",
  "policy-native-importer",
  "policy-native-verifier",
+ "policy-sshsig",
  "rustix",
  "serde",
  "serde_json",
@@ -992,6 +993,16 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror",
+]
+
+[[package]]
+name = "policy-sshsig"
+version = "0.1.6"
+dependencies = [
+ "base64",
+ "policy-contracts",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -273,7 +273,7 @@ the scope to the actual head and preserves the scope with the completion clock.
 canonical signing bytes and calls the signer only after explicit confirmation.
 Gate mode binds the PR number and base policy hash with
 [[crates/policy-local-attest/src/gate.rs#GateStatement]]. It checks the handle's
-touch flag before execution and issues an SSHSIG in the gate namespace.
+touch flag and the absolute signer path before execution and issues an SSHSIG in the gate namespace.
 [[crates/policy-local-attest/src/attest.rs#publish]] writes either envelope
 atomically. See the [controller CLI reference](../action/controller.md#issuing-a-local-attestation)
 and the [gate signing guide](../docs/integrations/local-runner-signing.md).
@@ -287,7 +287,9 @@ See the [attester tests](../crates/policy-local-attest/src/tests.rs) and
 [[crates/policy-local-attest/src/tests.rs#process_only_scope_is_refused_before_the_runner]]
 checks that a valid process-only scope is refused before the runner starts.
 [[crates/policy-local-attest/src/tests.rs#gate_rejects_software_and_no_touch_handles_before_runner_or_confirmation]]
-covers gate-mode key refusal. The gate verifies recorded signatures in
+covers gate-mode key refusal, and
+[[crates/policy-local-attest/src/tests.rs#gate_rejects_a_relative_ssh_keygen_before_the_runner]]
+the signer path. The gate verifies recorded signatures in
 [[ci-gate#Signed local evidence#Local gate fixtures]].
 
 ## Debt ratchet conformance

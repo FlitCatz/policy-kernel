@@ -181,6 +181,23 @@ fn gate_rejects_software_and_no_touch_handles_before_runner_or_confirmation() {
 }
 
 #[test]
+fn gate_rejects_a_relative_ssh_keygen_before_the_runner() {
+    let fixture = Fixture::new("pass");
+    let mut args = gate_args(&fixture, "touch");
+    args.ssh_keygen = Some("ssh-keygen".into());
+    let error = attest(args, |_| panic!("relative ssh-keygen prompted")).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("ssh-keygen must be an absolute executable path"),
+        "{error}"
+    );
+    assert!(!fixture.root.join("ran-once").exists());
+    assert!(!fixture.args().output.exists());
+    assert!(!fixture.args().run.exists());
+}
+
+#[test]
 fn gate_confirms_the_pr_and_base_policy_once_before_invoking_the_signer() {
     let fixture = Fixture::new("pass");
     let mut args = gate_args(&fixture, "touch");

@@ -65,6 +65,7 @@ pub fn mutation_scope(path: &Path, scope: &str) -> Result<()> {
     let (package, required_files, function): (&str, &[&str], Option<&str>) = match scope {
         "core" => ("policy-core", &FILES, None),
         "controller" => ("policy-ci", &["crates/policy-ci/src/controller.rs"], None),
+        "sshsig" => ("policy-sshsig", &["crates/policy-sshsig/src/lib.rs"], None),
         "workflow-source" => (
             "policy-ci",
             &["crates/policy-ci/src/main.rs"],
@@ -385,6 +386,7 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "policy-contracts",
             "policy-core",
             "policy-native-verifier",
+            "policy-sshsig",
         ],
     ),
     (
@@ -407,6 +409,7 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "policy-core",
             "policy-native-importer",
             "policy-native-verifier",
+            "policy-sshsig",
         ],
     ),
     (
@@ -431,6 +434,7 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
         &["policy-contracts", "policy-core", "policy-native-contracts"],
     ),
     ("policy-report-adapters", &["policy-contracts"]),
+    ("policy-sshsig", &["policy-contracts"]),
     (
         "project-verification",
         &[

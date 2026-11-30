@@ -6,6 +6,7 @@ on:
       - 'crates/policy-cli/**'
       - 'crates/policy-local-attest/**'
       - 'crates/policy-native-importer/**'
+      - 'crates/policy-sshsig/**'
       - 'xtask/**'
       - 'Cargo.toml'
       - 'Cargo.lock'

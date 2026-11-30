@@ -102,6 +102,13 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
     {
         return Err("signer must be an absolute executable path".into());
     }
+    if args
+        .ssh_keygen
+        .as_ref()
+        .is_some_and(|ssh_keygen| !ssh_keygen.is_absolute())
+    {
+        return Err("ssh-keygen must be an absolute executable path".into());
+    }
     let mut expected: ExpectedScopeV1 = serde_json::from_slice(&fs::read(&args.expected)?)?;
     if expected
         .requirements

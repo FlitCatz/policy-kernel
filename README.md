@@ -245,6 +245,7 @@ identifies evidence classes and the report records advisory reviews.
 | `github-adapter` | GitHub observation and process adapter used by the gate and CI integration. |
 | `project-verification` | Profile validation, preparation, execution, and report normalization. |
 | `policy-native-importer` | Unix adapter library and command: raw artifact/subject verification, shared-parser recomputation and failure retention; no scope decision. |
+| `policy-sshsig` | Registered hardware key and SSH signature rule shared by the controller and the gate. |
 | `policy-report-adapters` | Shared TRX, Vitest, Jest, and Playwright readers; re-exported by `project_verification::reports`. |
 | `policy-bootstrap` | Transactional profile installation, recovery, and uninstall. |
 | `policy-acceptance` | Rust harness that stages and exercises native consumer fixtures. |
@@ -290,11 +291,11 @@ cargo run --locked --offline -p xtask -- check-mutation-suite target/promotion-m
 cargo test --locked -p xtask
 ```
 
-The suite covers all six core authorization modules, controller and
+The suite covers all six core authorization modules, controller, sshsig and
 workflow-source. It rejects unviable, missed, timed-out or incomplete results and
 checks the unfiltered inventory against every native and typed replacement
 execution. Use a new output directory each time. The per-inventory
-`check-mutation-results OUTCOMES [--scope core|controller|workflow-source]` command
+`check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]` command
 defaults to core; it cannot establish full-suite completion on its own. See the
 [mutation contract and commands](docs/promotion.md#mutation-generation-and-execution-contract).
 
