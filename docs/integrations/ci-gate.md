@@ -69,7 +69,8 @@ full rerun when evidence for carried-forward jobs is required. An unrelated job
 failure does not override the scoped checks.
 
 Changes under `.github/workflows/` or `.github/actions/` yield `unknown`,
-including a rename into or out of either directory. The base-branch policy
+including a rename into or out of either directory. The directory comparison
+ignores case. The base-branch policy
 controls which checks are required. The workflow-change rule withholds
 readiness when the PR edits any CI workflow or action, whether or not a
 required check uses it, because the evidence from that PR cannot be trusted.
@@ -78,6 +79,10 @@ Set the optional top-level `protected_producer_paths` array in the gate policy
 to protect evidence producers, for example
 `"protected_producer_paths": ["tools/evidence/recorder.rs", "scripts/collect-*.sh"]`.
 Patterns use the same [glob subset](../trust-model.md#boundaries) as v5 path rules.
+The gate matches producer paths without regard to case, using Unicode simple
+case folding against ASCII patterns. The v5 path rules remain case-sensitive.
+Include indirect inputs that can change how a producer works, such as build or
+tool configuration, dependency lock files, and scripts that the producer loads.
 Omit the field to leave producer paths unconfigured. An empty array or invalid
 pattern yields `unknown` with a policy error.
 

@@ -22,13 +22,20 @@ resolved base tip, labels, and file count. Review reads are advisory.
 
 ## Protected producer paths
 
-The base gate policy can name evidence producers with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.
+The base gate policy protects producers and their indirect inputs with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.
 
 [[crates/policy-cli/src/gate/mod.rs#GatePolicy#change_guard_reason]] applies the
-producer rule with the existing workflow and action guard.
-[[crates/policy-core/src/scope.rs#first_matching_path]] uses the same glob
-syntax as v5 scope rules. A supplied list must be nonempty and every pattern
-must be valid. [[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
+producer rule and the workflow and action prefix guard without regard to case.
+The producer rule reuses the ASCII glob syntax in
+[[crates/policy-core/src/scope.rs#first_matching_path]]. The v5 scope rules keep
+their case-sensitive matching. A supplied list must be nonempty, contain only
+valid patterns, and cover indirect inputs such as configuration, lock files,
+and scripts the producer loads.
+
+[[crates/policy-cli/src/gate/tests.rs#protected_producer_paths_ignore_case]] and
+[[crates/policy-cli/src/gate/tests.rs#workflow_and_action_change_guards_ignore_case]]
+cover mixed-case paths and Unicode simple folds into ASCII.
+[[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
 checks that changing the list in the PR leaves the base policy in effect.
 
 ## Light and native checks

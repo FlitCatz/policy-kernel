@@ -1133,6 +1133,83 @@ fn protected_producer_changes_withhold_readiness() {
 }
 
 #[test]
+fn protected_producer_paths_ignore_case() {
+    for (pattern, path) in [
+        ("tools/evidence/recorder.rs", "Tools/EVIDENCE/Recorder.rs"),
+        (
+            "tools/evidence/**/record-*.rs",
+            "TOOLS/Evidence/lib/Record-CI.RS",
+        ),
+        ("Tools/Evidence/*.RS", "tools/evidence/recorder.rs"),
+        ("tools/checks/run.sh", "tools/chec\u{212a}\u{017f}/run.sh"),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
+        fixture.files = json!([{"filename":path,"status":"added"}]);
+
+        let report = fixture.evaluate();
+        assert_eq!(
+            report.verdict,
+            Verdict::Unknown,
+            "{pattern}, {path}: {report:?}"
+        );
+        assert_eq!(
+            report.reason,
+            format!("PR modifies a protected evidence producer path: {path}")
+        );
+        assert_eq!(report.changed_paths, Some(vec![path.to_owned()]));
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn protected_producer_renames_ignore_case_in_both_directions() {
+    let protected = "Tools/Evidence/Recorder.rs";
+    let unrelated = "src/lib.rs";
+    for (filename, previous) in [(protected, unrelated), (unrelated, protected)] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["tools/evidence/**"]);
+        fixture.files =
+            json!([{"filename":filename,"status":"renamed","previous_filename":previous}]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert_eq!(
+            report.reason,
+            format!("PR modifies a protected evidence producer path: {protected}")
+        );
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn case_insensitive_change_guards_preserve_path_boundaries() {
+    let mut fixture = Fixture::new();
+    fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["tools/evidence/**"]);
+    fixture.pull["changed_files"] = json!(2);
+    fixture.files = json!([
+        {"filename":"Tools/Evidence-Extra/Recorder.rs","status":"added"},
+        {"filename":".GitHub/Workflows-Extra/ci.yml","status":"added"},
+    ]);
+
+    let report = fixture.evaluate();
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+}
+
+#[test]
+fn invalid_protected_producer_glob_keeps_its_original_case_in_the_error() {
+    let mut fixture = Fixture::new();
+    fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["Tools/[ABC].rs"]);
+
+    let report = fixture.evaluate();
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        "invalid gate policy protected_producer_paths: sensor condition contains an invalid glob: Tools/[ABC].rs"
+    );
+}
+
+#[test]
 fn nonmatching_producer_paths_preserve_check_verdicts() {
     for (protected, path) in [
         (None, "tools/evidence/recorder.rs"),
@@ -1214,6 +1291,29 @@ fn a_pr_cannot_replace_the_base_producer_path_list() {
         "PR modifies a protected evidence producer path: tools/evidence/recorder.rs"
     );
     assert!(!head_policy_read.get());
+}
+
+#[test]
+fn workflow_and_action_change_guards_ignore_case() {
+    for path in [
+        ".GitHub/Workflows/ci.yml",
+        ".github/Actions/check/action.yml",
+        ".github/wor\u{212a}flow\u{017f}/ci.yml",
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.files =
+            json!([{"filename":"src/lib.rs","status":"renamed","previous_filename":path}]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{path}: {report:?}");
+        assert_eq!(
+            report.reason,
+            format!(
+                "PR modifies a CI workflow or action, so its evidence cannot be trusted: {path}"
+            )
+        );
+        assert!(report.workflows.is_empty());
+    }
 }
 
 #[test]

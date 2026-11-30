@@ -490,22 +490,53 @@ impl Evidence<'_> {
     }
 }
 
+fn fold_path_case(path: &str) -> String {
+    // The guard patterns use ASCII literals. These are the two non-ASCII
+    // characters whose Unicode simple case fold is ASCII.
+    path.chars()
+        .map(|character| match character {
+            '\u{212a}' => 'k',
+            '\u{017f}' => 's',
+            _ => character.to_ascii_lowercase(),
+        })
+        .collect()
+}
+
 impl GatePolicy {
     fn change_guard_reason(&self, paths: &[String]) -> Result<Option<String>> {
-        if let Some(path) = first_matching_path(&self.protected_producer_paths, paths)
-            .map_err(|error| format!("invalid gate policy protected_producer_paths: {error}"))?
+        let producer_reason =
+            |path: &str| format!("PR modifies a protected evidence producer path: {path}");
+        let invalid_pattern =
+            |error| format!("invalid gate policy protected_producer_paths: {error}");
+        if let Some(path) =
+            first_matching_path(&self.protected_producer_paths, paths).map_err(invalid_pattern)?
         {
-            return Ok(Some(format!(
-                "PR modifies a protected evidence producer path: {path}"
-            )));
+            return Ok(Some(producer_reason(path)));
         }
-        Ok(paths
+        let folded_paths: Vec<_> = paths.iter().map(|path| fold_path_case(path)).collect();
+        let folded_patterns: Vec<_> = self
+            .protected_producer_paths
             .iter()
-            .find(|path| {
-                path.starts_with(".github/workflows/") || path.starts_with(".github/actions/")
+            .map(|pattern| pattern.to_ascii_lowercase())
+            .collect();
+        if let Some(matched) =
+            first_matching_path(&folded_patterns, &folded_paths).map_err(invalid_pattern)?
+        {
+            return Ok(folded_paths
+                .iter()
+                .zip(paths)
+                .find_map(|(folded, original)| {
+                    (folded == matched).then(|| producer_reason(original))
+                }));
+        }
+        Ok(folded_paths
+            .iter()
+            .zip(paths)
+            .find(|(folded, _)| {
+                folded.starts_with(".github/workflows/") || folded.starts_with(".github/actions/")
             })
-            .map(|path| {
-                format!("PR modifies a CI workflow or action, so its evidence cannot be trusted: {path}")
+            .map(|(_, original)| {
+                format!("PR modifies a CI workflow or action, so its evidence cannot be trusted: {original}")
             }))
     }
 
