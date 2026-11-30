@@ -4,7 +4,7 @@ The gate reads policy at the tip of an open PR's base branch and evaluates scope
 
 The [CI gate guide](../docs/integrations/ci-gate.md) documents the command,
 policy, upload contract, and exit codes.
-[[crates/policy-cli/src/gate/mod.rs#run]] runs the advisory command.
+[[crates/policy-cli/src/gate/mod.rs#run]] runs the advisory command on Unix.
 [[crates/policy-core/src/scope.rs#resolve_required_scope]] applies the v5
 rules from [[kernel#Declarative PR scope rules]] to changed files and labels.
 
@@ -74,8 +74,9 @@ gate. [[crates/policy-core/src/scope.rs#requires_ci_for_local_evidence]] applies
 owner-defined CI conditions conservatively in the absence of trusted risk.
 CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
-unless the signed expected scope contains its declared native requirements and
-observation rules. The advisory verdict names
+unless the signed scope matches the approved file digest, includes the check's
+native requirements, observation rules and bindings, and applies only declared
+exemptions to those requirements or observations. The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
 
@@ -95,3 +96,14 @@ and [[crates/policy-cli/src/gate/tests.rs#missing_opt_in_and_policy_digest_chang
 check freshness, changed head and policy.
 [[crates/policy-cli/src/gate/tests.rs#check_system_paths_and_ci_only_labels_use_ci_instead]]
 checks routing precedence.
+[[crates/policy-cli/src/gate/tests.rs#unknown_risk_routes_matching_conditions_to_ci]]
+checks risk-only and path-and-risk conditions.
+[[crates/policy-cli/src/gate/tests.rs#workflow_or_action_edits_withhold_readiness_for_local_only_checks]]
+checks that the workflow and action edit rule also covers local-only routing.
+[[crates/policy-cli/src/gate/tests.rs#signed_local_coverage_requires_the_check_bindings]],
+[[crates/policy-cli/src/gate/tests.rs#signed_local_coverage_requires_the_check_approved_file]]
+and [[crates/policy-cli/src/gate/tests.rs#signed_local_coverage_refuses_an_exemption_on_a_required_item]]
+exercise independently signed mismatches.
+[[crates/policy-cli/src/gate/tests.rs#signed_evidence_cannot_move_to_another_pr_base_or_tree]]
+and [[crates/policy-cli/src/gate/tests.rs#native_documents_must_match_the_signed_digests]]
+cover the PR snapshot and document bindings.

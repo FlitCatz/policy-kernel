@@ -125,8 +125,9 @@ impl Fixture {
         let route = route
             .strip_prefix("/repos/owner/repo")
             .expect("repository route");
+        let number = self.pull["number"].as_u64().unwrap();
         let value = match route {
-            "/pulls/42" => {
+            path if path == format!("/pulls/{number}") => {
                 let read = self.pull_reads.replace(self.pull_reads.get() + 1);
                 if read == 0 {
                     &self.pull
@@ -135,7 +136,9 @@ impl Fixture {
                 }
                 .clone()
             }
-            "/pulls/42/files?per_page=100&page=1" => self.files.clone(),
+            path if path == format!("/pulls/{number}/files?per_page=100&page=1") => {
+                self.files.clone()
+            }
             "/pulls?state=open&head=owner%3Afeature&per_page=2" => json!([self.pull]),
             "/git/ref/heads/main" => {
                 let read = self.base_reads.replace(self.base_reads.get() + 1);
@@ -146,7 +149,7 @@ impl Fixture {
                 }
                 .clone()
             }
-            "/pulls/42/reviews?per_page=100&page=1" => {
+            path if path == format!("/pulls/{number}/reviews?per_page=100&page=1") => {
                 self.reviews.clone().ok_or("reviews inaccessible")?
             }
             path if path
@@ -266,6 +269,13 @@ struct LocalFixture {
     directory: tempfile::TempDir,
 }
 
+fn local_variants() -> Value {
+    serde_json::from_str(include_str!(
+        "../../tests/fixtures/gate-local-variants.json"
+    ))
+    .unwrap()
+}
+
 impl LocalFixture {
     fn new() -> Self {
         let material: Value =
@@ -301,10 +311,23 @@ impl LocalFixture {
         evaluate_with(
             &|route| self.github.response(route),
             "owner/repo",
-            42,
+            self.github.pull["number"].as_u64().unwrap(),
             PATH,
             (now, Some(self.directory.path())),
         )
+    }
+
+    fn use_signed_policy(&mut self, variant: &str) {
+        let variants = local_variants();
+        let case = &variants["policies"][variant];
+        let policy = self.github.policy.as_mut().unwrap();
+        *policy
+            .pointer_mut(case["policy_pointer"].as_str().unwrap())
+            .unwrap() = case["replacement"].clone();
+        let mut envelope = self.material["attestation"].clone();
+        envelope["statement"]["policy_sha256"] = case["policy_sha256"].clone();
+        envelope["signature"]["value"] = case["signature"].clone();
+        self.write("gate-attestation.json", &envelope);
     }
 
     fn require_unknown(&self, reason: &str) {
@@ -354,6 +377,36 @@ fn signed_run_leaves_a_required_local_check_it_did_not_cover_unknown() {
     assert_eq!(json["checks"][1]["verdict"], "ready");
     assert_eq!(json["checks"][1]["evidence_class"], "local_runner_attested");
     assert_eq!(fixture.github.run_reads.get(), 0);
+}
+
+#[test]
+fn signed_local_coverage_requires_the_check_bindings() {
+    for variant in ["command_binding", "configuration_binding", "parser_binding"] {
+        let mut fixture = LocalFixture::new();
+        fixture.use_signed_policy(variant);
+        fixture.require_unknown("does not cover binding unit");
+    }
+}
+
+#[test]
+fn signed_local_coverage_requires_the_check_approved_file() {
+    let mut fixture = LocalFixture::new();
+    fixture.use_signed_policy("approved_file");
+    fixture.require_unknown("approved requirements file differs");
+}
+
+#[test]
+fn signed_local_coverage_refuses_an_exemption_on_a_required_item() {
+    let mut fixture = LocalFixture::new();
+    fixture.use_signed_policy("exemption");
+    fixture.require_unknown("unapproved exemption N-1-fixture");
+}
+
+#[test]
+fn signed_local_coverage_rejects_a_missing_observation_rule() {
+    let mut fixture = LocalFixture::new();
+    fixture.use_signed_policy("observation_rule");
+    fixture.require_unknown("does not cover observation unit");
 }
 
 #[test]
@@ -439,6 +492,142 @@ fn missing_opt_in_and_policy_digest_changes_fail_closed() {
     changed.github.policy.as_mut().unwrap()["policy"]["max_evidence_age_seconds"] = json!(1800);
     changed
         .require_unknown("does not match the current repository, PR, head, tree, base or policy");
+}
+
+#[test]
+fn signed_evidence_cannot_move_to_another_pr_base_or_tree() {
+    let reason = "does not match the current repository, PR, head, tree, base or policy";
+    let mut different_pr = LocalFixture::new();
+    different_pr.github.pull["number"] = json!(43);
+    different_pr.require_unknown(reason);
+
+    let mut different_base = LocalFixture::new();
+    different_base.github.base_tip["object"]["sha"] = json!(NEW_BASE);
+    different_base.require_unknown(reason);
+
+    let mut moved_base = LocalFixture::new();
+    let mut final_base = moved_base.github.base_tip.clone();
+    final_base["object"]["sha"] = json!(NEW_BASE);
+    moved_base.github.final_base_tip = Some(final_base);
+    moved_base.require_unknown("obsolete evidence");
+
+    let mut different_tree = LocalFixture::new();
+    different_tree.github.commits.get_mut(HEAD).unwrap()["tree"]["sha"] = json!(MERGE);
+    different_tree.require_unknown(reason);
+}
+
+#[test]
+fn a_valid_signature_requires_the_base_policy_runner_and_template() {
+    for (variant, reason) in [
+        ("runner", "runner is not allowed by the base policy"),
+        (
+            "template",
+            "scope template is not approved by the base policy",
+        ),
+    ] {
+        let mut fixture = LocalFixture::new();
+        fixture.use_signed_policy(variant);
+        fixture.require_unknown(reason);
+    }
+}
+
+#[test]
+fn native_documents_must_match_the_signed_digests() {
+    let reason = "does not match the submitted native run and scope";
+    let fixture = LocalFixture::new();
+    let mut expected = fixture.material["expected"].clone();
+    expected["bindings"]["evaluated_at"] = json!("2026-11-26T00:08:06Z");
+    fixture.write("expected.json", &expected);
+    fixture.require_unknown(reason);
+
+    let fixture = LocalFixture::new();
+    let mut observations = fixture.material["observations"].clone();
+    observations["adapter_version"] = json!("different-adapter");
+    fixture.write("observations.json", &observations);
+    fixture.require_unknown(reason);
+}
+
+#[test]
+fn a_signed_run_must_contain_its_observations_in_the_signed_interval() {
+    let fixture = LocalFixture::new();
+    let variants = local_variants();
+    let mut envelope = fixture.material["attestation"].clone();
+    envelope["statement"]["run"]["started_at"] = variants["interval_start"].clone();
+    envelope["signature"]["value"] = variants["interval_signature"].clone();
+    fixture.write("gate-attestation.json", &envelope);
+    fixture.require_unknown("observations fall outside the signed run interval");
+}
+
+#[test]
+fn invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed() {
+    for option in ["no-touch-required", "cert-authority"] {
+        let mut fixture = LocalFixture::new();
+        fixture.github.signers = Some(
+            fixture
+                .github
+                .signers
+                .as_ref()
+                .unwrap()
+                .replace("namespaces=", &format!("{option},namespaces=")),
+        );
+        fixture.require_unknown("must use a direct key that requires touch");
+    }
+
+    let mut duplicate = LocalFixture::new();
+    duplicate.github.signers = Some(duplicate.github.signers.as_ref().unwrap().repeat(2));
+    duplicate.require_unknown("multiple allowed-signers entries");
+
+    let fixture = LocalFixture::new();
+    let mut envelope = fixture.material["attestation"].clone();
+    envelope["signature"]["value"] = local_variants()["other_namespace_signature"].clone();
+    fixture.write("gate-attestation.json", &envelope);
+    fixture.require_unknown("wrong key, namespace, or format");
+}
+
+#[test]
+fn unknown_risk_routes_matching_conditions_to_ci() {
+    for (variant, path) in [
+        ("risk_only", "src/lib.rs"),
+        ("path_and_risk", "src/critical/lib.rs"),
+    ] {
+        let mut fixture = LocalFixture::new();
+        fixture.use_signed_policy(variant);
+        fixture.github.files = json!([{"filename":path,"status":"modified"}]);
+        let report = fixture.evaluate_at(&NOW);
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(report.reason.contains("missing artifact"), "{report:?}");
+        assert!(report.local_attestation.is_none());
+        assert!(!report.workflows.is_empty());
+    }
+
+    let mut fixture = LocalFixture::new();
+    fixture.use_signed_policy("path_and_risk");
+    let report = fixture.evaluate_at(&NOW);
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+    assert_eq!(
+        report.evidence_classes,
+        [policy_contracts::TrustClass::LocalRunnerAttested]
+    );
+}
+
+#[test]
+fn workflow_or_action_edits_withhold_readiness_for_local_only_checks() {
+    for path in [
+        ".github/workflows/ci.yml",
+        ".github/actions/setup/action.yml",
+    ] {
+        let mut fixture = LocalFixture::new();
+        fixture.github.files = json!([{"filename":path,"status":"modified"}]);
+        let report = fixture.evaluate_at(&NOW);
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(
+            report.reason.contains("modifies a CI workflow or action"),
+            "{report:?}"
+        );
+        assert!(report.reason.contains(path), "{report:?}");
+        assert!(report.local_attestation.is_none());
+        assert!(report.workflows.is_empty());
+    }
 }
 
 #[test]

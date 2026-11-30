@@ -227,10 +227,12 @@ cargo run --locked -p policy-cli -- evaluate-ratchet --rule rule.json --observat
 policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --output gate-42.json
 ```
 
-자문 gate는 호출자가 인증한 `gh`를 사용합니다. PR의 대상 브랜치 최신 커밋에서 정책을 읽고,
+Unix에서 자문 gate는 호출자가 인증한 `gh`를 사용합니다. PR의 대상 브랜치 최신 커밋에서 정책을 읽고,
 v5 정책의 라벨과 변경 경로 규칙으로 검사 범위를 결정합니다.
 CI 근거를 평가하고, 대상 브랜치 정책이 허용하면 `--local-attestation`으로 서명된
-로컬 실행도 검증합니다. `ready`(0), `not ready`(2), `unknown`(3) 판정에 사용한
+로컬 실행도 검증합니다. 서명된 범위는 같은 승인 요구사항 파일을 사용하고 로컬 증거로
+평가할 각 검사의 native 규칙과 바인딩을 포함해야 합니다.
+`ready`(0), `not ready`(2), `unknown`(3) 판정에 사용한
 근거 등급을 표시하고 상세 JSON을 기록합니다. 리뷰는 참고 정보로 표시합니다.
 [Gate 정책 및 아티팩트 계약](docs/integrations/ci-gate.md)
 

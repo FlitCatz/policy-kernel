@@ -1,6 +1,6 @@
 # Advisory pull request gate
 
-Run the distributed `policy-cli` on a machine with authenticated `gh`. Grant the
+Run the distributed `policy-cli` on Unix with authenticated `gh`. Grant the
 caller read access to the repository's contents, pull requests, and Actions.
 The gate uses GitHub REST GET requests with those credentials.
 
@@ -82,8 +82,11 @@ To use a registered local runner, the base policy must opt in with
 local scope covers. Other required checks keep their CI source. A single
 signed run can cover all selected checks from that list. A listed check is
 ready only when the signed expected scope contains each of its declared native
-requirements and observation rules. A check that the run did not cover yields
-`unknown` and names the missing entry.
+requirements, observation rules, and command, configuration and parser bindings.
+The approved requirements-file digest must match. A signed exemption whose
+`scope` names one of the check's requirement or observation IDs must also
+appear in the check's declared exemptions. An uncovered check yields
+`unknown` with a reason identifying the mismatch.
 
 ```json
 {
@@ -111,8 +114,10 @@ for checks routed to local evidence.
 The gate uses CI for every required check when a configured CI-only label or
 `ci_required_when` condition matches, or when the PR changes the gate policy or
 key registry itself. Labels match case-insensitively. Risk-specific conditions
-are retained when they could match because the gate has no independent risk
-observation. The workflow/action edit rule above still applies. Configure the
+are treated as potentially applicable because the gate has no independent risk
+observation. A risk-only condition forces CI, and a path-and-risk condition
+forces CI when its path matches. The workflow/action edit rule applies even
+when every required check would use local evidence. Configure the
 repository's checking tools, runner and toolchain pins as CI-only paths, and
 route security and dependency updates, static-analysis policy transitions,
 hosted-review exceptions and scheduled main checks to hosted CI.

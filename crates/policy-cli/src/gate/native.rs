@@ -33,7 +33,7 @@ const MANIFEST: &str = "run.json";
 pub(super) struct NativePolicy {
     artifact_key: Option<SensorId>,
     pub requirements: RequirementsV1,
-    bindings: RequiredSet<ObservationBindingV1>,
+    pub bindings: RequiredSet<ObservationBindingV1>,
     #[serde(default)]
     reports: Vec<ReportSelection>,
     #[serde(default)]

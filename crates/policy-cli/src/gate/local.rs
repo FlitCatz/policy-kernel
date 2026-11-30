@@ -8,7 +8,7 @@ use policy_contracts::{CommitSha, PolicySnapshot, SensorId};
 use policy_core::requires_ci_for_local_evidence;
 use policy_local_attest::{GateAttestation, GateStatement};
 use policy_native_contracts::{
-    canonical_local_digest, ExpectedScopeV1, LocalDigestRole, RequirementsV1, ScopeStatus,
+    canonical_local_digest, ExpectedScopeV1, LocalDigestRole, ScopeStatus,
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 use serde::{de::DeserializeOwned, Deserialize};
@@ -83,7 +83,7 @@ impl LocalPolicy {
         api: &GitHub<'_>,
         snapshot: &PolicySnapshot,
         request: &LocalRequest<'_>,
-    ) -> Result<(GateStatement, RequirementsV1)> {
+    ) -> Result<(GateStatement, ExpectedScopeV1)> {
         let policy = snapshot
             .local_runner_evidence
             .as_ref()
@@ -179,33 +179,75 @@ impl LocalPolicy {
         if result.status != ScopeStatus::Satisfied || run.result_digest != result.digest()? {
             return Err("local attestation does not match a satisfied native scope".into());
         }
-        Ok((signed.statement, expected.requirements))
+        Ok((signed.statement, expected))
     }
 }
 
-/// Name the first native requirement or observation rule of `check` that the signed scope lacks.
-pub(super) fn uncovered(scope: &RequirementsV1, check: &Check) -> Option<String> {
+/// Name the first part of `check` that the signed scope does not cover.
+pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String> {
     let Source::Native(native) = &check.source else {
         return Some("local check has no native requirements".into());
     };
     let declared = &native.requirements;
+    let requirements = &scope.requirements;
+    if declared.approved_file_digest != requirements.approved_file_digest {
+        return Some("signed local scope approved requirements file differs".into());
+    }
     if let Some(requirement) = declared
         .requirements
         .as_slice()
         .iter()
-        .find(|requirement| !scope.requirements.as_slice().contains(requirement))
+        .find(|requirement| !requirements.requirements.as_slice().contains(requirement))
     {
         return Some(format!(
             "signed local scope does not cover requirement {}",
             requirement.id()
         ));
     }
-    declared
+    if let Some(rule) = declared
         .observations
         .as_slice()
         .iter()
-        .find(|rule| !scope.observations.as_slice().contains(rule))
-        .map(|rule| format!("signed local scope does not cover observation {}", rule.id))
+        .find(|rule| !requirements.observations.as_slice().contains(rule))
+    {
+        return Some(format!(
+            "signed local scope does not cover observation {}",
+            rule.id
+        ));
+    }
+    if let Some(binding) = native
+        .bindings
+        .as_slice()
+        .iter()
+        .find(|binding| !scope.bindings.observations.as_slice().contains(binding))
+    {
+        return Some(format!(
+            "signed local scope does not cover binding {}",
+            binding.id
+        ));
+    }
+    requirements
+        .exemptions
+        .iter()
+        .filter(|exemption| {
+            declared
+                .requirements
+                .as_slice()
+                .iter()
+                .any(|requirement| requirement.id() == &exemption.scope)
+                || declared
+                    .observations
+                    .as_slice()
+                    .iter()
+                    .any(|rule| rule.id.as_str() == exemption.scope.as_str())
+        })
+        .find(|exemption| !declared.exemptions.contains(exemption))
+        .map(|exemption| {
+            format!(
+                "signed local scope has unapproved exemption {}",
+                exemption.id
+            )
+        })
 }
 
 fn read_document<T: DeserializeOwned>(directory: &Path, name: &str) -> Result<T> {

@@ -93,12 +93,15 @@ advisory entry point.
 
 ## Advisory pull request gate
 
-The v0.1.6 source adds [`policy-cli gate`](integrations/ci-gate.md). It reads
-the policy at the tip of a PR's base branch and applies v5 scope rules to
+The v0.1.6 source adds the Unix [`policy-cli gate`](integrations/ci-gate.md)
+command. It reads the policy at the tip of a PR's base branch and applies v5 scope rules to
 the current file and label observations.
 The gate can evaluate latest-attempt native and light CI evidence, plus
 `local_runner_attested` for configured native checks when base policy opts in
-and the change is eligible. The one-line advisory verdict and evidence report
+and the change is eligible. The signed scope must cover each check's
+requirements, rules and bindings with the same approved file digest and only
+declared exemptions on those items.
+The one-line advisory verdict and evidence report
 identify the evidence classes. Binary publication requires a version tag.
 
 ## Policy v4 local-runner contract

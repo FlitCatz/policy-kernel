@@ -221,10 +221,12 @@ See the [ratchet input and result contract](docs/integrations/debt-ratchet-v1.md
 policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --output gate-42.json
 ```
 
-The advisory gate uses the caller's authenticated `gh`. It reads policy at the
+On Unix, the advisory gate uses the caller's authenticated `gh`. It reads policy at the
 tip of the PR's base branch and uses v5 path and label rules to select checks.
 It evaluates CI evidence and, when the base policy opts in, can verify
-a signed local run using `--local-attestation`. It prints `ready` (0),
+a signed local run using `--local-attestation`. The signed scope must cover
+each locally routed check's native rules and bindings under the same approved
+requirements file. It prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.
 [Gate policy and artifact contract](docs/integrations/ci-gate.md)
