@@ -75,21 +75,24 @@ allow-list; the existing cargo-deny/advisory checks retain their own roles.
 | `github-adapter` | `policy-contracts` |
 | `policy-acceptance` | `policy-bootstrap`, `policy-contracts`, `policy-core`, `project-verification` |
 | `policy-bootstrap` | `project-verification` |
-| `policy-ci` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-native-verifier` |
-| `policy-cli` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-native-contracts`, `policy-native-importer`, `policy-native-verifier` |
+| `policy-ci` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-native-verifier`, `policy-sshsig` |
+| `policy-cli` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-local-attest`, `policy-native-contracts`, `policy-native-importer`, `policy-native-verifier` |
 | `policy-contracts` | none |
 | `policy-core` | `policy-contracts` |
-| `policy-local-attest` | `policy-contracts`, `policy-core`, `policy-native-importer`, `policy-native-verifier` |
+| `policy-local-attest` | `policy-contracts`, `policy-core`, `policy-native-importer`, `policy-native-verifier`, `policy-sshsig` |
 | `policy-native-contracts` | `policy-contracts`, `policy-core` |
 | `policy-native-importer` | `policy-contracts`, `policy-native-contracts`, `policy-native-verifier`, `policy-report-adapters`; dev: `evidence-collector`, `policy-cli`, `policy-core`, `project-verification` |
 | `policy-native-verifier` | `policy-contracts`, `policy-core`, `policy-native-contracts` |
 | `policy-report-adapters` | `policy-contracts` |
+| `policy-sshsig` | `policy-contracts` |
 | `project-verification` | `evidence-collector`, `policy-contracts`, `policy-core`, `policy-report-adapters` |
 | `xtask` | `policy-contracts` |
 
 The allow-list fixes directed crate pairs across dependency kinds. The advisory
 gate adds `policy-cli` edges to reuse the GitHub transport and native importer.
 The importer's reverse edge is dev-only and covers CLI evaluation conformance.
+The controller and the local attester share `policy-sshsig`, which keeps the
+importer out of `policy-ci`.
 
 ## Measured baseline
 

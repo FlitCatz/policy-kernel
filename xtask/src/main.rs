@@ -24,7 +24,7 @@ fn main() -> std::process::ExitCode {
         [command] if command == "check-residue" => verification::residue(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").as_path()),
         [command, docs, schemas] if command == "check-public-api" => verification::public_api(Path::new(docs), Path::new(schemas)),
         [command, rest @ ..] if command == "rollback-drill" => verification::rollback(rest),
-        _ => Err("usage: xtask release-assets INPUT OUTPUT COMMIT | schema | run-mutation-suite NEW_OUTPUT | run-mutation-repairs NEW_OUTPUT | check-mutation-suite OUTPUT | check-mutation-results OUTCOMES [--scope core|controller|workflow-source] | check-residue [REPO] | check-public-api DOCS SCHEMAS | rollback-drill --baseline FILE --promoted FILE --restored FILE --evidence-before FILE --evidence-after FILE".into()),
+        _ => Err("usage: xtask release-assets INPUT OUTPUT COMMIT | schema | run-mutation-suite NEW_OUTPUT | run-mutation-repairs NEW_OUTPUT | check-mutation-suite OUTPUT | check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source] | check-residue [REPO] | check-public-api DOCS SCHEMAS | rollback-drill --baseline FILE --promoted FILE --restored FILE --evidence-before FILE --evidence-after FILE".into()),
     };
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,

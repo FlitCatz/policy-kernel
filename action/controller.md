@@ -94,6 +94,11 @@ rejected. Allowed key types are exactly `sk-ssh-ed25519@openssh.com` and
 `sk-ecdsa-sha2-nistp256@openssh.com`. A `no-touch-required` option is rejected
 with a distinct error from an unsupported key type. OpenSSH enforces other
 allowed-signers options, including `namespaces`, `valid-after` and `valid-before`.
+Validity times without a `Z` suffix are read in UTC. Key bytes must be one
+complete hardware public key, entries cannot contain control characters, and
+signature armor cannot contain extra whitespace before or inside its body. The
+controller and the advisory gate share these rules in `policy-sshsig`, which
+supports OpenSSH 8.9 and newer and stops verification after ten seconds.
 Schema 1 accepts no local runner configuration or local observations and retains
 its existing bytes and behavior.
 
@@ -190,7 +195,10 @@ sign statements, or change review evaluation.
 
 ## Issuing a local attestation
 
-Build the owner-operated Unix adapter from an approved revision. Pass the clean
+Use the owner-operated Unix adapter from an approved revision. The
+[v0.1.6 release wiring and gate signing guide](../docs/integrations/local-runner-signing.md)
+describe the packaged adapter's gate mode. For controller-compatible evidence,
+use the explicit signer interface below. Pass the clean
 worktree root, the intended base ref, an independently prepared expected scope,
 and the expected run and scope IDs. The runner writes a fresh native manifest
 outside its raw-artifact directory. Keep runner and attester outputs outside the
@@ -275,6 +283,7 @@ steps may run in the publication process's security context.
 ```console
 cargo test --locked --offline -p policy-ci
 cargo test --locked --offline -p policy-local-attest
+cargo test --locked --offline -p policy-sshsig
 ```
 
 Cryptographic controller tests require OpenSSL (optionally set the absolute
