@@ -279,9 +279,15 @@ fn only_checks_using_inventory_read_a_tree() {
     let mut binding = template();
     binding["configuration"]["source_inventory"] =
         fixture.configuration["source_inventory"].clone();
-    let report = fixture.evaluate(binding);
-    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
-    assert_eq!(fixture.tree_reads.get(), 0);
+    let fixed = json!({"id":"unit","parser":null,
+        "command_digest":canonical_digest(DigestRole::Command,&fixture.command).unwrap(),
+        "configuration_digest":canonical_digest(DigestRole::Configuration,&fixture.configuration).unwrap()
+    });
+    for binding in [binding, fixed] {
+        let report = fixture.evaluate(binding);
+        assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+        assert_eq!(fixture.tree_reads.get(), 0);
+    }
 }
 
 #[test]
@@ -342,27 +348,71 @@ fn a_path_rewritten_by_the_transport_is_unknown() {
         let id = git(path, &["mktree", "-z", "--missing"], entry.as_bytes());
         String::from_utf8(id).unwrap().trim().to_owned()
     };
-    // gh reports \u{1} as ^A. Evidence that names the rewritten path must not
-    // pass for the tree that has the control character.
-    for (name, verdict) in [("ctl\u{1}x", Verdict::Unknown), ("ctl^Ax", Verdict::Ready)] {
+    // The first name is in the Git tree and the second is in the response and
+    // the evidence. gh 2.106.0 reported \u{1} as ^A, \u{1b} and \u{9b} as ^[,
+    // and the literal name \u001b as \^[. A real caret name looks the same.
+    for (name, received, verdict) in [
+        ("ctl\u{1}x", "ctl^Ax", Verdict::Unknown),
+        ("ctl\u{1b}x", "ctl^[x", Verdict::Unknown),
+        ("ctl\u{9b}x", "ctl^[x", Verdict::Unknown),
+        ("ctl\\u001bx", "ctl\\^[x", Verdict::Unknown),
+        ("ctl^Ax", "ctl^Ax", Verdict::Unknown),
+        ("ctl^[x", "ctl^[x", Verdict::Unknown),
+        ("ctl\\^[x", "ctl\\^[x", Verdict::Unknown),
+        ("^@", "^@", Verdict::Unknown),
+        ("^^1", "^^1", Verdict::Unknown),
+        ("ctl^_", "ctl^_", Verdict::Unknown),
+        ("ctl^?x", "ctl^?x", Verdict::Ready),
+        ("ctl^`x", "ctl^`x", Verdict::Ready),
+        ("ctl^ax", "ctl^ax", Verdict::Ready),
+        ("ctl^1x", "ctl^1x", Verdict::Ready),
+        ("ctl^", "ctl^", Verdict::Ready),
+    ] {
         let tree = mktree(format!("100644 blob {BLOB}\t{name}\0"));
-        let mut fixture = ContextualFixture::new((BASE, HEAD, &tree, "ctl^Ax", "opened"));
+        let mut fixture = ContextualFixture::new((BASE, HEAD, &tree, received, "opened"));
         let report = fixture.evaluate(template());
         assert_eq!(report.verdict, verdict, "{name:?}: {report:?}");
+        if verdict == Verdict::Unknown {
+            assert!(report.reason.contains("unsupported path"), "{report:?}");
+        }
 
         let root = mktree(format!("040000 tree {tree}\tdir\0"));
-        let mut fixture = ContextualFixture::new((BASE, HEAD, &root, "dir/ctl^Ax", "opened"));
+        let received = format!("dir/{received}");
+        let mut fixture = ContextualFixture::new((BASE, HEAD, &root, &received, "opened"));
         fixture.tree["tree"]
             .as_array_mut()
             .unwrap()
             .push(json!({"path":"dir","sha":tree,"mode":"040000","type":"tree"}));
         let report = fixture.evaluate(template());
         assert_eq!(report.verdict, verdict, "dir/{name:?}: {report:?}");
-
-        fixture.tree["tree"][1]["path"] = json!("other");
-        let report = fixture.evaluate(template());
-        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     }
+}
+
+#[test]
+fn tree_entries_that_do_not_match_their_tree_id_are_unknown() {
+    // ROOT is the `git mktree` ID of a tree with TREE as its only entry, named
+    // dir. TREE contains alpha. The evidence agrees with the altered response.
+    const ROOT: &str = "97b338fcb70a2892475ac6e9dd9d33d6cc8307c5";
+    for (path, verdict) in [
+        ("dir/alpha", Verdict::Ready),
+        ("dir/other", Verdict::Unknown),
+    ] {
+        let mut fixture = ContextualFixture::new((BASE, HEAD, ROOT, path, "opened"));
+        fixture.tree["tree"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"path":"dir","sha":TREE,"mode":"040000","type":"tree"}));
+        let report = fixture.evaluate(template());
+        assert_eq!(report.verdict, verdict, "{path}: {report:?}");
+    }
+
+    let mut fixture = ContextualFixture::new((BASE, HEAD, TREE, "other", "opened"));
+    let report = fixture.evaluate(template());
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(
+        report.reason.contains("do not match their Git tree ID"),
+        "{report:?}"
+    );
 }
 
 #[test]

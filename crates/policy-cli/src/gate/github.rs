@@ -203,8 +203,8 @@ struct GitRefObject {
     sha: CommitSha,
 }
 
-// `gh` rewrites control characters in JSON strings, so a path can arrive
-// altered. Each Git tree ID commits to the exact entries of its directory.
+// Each Git tree ID commits to the exact entries of its directory, so a path
+// altered in transit changes it.
 fn verify_tree_ids(root: &CommitSha, entries: &[GitTreeEntry]) -> Result<()> {
     let mut children = BTreeMap::<&str, Vec<(&str, &GitTreeEntry)>>::new();
     for entry in entries {
@@ -447,8 +447,14 @@ impl<'a> GitHub<'a> {
         }
         let mut inventory = Vec::new();
         for entry in &*entries {
-            // A replacement character may represent an undecodable Git path.
+            // A replacement character may represent an undecodable Git path, and
+            // `gh` prints control characters as `^` and a byte from `@` to `_`.
             if entry.path.contains(['\0', '\u{fffd}'])
+                || entry
+                    .path
+                    .as_bytes()
+                    .windows(2)
+                    .any(|pair| matches!(pair, [b'^', b'@'..=b'_']))
                 || entry
                     .path
                     .split('/')
