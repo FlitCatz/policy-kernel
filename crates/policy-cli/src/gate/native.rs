@@ -2,15 +2,17 @@
 mod group;
 
 use super::{
+    bindings::{Binding, BindingValues},
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
 use flate2::bufread::DeflateDecoder;
+use group::ActiveScope;
 pub(super) use group::NativeMember;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
-    ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, SubjectV1, VersionV1,
+    ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, VersionV1,
 };
 use policy_native_importer::{
     import_run, populate_claims, raw_digest, ExpectedIdentity, ImportRecord, MappingSelection,
@@ -37,7 +39,7 @@ const MANIFEST: &str = "run.json";
 pub(super) struct NativePolicy {
     artifact_key: Option<SensorId>,
     pub requirements: RequirementsV1,
-    pub bindings: RequiredSet<ObservationBindingV1>,
+    bindings: RequiredSet<Binding>,
     #[serde(default)]
     reports: Vec<ReportSelection>,
     #[serde(default)]
@@ -66,6 +68,23 @@ pub(super) struct JobContext<'a> {
 impl NativePolicy {
     pub fn artifact_key<'a>(&'a self, check: &'a SensorId) -> &'a SensorId {
         self.artifact_key.as_ref().unwrap_or(check)
+    }
+
+    pub fn uses_contextual_bindings(&self) -> bool {
+        self.bindings
+            .as_slice()
+            .iter()
+            .any(|binding| matches!(binding, Binding::Contextual(_)))
+    }
+
+    pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
+        self.bindings
+            .as_slice()
+            .iter()
+            .filter_map(|binding| match binding {
+                Binding::Fixed(binding) => Some(binding),
+                Binding::Contextual(_) => None,
+            })
     }
 
     pub fn evaluate(
@@ -100,18 +119,55 @@ impl NativePolicy {
         verdict
     }
 
-    fn expected(&self, context: &JobContext<'_>, subject: SubjectV1) -> ExpectedScopeV1 {
-        ExpectedScopeV1 {
+    fn expected(
+        &self,
+        context: &JobContext<'_>,
+        run: &NativeRunV1,
+        group: Option<&ActiveScope<'_>>,
+    ) -> Result<ExpectedScopeV1> {
+        let subject = &run.subject.source;
+        let members = group.map_or(std::slice::from_ref(&self), |scope| {
+            scope.members.as_slice()
+        });
+        let bindings = members.iter().flat_map(|member| member.bindings.as_slice());
+        let needs_inventory = bindings.clone().any(|binding| {
+            matches!(binding, Binding::Contextual(contextual) if contextual.uses_inventory())
+        });
+        let inventory = if needs_inventory {
+            let inventory = context.api.source_inventory(&context.pull.head.sha)?;
+            if inventory != &subject.source_inventory_digest {
+                return Err(
+                    "native subject source inventory digest does not match the PR head tree".into(),
+                );
+            }
+            Some(inventory)
+        } else {
+            None
+        };
+        let values = BindingValues {
+            base: context.pull.base.sha.as_str(),
+            head: context.pull.head.sha.as_str(),
+            inventory,
+        };
+        let observations = bindings
+            .map(|binding| match binding {
+                Binding::Fixed(binding) => Ok(binding.clone()),
+                Binding::Contextual(binding) => binding.resolve(&values, &run.observations),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(ExpectedScopeV1 {
             schema_version: VersionV1::default(),
-            subject,
-            requirements: self.requirements.clone(),
+            subject: subject.clone(),
+            requirements: group
+                .map_or(&self.requirements, |scope| &scope.requirements)
+                .clone(),
             bindings: BindingsV1 {
-                observations: self.bindings.clone(),
+                observations: RequiredSet::new(observations)?,
                 evaluated_at: context.evaluated_at.clone(),
                 maximum_age_seconds: context.maximum_age_seconds,
                 mode: LocalMode::LocalAdvisory,
             },
-        }
+        })
     }
 
     fn import(
@@ -200,23 +256,23 @@ impl NativePolicy {
                 .filter(|member| member.participates(&observed));
             evidence.participating_checks =
                 active.clone().map(|member| member.id.clone()).collect();
-            Some(self.active_scope(
-                active.map(|member| member.policy),
-                context,
-                subject,
-                &observed,
-            )?)
+            Some(self.active_scope(active.map(|member| member.policy).collect(), &observed)?)
         } else {
             None
         };
-        let policy = combined.as_ref().unwrap_or(self);
-        let expected = policy.expected(context, subject.clone());
+        let expected = self.expected(context, &run, combined.as_ref())?;
+        let (reports, mappings) = if let Some(group) = &combined {
+            group.validate_members(&expected)?;
+            (group.reports.as_slice(), group.mappings.as_slice())
+        } else {
+            (self.reports.as_slice(), self.mappings.as_slice())
+        };
         let identity = ExpectedIdentity {
             run_id: ExecutionId::parse(format!("{}-{key}", context.run.id))?,
             scope_id: RecordId::parse(key.as_str())?,
         };
-        if !policy.reports.is_empty() || !policy.mappings.is_empty() {
-            run = populate_claims(&input, &expected, &run, &policy.reports, &policy.mappings)?;
+        if !reports.is_empty() || !mappings.is_empty() {
+            run = populate_claims(&input, &expected, &run, reports, mappings)?;
         }
         evidence.import = Some(import_run(
             &input,

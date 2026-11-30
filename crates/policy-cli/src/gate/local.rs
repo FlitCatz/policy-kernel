@@ -53,6 +53,15 @@ impl LocalPolicy {
         {
             return Err("invalid local gate policy: configure a registry, native checks and distinct CI-only labels".into());
         }
+        for id in &self.checks {
+            if matches!(&checks[id].source, Source::Native(native) if native.uses_contextual_bindings())
+            {
+                return Err(format!(
+                    "invalid local gate policy: check {id} uses contextual bindings"
+                )
+                .into());
+            }
+        }
         Ok(())
     }
 
@@ -216,9 +225,7 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
         ));
     }
     if let Some(binding) = native
-        .bindings
-        .as_slice()
-        .iter()
+        .fixed_bindings()
         .find(|binding| !scope.bindings.observations.as_slice().contains(binding))
     {
         return Some(format!(

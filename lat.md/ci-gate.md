@@ -20,6 +20,17 @@ candidate run, workflow or action changes, and closed PRs also yield unknown.
 The final read must agree on PR state, head, reported base, independently
 resolved base tip, labels, and file count. Review reads are advisory.
 
+## Protected producer paths
+
+The base gate policy can name evidence producers with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.
+
+[[crates/policy-cli/src/gate/mod.rs#GatePolicy#change_guard_reason]] applies the
+producer rule with the existing workflow and action guard.
+[[crates/policy-core/src/scope.rs#first_matching_path]] uses the same glob
+syntax as v5 scope rules. A supplied list must be nonempty and every pattern
+must be valid. [[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
+checks that changing the list in the PR leaves the base policy in effect.
+
 ## Light and native checks
 
 Light evidence records successful named jobs. Native checks additionally require raw verification and scope evaluation of the job's uploaded NativeRunV1 bundle.
@@ -38,18 +49,35 @@ Native checks with the same workflow, job, artifact key, and approved file diges
 
 [[crates/policy-cli/src/gate/mod.rs#GatePolicy#validate]] checks job and artifact
 identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_group]]
-requires distinct observation, requirement, and binding IDs across members
+requires distinct observation and requirement IDs across members
 and keeps references within each member.
 [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
 and bindings for selected CI checks and members with any observed rule. The
 verifier requires every active observation and refuses undeclared ones.
 Approved exclusions are checked as metadata and never waive active rules.
+The gate resolves contextual bindings once across the active scope and
+validates the combined and individual scopes under the native contract.
 Claim preparation omits selections for missing observations while retaining
 their rules for verification. Selected CI checks and activated unselected
 members share the CI verdict. Locally routed checks keep their signed-run
 reports. The
 [gate guide](../docs/integrations/ci-gate.md#native-checks-that-share-a-job)
 describes the policy and report fields.
+
+### Contextual bindings
+
+CI bindings can render approved commands and configuration from the PR base SHA, head SHA, and independently hashed head tree inventory. Fixed bindings use the existing native v1 digests.
+
+[[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
+whole-value JSON operators. The gate derives at most 16 candidate pairs per
+binding and compares the observed digests with those candidates.
+The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
+incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
+It refuses caret notation in paths because `gh` rewrites control characters to it,
+and the replacement character because it may stand for undecodable path bytes.
+[[crates/policy-cli/src/gate/native.rs#NativePolicy#expected]] checks the subject
+inventory digest when a binding uses that source. Only those checks need
+the recursive tree observation.
 
 ## Fixture coverage
 
@@ -98,6 +126,20 @@ checks that references stay inside each member.
 keeps a selected observation required when an activated member declares an overlapping exclusion.
 [[crates/policy-cli/src/gate/tests.rs#a_local_member_of_a_shared_job_still_requires_its_signed_run]]
 checks that artifact coverage cannot replace required local evidence.
+[[crates/policy-cli/src/gate/tests/contextual.rs#one_policy_accepts_two_runs_with_different_contexts]]
+checks contextual readiness and fixed-binding compatibility.
+[[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
+compares the tree reconstruction with Git's raw output.
+[[crates/policy-cli/src/gate/tests/contextual.rs#paths_that_may_be_rewritten_control_characters_are_unknown]]
+keeps caret-notation paths unknown and other caret names usable.
+[[crates/policy-cli/src/gate/tests/contextual.rs#duplicate_binding_ids_in_a_selected_check_are_unknown]]
+keeps a check with repeated binding IDs from passing.
+[[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
+keeps a tree read refused by the transport's size limit unknown.
+[[crates/policy-cli/src/gate/tests/contextual.rs#shared_job_resolves_contextual_and_fixed_bindings_together]]
+checks mixed binding resolution, tree read counts, and source inventory errors.
+[[crates/policy-cli/src/gate/tests/contextual.rs#shared_job_validates_resolved_binding_ids_and_member_ownership]]
+checks that the native scope rejects duplicate and cross-member bindings.
 
 ## Signed local evidence
 
@@ -113,7 +155,8 @@ CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
 unless the signed scope matches the approved file digest, includes the check's
 native requirements, observation rules and bindings, and applies only declared
-exemptions to those requirements or observations. The advisory verdict names
+exemptions to those requirements or observations. A listed check must use
+fixed bindings. The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
 

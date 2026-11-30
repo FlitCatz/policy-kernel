@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use std::{cell::Cell, collections::BTreeMap, fs, io::Write, path::Path};
 use yaml_rust2::{Yaml, YamlLoader};
 
+mod contextual;
+
 const BASE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const NEW_BASE: &str = "dddddddddddddddddddddddddddddddddddddddd";
 const HEAD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -180,7 +182,10 @@ impl Fixture {
                     .unwrap();
                 assert_eq!(
                     query,
-                    format!("event=pull_request&head_sha={HEAD}&per_page=100&page=1")
+                    format!(
+                        "event=pull_request&head_sha={}&per_page=100&page=1",
+                        self.pull["head"]["sha"].as_str().unwrap()
+                    )
                 );
                 let workflow = &self.workflows[file];
                 let mut runs = workflow.listing.clone();
@@ -251,6 +256,7 @@ impl Fixture {
         let mut artifact = recorded()["artifact"].clone();
         artifact["id"] = json!(job.artifact);
         artifact["workflow_run"]["id"] = json!(job.run);
+        artifact["workflow_run"]["head_sha"] = self.pull["head"]["sha"].clone();
         artifact["name"] = json!(format!("native-run-{id}"));
         artifact["digest"] = json!(format!("sha256:{}", raw_digest(&bytes).sha256));
         artifact["size_in_bytes"] = json!(bytes.len());
@@ -908,13 +914,10 @@ fn native_zip(id: &str, job: NativeJob, log: &[u8], code: i32) -> Vec<u8> {
 }
 
 fn native_zip_at(id: &str, job: NativeJob, log: &[u8], code: i32, head: &str) -> Vec<u8> {
-    native_archive(
-        &native_run(id, job, code, head),
-        &[("artifacts/command.log", log)],
-    )
+    native_archive(&native_manifest(id, job, code, head), log)
 }
 
-fn native_run(id: &str, job: NativeJob, code: i32, head: &str) -> Value {
+fn native_manifest(id: &str, job: NativeJob, code: i32, head: &str) -> Value {
     let policy = native_policy();
     let checkout = ("owner/repo", head);
     let subject = json!({
@@ -945,7 +948,11 @@ fn native_run(id: &str, job: NativeJob, code: i32, head: &str) -> Value {
     })
 }
 
-fn native_archive(run: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
+fn native_archive(run: &Value, log: &[u8]) -> Vec<u8> {
+    native_archive_with_files(run, &[("artifacts/command.log", log)])
+}
+
+fn native_archive_with_files(run: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
     let mut archive = rawzip::ZipArchiveWriter::new(Vec::new());
     let manifest = serde_json::to_vec(run).unwrap();
     for (name, bytes) in
@@ -968,7 +975,7 @@ fn native_archive(run: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn shared_native_run(observations: &[(&str, i32)]) -> Value {
-    let mut run = native_run("verify", VERIFY, 0, HEAD);
+    let mut run = native_manifest("verify", VERIFY, 0, HEAD);
     let observation = run["observations"][0].clone();
     run["observations"] = json!(observations
         .iter()
@@ -989,9 +996,14 @@ fn shared_native_job(optional_selected: bool, observations: &[(&str, i32)]) -> F
         fixture.pull["labels"] = json!([]);
     }
     let run = shared_native_run(observations);
-    let archive = native_archive(&run, &[("artifacts/command.log", b"ran verify")]);
+    let archive = native_archive(&run, b"ran verify");
     fixture.native_job("verify", archive, VERIFY);
-    let optional = &mut fixture.policy.as_mut().unwrap()["checks"][2];
+    add_optional_native_check(fixture.policy.as_mut().unwrap());
+    fixture
+}
+
+fn add_optional_native_check(policy: &mut Value) {
+    let optional = &mut policy["checks"][2];
     let mut source = native_policy();
     source["artifact_key"] = json!("verify");
     source["requirements"]["requirements"] =
@@ -1010,7 +1022,6 @@ fn shared_native_job(optional_selected: bool, observations: &[(&str, i32)]) -> F
     }
     optional["job"] = json!("verify");
     optional["source"] = source;
-    fixture
 }
 
 #[test]
@@ -1167,7 +1178,6 @@ fn shared_native_job_rejects_mismatched_members_before_reading_ci() {
             json!("unit"),
             "observation ID",
         ),
-        ("/source/bindings/0/id", json!("unit"), "binding ID"),
         (
             "/source/requirements/requirements/0/id",
             json!("process"),
@@ -1219,7 +1229,7 @@ fn shared_native_suite_job(optional_selected: bool, observations: &[(&str, i32)]
             "id":"results","path":"results.json","role":"raw_report","digest":raw_digest(&bytes)
         }));
         fixture.ci().artifacts.clear();
-        let archive = native_archive(
+        let archive = native_archive_with_files(
             &run,
             &[
                 ("artifacts/command.log", b"ran verify"),
@@ -1385,7 +1395,7 @@ fn activating_an_optional_member_never_exempts_a_selected_member() {
             run["exclusions"] = exemptions.clone();
         }
         fixture.ci().artifacts.clear();
-        let archive = native_archive(&run, &[("artifacts/command.log", b"ran verify")]);
+        let archive = native_archive(&run, b"ran verify");
         fixture.native_job("verify", archive, VERIFY);
         fixture.policy.as_mut().unwrap()["checks"][2]["source"]["requirements"]["exemptions"] =
             exemptions;
@@ -1577,6 +1587,117 @@ fn rejects_a_total_count_change_between_job_pages() {
     assert!(report
         .reason
         .contains("GitHub collection changed while reading"));
+}
+
+#[test]
+fn protected_producer_changes_withhold_readiness() {
+    let protected = "tools/evidence/recorder.rs";
+    let other = "tools/support/recorder.rs";
+    for change in [
+        json!({"filename":protected,"status":"added"}),
+        json!({"filename":protected,"status":"modified"}),
+        json!({"filename":protected,"status":"removed"}),
+        json!({"filename":other,"status":"renamed","previous_filename":protected}),
+        json!({"filename":protected,"status":"renamed","previous_filename":other}),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["tools/evidence/**"]);
+        let status = change["status"].clone();
+        fixture.files = json!([change]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{status}: {report:?}");
+        assert_eq!(
+            report.reason,
+            "PR modifies a protected evidence producer path: tools/evidence/recorder.rs",
+            "{status}"
+        );
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn nonmatching_producer_paths_preserve_check_verdicts() {
+    for (protected, path) in [
+        (None, "tools/evidence/recorder.rs"),
+        (
+            Some("tools/evidence/**"),
+            "tools/evidence-extra/recorder.rs",
+        ),
+        (
+            Some("tools/*/recorder.rs"),
+            "tools/nested/evidence/recorder.rs",
+        ),
+    ] {
+        for (conclusion, verdict) in [
+            ("success", Verdict::Ready),
+            ("failure", Verdict::NotReady),
+            ("cancelled", Verdict::Unknown),
+        ] {
+            let mut fixture = Fixture::new();
+            if let Some(pattern) = protected {
+                fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
+            }
+            fixture.files = json!([{"filename":path,"status":"modified"}]);
+            fixture.ci().jobs[0]["conclusion"] = json!(conclusion);
+            fixture.ci().run["conclusion"] = json!(conclusion);
+
+            let report = fixture.evaluate();
+            assert_eq!(report.verdict, verdict, "{protected:?}, {path}: {report:?}");
+        }
+    }
+}
+
+#[test]
+fn invalid_protected_producer_paths_are_policy_errors() {
+    for (value, expected) in [
+        (json!([]), "protected_producer_paths must not be empty"),
+        (json!(null), "invalid type: null"),
+        (json!(["src/**", "tools/[abc].rs"]), "tools/[abc].rs"),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = value;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(report.reason.contains("invalid gate policy"), "{report:?}");
+        assert!(report.reason.contains(expected), "{report:?}");
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn a_pr_cannot_replace_the_base_producer_path_list() {
+    let mut fixture = Fixture::new();
+    let protected = "tools/evidence/recorder.rs";
+    fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([protected]);
+    fixture.pull["changed_files"] = json!(3);
+    fixture.files = json!([
+        {"filename":PATH,"status":"modified"},
+        {"filename":protected,"status":"modified"},
+        {"filename":".github/workflows/other.yaml","status":"modified"},
+    ]);
+    let mut head_policy = policy();
+    head_policy["protected_producer_paths"] = json!(["tools/unrelated/**"]);
+    let head_route = format!("/repos/owner/repo/contents/{PATH}?ref={HEAD}");
+    let head_policy_read = Cell::new(false);
+    let get = |route: &str| {
+        if route == head_route {
+            head_policy_read.set(true);
+            return Ok(serde_json::to_vec(&json!({
+                "type":"file","encoding":"base64","path":PATH,
+                "content":STANDARD.encode(serde_json::to_vec(&head_policy)?)
+            }))?);
+        }
+        fixture.response(route)
+    };
+
+    let report = evaluate(&get, "owner/repo", 42, PATH, &NOW);
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        "PR modifies a protected evidence producer path: tools/evidence/recorder.rs"
+    );
+    assert!(!head_policy_read.get());
 }
 
 #[test]

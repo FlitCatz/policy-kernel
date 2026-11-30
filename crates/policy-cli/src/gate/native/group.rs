@@ -1,4 +1,6 @@
-use super::{JobContext, NativePolicy, RequiredSet, RequirementsV1, Result, SensorId, SubjectV1};
+use super::{
+    BindingsV1, ExpectedScopeV1, NativePolicy, RequiredSet, RequirementsV1, Result, SensorId,
+};
 use policy_native_contracts::ScopeRequirementV1;
 use policy_native_importer::{MappingSelection, ReportSelection};
 use std::collections::BTreeSet;
@@ -7,6 +9,39 @@ pub(in crate::gate) struct NativeMember<'a> {
     pub id: &'a SensorId,
     pub policy: &'a NativePolicy,
     pub required: bool,
+}
+
+pub(super) struct ActiveScope<'a> {
+    pub members: Vec<&'a NativePolicy>,
+    pub requirements: RequirementsV1,
+    pub reports: Vec<ReportSelection>,
+    pub mappings: Vec<MappingSelection>,
+}
+
+impl ActiveScope<'_> {
+    pub(super) fn validate_members(&self, expected: &ExpectedScopeV1) -> Result<()> {
+        expected.validate()?;
+        // Resolution preserves member and binding order. Validate each member
+        // against only its own resolved bindings, using the native contract.
+        let mut remaining = expected.bindings.observations.as_slice();
+        for member in &self.members {
+            let (bindings, rest) = remaining.split_at(member.bindings.as_slice().len());
+            let member_scope = ExpectedScopeV1 {
+                schema_version: expected.schema_version,
+                subject: expected.subject.clone(),
+                requirements: member.requirements.clone(),
+                bindings: BindingsV1 {
+                    observations: RequiredSet::new(bindings.to_vec())?,
+                    evaluated_at: expected.bindings.evaluated_at.clone(),
+                    maximum_age_seconds: expected.bindings.maximum_age_seconds,
+                    mode: expected.bindings.mode,
+                },
+            };
+            member_scope.validate()?;
+            remaining = rest;
+        }
+        Ok(())
+    }
 }
 
 impl NativeMember<'_> {
@@ -28,7 +63,6 @@ impl NativePolicy {
     ) -> Result<()> {
         let mut observations = BTreeSet::new();
         let mut requirements = BTreeSet::new();
-        let mut bindings = BTreeSet::new();
         for policy in members {
             if policy
                 .requirements
@@ -38,14 +72,6 @@ impl NativePolicy {
                 .any(|rule| !observations.insert(&rule.id))
             {
                 return Err("gate policy repeats an observation ID in a shared native job".into());
-            }
-            if policy
-                .bindings
-                .as_slice()
-                .iter()
-                .any(|binding| !bindings.insert(&binding.id))
-            {
-                return Err("gate policy repeats a binding ID in a shared native job".into());
             }
             if policy
                 .requirements
@@ -100,23 +126,18 @@ impl NativePolicy {
 
     pub(super) fn active_scope<'a>(
         &self,
-        members: impl Iterator<Item = &'a Self>,
-        context: &JobContext<'_>,
-        subject: &SubjectV1,
+        members: Vec<&'a Self>,
         observed: &BTreeSet<&SensorId>,
-    ) -> Result<Self> {
+    ) -> Result<ActiveScope<'a>> {
         let mut observations = Vec::new();
         let mut requirements = Vec::new();
-        let mut bindings = Vec::new();
         let mut exemptions = Vec::new();
         let mut reports = Vec::new();
         let mut mappings = Vec::new();
-        for policy in members {
+        for policy in &members {
             let rules = policy.requirements.observations.as_slice();
-            policy.expected(context, subject.clone()).validate()?;
             observations.extend_from_slice(rules);
             requirements.extend_from_slice(policy.requirements.requirements.as_slice());
-            bindings.extend_from_slice(policy.bindings.as_slice());
             for exemption in &policy.requirements.exemptions {
                 if !exemptions.contains(exemption) {
                     exemptions.push(exemption.clone());
@@ -145,15 +166,14 @@ impl NativePolicy {
                     }),
             );
         }
-        Ok(Self {
-            artifact_key: None,
+        Ok(ActiveScope {
+            members,
             requirements: RequirementsV1 {
                 approved_file_digest: self.requirements.approved_file_digest.clone(),
                 observations: RequiredSet::new(observations)?,
                 requirements: RequiredSet::new(requirements)?,
                 exemptions,
             },
-            bindings: RequiredSet::new(bindings)?,
             reports,
             mappings,
         })

@@ -1,4 +1,5 @@
 //! Advisory gate for GitHub Actions evidence associated with a pull request.
+mod bindings;
 mod github;
 mod local;
 mod native;
@@ -13,10 +14,10 @@ use policy_contracts::{
     CommitSha, PolicySnapshot, SensorDefinition, SensorId, SensorProfile, SensorResultRequirement,
     Sha256Digest, TestAdequacyPolicy, TrustClass, UtcTimestamp,
 };
-use policy_core::resolve_required_scope;
+use policy_core::{first_matching_path, resolve_required_scope};
 use policy_local_attest::GateStatement;
 use policy_native_importer::raw_digest;
-use serde::{Deserialize, Serialize};
+use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{
     cell::OnceCell,
     collections::{BTreeMap, BTreeSet},
@@ -34,6 +35,20 @@ struct GatePolicy {
     policy: PolicySnapshot,
     checks: Vec<Check>,
     local_attestation: Option<LocalPolicy>,
+    #[serde(default, deserialize_with = "deserialize_protected_producer_paths")]
+    protected_producer_paths: Vec<String>,
+}
+
+fn deserialize_protected_producer_paths<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<String>, D::Error> {
+    let paths = Vec::<String>::deserialize(deserializer)?;
+    if paths.is_empty() {
+        return Err(de::Error::custom(
+            "protected_producer_paths must not be empty",
+        ));
+    }
+    Ok(paths)
 }
 
 #[derive(Debug, Deserialize)]
@@ -305,12 +320,7 @@ impl Evidence<'_> {
             .map_err(|error| format!("invalid gate policy at base tip: {error}"))?;
         let checks = settings.validate()?;
         let paths = api.files(pull)?;
-        if let Some(path) = paths.iter().find(|path| {
-            path.starts_with(".github/workflows/") || path.starts_with(".github/actions/")
-        }) {
-            let reason = format!(
-                "PR modifies a CI workflow or action, so its evidence cannot be trusted: {path}"
-            );
+        if let Some(reason) = settings.change_guard_reason(&paths)? {
             self.changed_paths = Some(paths);
             return Err(reason.into());
         }
@@ -545,6 +555,24 @@ impl Evidence<'_> {
 }
 
 impl GatePolicy {
+    fn change_guard_reason(&self, paths: &[String]) -> Result<Option<String>> {
+        if let Some(path) = first_matching_path(&self.protected_producer_paths, paths)
+            .map_err(|error| format!("invalid gate policy protected_producer_paths: {error}"))?
+        {
+            return Ok(Some(format!(
+                "PR modifies a protected evidence producer path: {path}"
+            )));
+        }
+        Ok(paths
+            .iter()
+            .find(|path| {
+                path.starts_with(".github/workflows/") || path.starts_with(".github/actions/")
+            })
+            .map(|path| {
+                format!("PR modifies a CI workflow or action, so its evidence cannot be trusted: {path}")
+            }))
+    }
+
     fn validate(&self) -> Result<CheckIndex<'_>> {
         if self.policy.max_evidence_age_seconds == 0 {
             return Err("gate policy maximum evidence age must be positive".into());
