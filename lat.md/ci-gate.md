@@ -20,6 +20,17 @@ candidate run, workflow or action changes, and closed PRs also yield unknown.
 The final read must agree on PR state, head, reported base, independently
 resolved base tip, labels, and file count. Review reads are advisory.
 
+## Protected producer paths
+
+The base gate policy can name evidence producers with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.
+
+[[crates/policy-cli/src/gate/mod.rs#GatePolicy#change_guard_reason]] applies the
+producer rule with the existing workflow and action guard.
+[[crates/policy-core/src/scope.rs#first_matching_path]] uses the same glob
+syntax as v5 scope rules. A supplied list must be nonempty and every pattern
+must be valid. [[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
+checks that changing the list in the PR leaves the base policy in effect.
+
 ## Light and native checks
 
 Light evidence records successful named jobs. Native checks additionally require raw verification and scope evaluation of the job's uploaded NativeRunV1 bundle.
