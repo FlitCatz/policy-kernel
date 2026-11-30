@@ -1,7 +1,11 @@
 use super::*;
-use crate::gate::github::{GitHub, MAX_JSON_RESPONSE};
+use crate::gate::github::{Get, GitHub};
+use github_adapter::GhCliApi;
 use policy_contracts::CommitSha;
-use std::process::{Command, Stdio};
+use std::{
+    process::{Command, Stdio},
+    time::Duration,
+};
 
 const SECOND_HEAD: &str = "ffffffffffffffffffffffffffffffffffffffff";
 const TREE: &str = "1111111111111111111111111111111111111111";
@@ -75,14 +79,15 @@ impl ContextualFixture {
     }
 
     fn evaluate(&mut self, binding: Value) -> Evidence<'static> {
-        self.evaluate_with_tree(binding, LOG, serde_json::to_vec(&self.tree).unwrap())
+        let tree = serde_json::to_vec(&self.tree).unwrap();
+        self.evaluate_with_tree(binding, LOG, &|_| Ok(tree.clone()))
     }
 
     fn evaluate_with_tree(
         &mut self,
         binding: Value,
         log: &[u8],
-        tree_response: Vec<u8>,
+        get_tree: &Get<'_>,
     ) -> Evidence<'static> {
         let github = &mut self.github;
         github.ci().artifacts.clear();
@@ -102,7 +107,7 @@ impl ContextualFixture {
         let get = |path: &str| {
             if path == route {
                 self.tree_reads.set(self.tree_reads.get() + 1);
-                Ok(tree_response.clone())
+                get_tree(path)
             } else {
                 github.response(path)
             }
@@ -228,7 +233,8 @@ fn contextual_checks_still_require_pr_association_and_valid_raw_evidence() {
 
     let mut fixture = ContextualFixture::first();
     let tree = serde_json::to_vec(&fixture.tree).unwrap();
-    let report = fixture.evaluate_with_tree(template(), b"changed raw bytes", tree);
+    let report =
+        fixture.evaluate_with_tree(template(), b"changed raw bytes", &|_| Ok(tree.clone()));
     assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     assert!(serde_json::to_string(&report)
         .unwrap()
@@ -297,8 +303,6 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
         .position(|bytes| bytes == b"alpha")
         .unwrap();
     invalid_json[path_offset] = 0xff;
-    let mut oversized = serde_json::to_vec(&fixture.tree).unwrap();
-    oversized.resize(MAX_JSON_RESPONSE + 1, b' ');
     for (bytes, reason) in [
         (serde_json::to_vec(&duplicate).unwrap(), "duplicate path"),
         (serde_json::to_vec(&truncated).unwrap(), "truncated"),
@@ -312,11 +316,47 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
             "unsupported mode or type",
         ),
         (invalid_json, "invalid GitHub response"),
-        (oversized, "exceeds 8 MiB"),
     ] {
-        let report = fixture.evaluate_with_tree(template(), LOG, bytes);
+        let report = fixture.evaluate_with_tree(template(), LOG, &|_| Ok(bytes.clone()));
         assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
         assert!(report.reason.contains(reason), "{reason}: {report:?}");
+    }
+}
+
+#[test]
+fn a_tree_response_over_the_transport_limit_is_unknown() {
+    let mut fixture = ContextualFixture::first();
+    let report = fixture.evaluate(template());
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+
+    let transport = GhCliApi::new("echo", Duration::from_secs(30), 4);
+    let report = fixture.evaluate_with_tree(template(), LOG, &|path| Ok(transport.get(path)?));
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(report.verdict.exit_code(), 3);
+    assert!(
+        report.reason.contains("output exceeded 4 bytes"),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn malformed_bindings_name_the_accepted_fields() {
+    let mut fixture = ContextualFixture::first();
+    let digest = canonical_digest(DigestRole::Command, &fixture.command).unwrap();
+    let mut extra = template();
+    extra["extra"] = json!(true);
+    for binding in [
+        json!({"id":"unit","command_digest":digest,"config_digest":digest,"parser":null}),
+        extra,
+    ] {
+        let report = fixture.evaluate(binding);
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        for fields in [
+            "fixed binding (id, command_digest, configuration_digest, parser)",
+            "contextual binding (id, command, configuration, parser)",
+        ] {
+            assert!(report.reason.contains(fields), "{report:?}");
+        }
     }
 }
 

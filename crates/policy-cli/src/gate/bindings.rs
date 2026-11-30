@@ -27,7 +27,10 @@ pub(super) struct Contextual {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(
+    untagged,
+    expecting = "expected a fixed binding (id, command_digest, configuration_digest, parser) or a contextual binding (id, command, configuration, parser)"
+)]
 enum BindingDocument {
     Fixed(ObservationBindingV1),
     Contextual(ContextualDocument),

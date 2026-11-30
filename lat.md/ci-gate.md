@@ -78,6 +78,8 @@ keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
 checks contextual readiness and fixed-binding compatibility.
 [[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
 compares the tree reconstruction with Git's raw output.
+[[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
+keeps a tree read refused by the transport's size limit unknown.
 
 ## Signed local evidence
 
