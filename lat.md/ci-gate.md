@@ -25,7 +25,11 @@ resolved base tip, labels, and file count. Review reads are advisory.
 The base gate policy protects producers and their indirect inputs with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.
 
 [[crates/policy-cli/src/gate/mod.rs#GatePolicy#change_guard_reason]] applies the
-producer rule and the workflow and action prefix guard without regard to case.
+producer rule and the workflow and action guard without regard to case. Both use
+Unicode full case folding into ASCII, including folds to several letters. Both
+also cover a changed path that names a protected directory, which a symbolic
+link could replace at checkout. For producers these are the literal segments
+before the first wildcard segment. A wildcard-first pattern has none.
 The producer rule reuses the ASCII glob syntax in
 [[crates/policy-core/src/scope.rs#first_matching_path]]. The v5 scope rules keep
 their case-sensitive matching. A supplied list must be nonempty, contain only
@@ -34,7 +38,11 @@ and scripts the producer loads.
 
 [[crates/policy-cli/src/gate/tests.rs#protected_producer_paths_ignore_case]] and
 [[crates/policy-cli/src/gate/tests.rs#workflow_and_action_change_guards_ignore_case]]
-cover mixed-case paths and Unicode simple folds into ASCII.
+cover mixed-case paths and Unicode full folds into ASCII.
+[[crates/policy-cli/src/gate/tests.rs#directory_case_variants_withhold_readiness_for_every_change_side]]
+covers protected directories, and
+[[crates/policy-cli/src/gate/tests.rs#case_insensitive_change_guards_preserve_path_boundaries]]
+covers near misses and wildcard-first patterns.
 [[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
 checks that changing the list in the PR leaves the base policy in effect.
 

@@ -1675,6 +1675,16 @@ fn protected_producer_paths_ignore_case() {
         ),
         ("Tools/Evidence/*.RS", "tools/evidence/recorder.rs"),
         ("tools/checks/run.sh", "tools/chec\u{212a}\u{017f}/run.sh"),
+        ("tools/filter/run.sh", "tools/\u{fb01}lter/run.sh"),
+        ("tools/ss/run.sh", "tools/\u{00df}/run.sh"),
+        ("tools/ss/run.sh", "tools/\u{1e9e}/run.sh"),
+        ("tools/ff/run.sh", "tools/\u{fb00}/run.sh"),
+        ("tools/fl/run.sh", "tools/\u{fb02}/run.sh"),
+        ("tools/ffi/run.sh", "tools/\u{fb03}/run.sh"),
+        ("tools/ffl/run.sh", "tools/\u{fb04}/run.sh"),
+        ("tools/st/run.sh", "tools/\u{fb05}/run.sh"),
+        ("tools/st/run.sh", "tools/\u{fb06}/run.sh"),
+        (".github/workflows/*.yml", ".github/work\u{fb02}ows/ci.yml"),
     ] {
         let mut fixture = Fixture::new();
         fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
@@ -1716,17 +1726,92 @@ fn protected_producer_renames_ignore_case_in_both_directions() {
 }
 
 #[test]
-fn case_insensitive_change_guards_preserve_path_boundaries() {
-    let mut fixture = Fixture::new();
-    fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["tools/evidence/**"]);
-    fixture.pull["changed_files"] = json!(2);
-    fixture.files = json!([
-        {"filename":"Tools/Evidence-Extra/Recorder.rs","status":"added"},
-        {"filename":".GitHub/Workflows-Extra/ci.yml","status":"added"},
-    ]);
+fn directory_case_variants_withhold_readiness_for_every_change_side() {
+    let unrelated = "src/lib.rs";
+    for (pattern, path, reason) in [
+        (
+            "tools/evidence/recorder.rs",
+            "tool\u{017f}",
+            "protected evidence producer path",
+        ),
+        (
+            "tools/evidence/recorder.rs",
+            "Tools/Evidence",
+            "protected evidence producer path",
+        ),
+        (
+            "tools/evidence/**",
+            "toolS",
+            "protected evidence producer path",
+        ),
+        (
+            "tools/evidence/**",
+            "tools/Evidence",
+            "protected evidence producer path",
+        ),
+        (
+            "Tools/evidence-*/run.sh",
+            "tools",
+            "protected evidence producer path",
+        ),
+        ("tools/evidence/**", ".GITHUB", "CI workflow or action"),
+        (
+            "tools/evidence/**",
+            ".github/work\u{fb02}ows",
+            "CI workflow or action",
+        ),
+        (
+            "tools/evidence/**",
+            ".github/action\u{017f}",
+            "CI workflow or action",
+        ),
+    ] {
+        for change in [
+            json!({"filename":path,"status":"added"}),
+            json!({"filename":path,"status":"modified"}),
+            json!({"filename":path,"status":"renamed","previous_filename":unrelated}),
+            json!({"filename":unrelated,"status":"renamed","previous_filename":path}),
+        ] {
+            let mut fixture = Fixture::new();
+            fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
+            fixture.files = json!([change]);
 
-    let report = fixture.evaluate();
-    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+            let report = fixture.evaluate();
+            assert_eq!(report.verdict, Verdict::Unknown, "{change}: {report:?}");
+            assert!(report.reason.contains(reason), "{change}: {report:?}");
+            assert!(report.reason.ends_with(&format!(": {path}")), "{report:?}");
+            assert!(report.workflows.is_empty());
+        }
+    }
+}
+
+#[test]
+fn case_insensitive_change_guards_preserve_path_boundaries() {
+    for (pattern, path) in [
+        ("tools/evidence/**", "Tools/Evidence-Extra/Recorder.rs"),
+        ("tools/evidence/**", ".GitHub/Workflows-Extra/ci.yml"),
+        ("tools/evidence/**", "toolSet"),
+        ("tools/evidence/**", "Tools/Evidences"),
+        ("tools/evidence/recorder.rs", "Tools/Evi"),
+        ("tools/evidence/**", ".githubs"),
+        ("tools/evidence/**", ".GitHub/Action"),
+        ("tools/evidence/**", ".GitHub/Workflows2"),
+        ("tools/evidence/**", ".GitHub/CODEOWNERS"),
+        ("tools/evidence-*/lib/run.sh", "tools/evidence-ci"),
+        ("**/recorder.rs", "Tools"),
+        ("*/recorder.rs", "Tools"),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
+        fixture.files = json!([{"filename":path,"status":"added"}]);
+
+        let report = fixture.evaluate();
+        assert_eq!(
+            report.verdict,
+            Verdict::Ready,
+            "{pattern}, {path}: {report:?}"
+        );
+    }
 }
 
 #[test]
@@ -1832,6 +1917,11 @@ fn workflow_and_action_change_guards_ignore_case() {
         ".GitHub/Workflows/ci.yml",
         ".github/Actions/check/action.yml",
         ".github/wor\u{212a}flow\u{017f}/ci.yml",
+        ".github/work\u{fb02}ows/ci.yml",
+        ".GitHub",
+        ".github/work\u{fb02}ows",
+        ".github/Workflow\u{017f}",
+        ".github/action\u{017f}",
     ] {
         let mut fixture = Fixture::new();
         fixture.files =
