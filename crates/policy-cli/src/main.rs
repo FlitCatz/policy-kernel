@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 
+#[cfg(unix)]
 mod gate;
+
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use clap::{error::ErrorKind, Parser, Subcommand};
 use policy_contracts::{
@@ -13,7 +17,6 @@ use serde_json::Value;
 use std::{
     fs,
     io::{self, Read, Write},
-    path::PathBuf,
     process::ExitCode,
 };
 
@@ -34,7 +37,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Evaluate a pull request's GitHub Actions evidence in advisory mode.
+    /// Evaluate a pull request's CI or signed local evidence in advisory mode.
+    #[cfg(unix)]
     Gate {
         #[arg(long)]
         repo: String,
@@ -43,6 +47,9 @@ enum Command {
         /// Repository-relative JSON policy path at the tip of the PR base branch.
         #[arg(long)]
         policy: String,
+        /// Directory containing the signed gate attestation and its native evidence.
+        #[arg(long)]
+        local_attestation: Option<PathBuf>,
         /// Write the detailed JSON evidence to this new file.
         #[arg(long, default_value = "gate-evidence.json")]
         output: PathBuf,
@@ -95,12 +102,14 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<u8, String> {
     match cli.command {
+        #[cfg(unix)]
         Command::Gate {
             repo,
             pr,
             policy,
+            local_attestation,
             output,
-        } => gate::run(&repo, pr, &policy, &output),
+        } => gate::run(&repo, pr, &policy, local_attestation.as_deref(), &output),
         Command::EvaluateScope {
             expected,
             observations,

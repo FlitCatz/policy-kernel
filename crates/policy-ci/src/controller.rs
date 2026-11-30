@@ -4,6 +4,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use policy_contracts::*;
 use policy_native_verifier::{contracts::*, evaluate_scope, ImportedObservationsV1};
+use policy_sshsig::{bounded_crypto, require_distinct, RegisteredKey, SignedStatement};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -13,17 +14,13 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::atomic::{AtomicU64, Ordering},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const DOMAIN: &str = "policy-kernel/controller-observation/v1";
 const PRODUCER_DOMAIN: &str = "policy-kernel/controller-producer/v1";
 const LOCAL_DOMAIN: &str = "policy-kernel/local-runner-attestation/v1";
-const HARDWARE_KEYS: [&str; 2] = [
-    "sk-ssh-ed25519@openssh.com",
-    "sk-ecdsa-sha2-nistp256@openssh.com",
-];
 const LIMIT: u64 = 8 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -231,6 +228,7 @@ fn verify(openssl: &Path, key: &Path, signature: &str, payload: &[u8]) -> Result
     fs::write(scratch.0.join("payload"), payload)?;
     let mut command = Command::new(openssl);
     command
+        .env_clear()
         .stdin(Stdio::null())
         .args([
             "dgst",
@@ -246,35 +244,12 @@ fn verify(openssl: &Path, key: &Path, signature: &str, payload: &[u8]) -> Result
     bounded_crypto(&mut command)
 }
 
-fn bounded_crypto(command: &mut Command) -> Result<()> {
-    let mut child = command
-        .env_clear()
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return if status.success() {
-                Ok(())
-            } else {
-                Err("signature authentication failed".into())
-            };
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err("signature verification timed out".into());
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
-
 fn public_key_identity(openssl: &Path, key: &Path) -> Result<Vec<u8>> {
     let scratch = Scratch::new()?;
     fs::write(scratch.0.join("key.pem"), read_file(key)?)?;
     let mut command = Command::new(openssl);
     command
+        .env_clear()
         .stdin(Stdio::null())
         .args(["pkey", "-pubin", "-in"])
         .arg(scratch.0.join("key.pem"))
@@ -338,22 +313,8 @@ fn exact_inventory<'a>(
     left.len() == expected.len() && right.len() == actual.len() && left == right
 }
 
-struct RegisteredLocalKey {
-    runner_id: String,
-    allowed_signers: String,
-    blob: Vec<u8>,
-}
-
-/// Deliberately narrower than OpenSSH's pattern registry: one key and one exact
-/// principal per owner entry. OpenSSH enforces namespaces and key validity options.
-fn local_key(entry: &LocalRunnerKey) -> Result<RegisteredLocalKey> {
-    if entry.runner_id.is_empty()
-        || !entry
-            .runner_id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-_.@".contains(&b))
-        || !entry.public_key.is_absolute()
-    {
+fn local_key(entry: &LocalRunnerKey) -> Result<RegisteredKey> {
+    if !entry.public_key.is_absolute() {
         return Err("invalid local runner registry entry".into());
     }
     let bytes = read_file(&entry.public_key)?;
@@ -366,57 +327,25 @@ fn local_key(entry: &LocalRunnerKey) -> Result<RegisteredLocalKey> {
     if lines.len() != 1 || text.contains('\0') {
         return Err("local runner registry requires exactly one key".into());
     }
-    let fields: Vec<_> = lines[0].split_ascii_whitespace().collect();
-    let index = fields
-        .iter()
-        .enumerate()
-        .position(|(index, _)| {
-            // A principal or comment can share an algorithm prefix. Identify
-            // the key by its encoded algorithm, not the spelling alone.
-            fields.get(index + 1).is_some_and(|encoded| {
-                STANDARD
-                    .decode(encoded)
-                    .is_ok_and(|blob| ssh_string(&mut blob.as_slice()).is_ok())
-            })
-        })
-        .ok_or("invalid local runner public key")?;
-    if fields[..index]
-        .iter()
-        .any(|field| field.contains("no-touch-required"))
-    {
-        return Err("local runner no-touch-required option is forbidden".into());
-    }
-    if !HARDWARE_KEYS.contains(&fields[index]) {
-        return Err("local runner key type is not hardware backed".into());
-    }
-    if index > 2
-        || (index > 0 && fields[0] != entry.runner_id)
-        || (index == 2 && fields[1].contains("cert-authority"))
-    {
+    let key = if is_public_key(lines[0]) {
+        RegisteredKey::parse(&format!("{} {}", entry.runner_id, lines[0]))?
+    } else {
+        RegisteredKey::parse(lines[0])?
+    };
+    if key.runner_id() != entry.runner_id {
         return Err("local runner registry requires an exact principal and direct key".into());
     }
-    let blob = STANDARD.decode(
-        fields
-            .get(index + 1)
-            .ok_or("missing local runner key bytes")?,
-    )?;
-    let mut encoded = blob.as_slice();
-    if ssh_string(&mut encoded)? != fields[index].as_bytes() {
-        return Err("local runner key type does not match key bytes".into());
-    }
-    let allowed_signers = if index == 0 {
-        format!("{} {}\n", entry.runner_id, lines[0])
-    } else {
-        format!("{}\n", lines[0])
-    };
-    Ok(RegisteredLocalKey {
-        runner_id: entry.runner_id.clone(),
-        allowed_signers,
-        blob,
-    })
+    Ok(key)
 }
 
-fn local_registry(config: &ControllerConfig, raw: &Observation) -> Result<Vec<RegisteredLocalKey>> {
+/// A public key has its encoded bytes second; an allowed-signers entry cannot.
+fn is_public_key(line: &str) -> bool {
+    line.split_ascii_whitespace()
+        .nth(1)
+        .is_some_and(|field| STANDARD.decode(field).is_ok())
+}
+
+fn local_registry(config: &ControllerConfig, raw: &Observation) -> Result<Vec<RegisteredKey>> {
     match config.schema_version {
         1 if config.local_runners.is_empty()
             && config.ssh_keygen.is_none()
@@ -431,127 +360,37 @@ fn local_registry(config: &ControllerConfig, raw: &Observation) -> Result<Vec<Re
             .is_some_and(|path| path.is_absolute()) => {}
         _ => return Err("controller configuration/current-run binding mismatch".into()),
     }
-    let mut ids = BTreeSet::new();
-    let mut keys = BTreeSet::new();
-    config
+    let keys = config
         .local_runners
         .iter()
-        .map(|entry| {
-            let key = local_key(entry)?;
-            if !ids.insert(key.runner_id.clone()) || !keys.insert(key.blob.clone()) {
-                return Err("local runner keys must be distinct and unambiguous".into());
-            }
-            Ok(key)
-        })
-        .collect()
-}
-
-fn ssh_bytes<'a>(bytes: &mut &'a [u8], length: usize) -> Result<&'a [u8]> {
-    if bytes.len() < length {
-        return Err("malformed local SSH signature".into());
-    }
-    let (value, rest) = bytes.split_at(length);
-    *bytes = rest;
-    Ok(value)
-}
-
-fn ssh_u32(bytes: &mut &[u8]) -> Result<u32> {
-    Ok(u32::from_be_bytes(ssh_bytes(bytes, 4)?.try_into()?))
-}
-
-fn ssh_string<'a>(bytes: &mut &'a [u8]) -> Result<&'a [u8]> {
-    let length = ssh_u32(bytes)? as usize;
-    ssh_bytes(bytes, length)
-}
-
-/// OpenSSH verifies FIDO cryptography but does not enforce the user-presence bit
-/// in SSHSIG. Inspect the same signed flags byte, then require crypto verification.
-fn local_signature_presence(signature: &str, key: &[u8]) -> Result<()> {
-    if signature.len() > 16384 {
-        return Err("local SSH signature exceeds size limit".into());
-    }
-    let armor = signature
-        .trim()
-        .strip_prefix("-----BEGIN SSH SIGNATURE-----")
-        .and_then(|value| value.strip_suffix("-----END SSH SIGNATURE-----"))
-        .ok_or("malformed local SSH signature armor")?;
-    // Decode only the armored body, retaining no interpretation of crypto data.
-    let body: String = armor.chars().filter(|c| !c.is_ascii_whitespace()).collect();
-    let decoded = STANDARD.decode(body)?;
-    let mut bytes = decoded.as_slice();
-    if ssh_bytes(&mut bytes, 6)? != b"SSHSIG" || ssh_u32(&mut bytes)? != 1 {
-        return Err("malformed local SSH signature version".into());
-    }
-    if ssh_string(&mut bytes)? != key {
-        return Err("local signature key mismatch".into());
-    }
-    if ssh_string(&mut bytes)? != LOCAL_DOMAIN.as_bytes() {
-        return Err("local signature domain mismatch".into());
-    }
-    if !ssh_string(&mut bytes)?.is_empty() {
-        return Err("local signature reserved field is not empty".into());
-    }
-    if ![b"sha256".as_slice(), b"sha512".as_slice()].contains(&ssh_string(&mut bytes)?) {
-        return Err("unsupported local signature hash".into());
-    }
-    let mut signature = ssh_string(&mut bytes)?;
-    let mut key = key;
-    if !bytes.is_empty() || ssh_string(&mut signature)? != ssh_string(&mut key)? {
-        return Err("local signature key algorithm mismatch".into());
-    }
-    let _crypto = ssh_string(&mut signature)?;
-    let flags = ssh_bytes(&mut signature, 1)?[0];
-    let _counter = ssh_u32(&mut signature)?;
-    if !signature.is_empty() {
-        return Err("malformed local SSH signature trailing data".into());
-    }
-    if flags & 1 == 0 {
-        return Err("local signature requires user presence".into());
-    }
-    Ok(())
+        .map(local_key)
+        .collect::<Result<Vec<_>>>()?;
+    require_distinct(&keys)?;
+    Ok(keys)
 }
 
 fn verify_local(
     executable: &Path,
-    key: &RegisteredLocalKey,
+    key: &RegisteredKey,
     input: &LocalAttestationInput,
     now: &UtcTimestamp,
 ) -> Result<()> {
     input.attestation.validate()?;
-    local_signature_presence(input.attestation.signature.value.as_str(), &key.blob)?;
-    let scratch = Scratch::new()?;
-    fs::write(scratch.0.join("allowed_signers"), &key.allowed_signers)?;
-    fs::write(
-        scratch.0.join("signature"),
-        input.attestation.signature.value.as_str(),
-    )?;
-    fs::write(
-        scratch.0.join("payload"),
-        canonical(&input.attestation.statement)?,
-    )?;
-    let mut command = Command::new(executable);
-    command
-        .args(["-Y", "verify", "-f"])
-        .arg(scratch.0.join("allowed_signers"))
-        .args(["-I", &key.runner_id, "-n", LOCAL_DOMAIN, "-s"])
-        .arg(scratch.0.join("signature"))
-        .arg("-O")
-        // ssh-keygen takes YYYYMMDDHHMMSSZ: the canonical whole-second form
-        // without its separators.
-        .arg(format!(
-            "verify-time={}",
-            now.truncated_to_seconds()
-                .to_string()
-                .replace(['-', ':', 'T'], "")
-        ))
-        .stdin(fs::File::open(scratch.0.join("payload"))?);
-    bounded_crypto(&mut command)
+    key.verify(
+        executable,
+        &SignedStatement {
+            namespace: LOCAL_DOMAIN,
+            payload: &canonical(&input.attestation.statement)?,
+            signature: input.attestation.signature.value.as_str(),
+        },
+        now,
+    )
 }
 
 fn local_evidence(
     config: &ControllerConfig,
     raw: &Observation,
-    registry: &[RegisteredLocalKey],
+    registry: &[RegisteredKey],
     now: &UtcTimestamp,
 ) -> Result<Vec<EvidenceBundle>> {
     let mut results = vec![];
@@ -562,7 +401,7 @@ fn local_evidence(
         let s = &input.attestation.statement;
         let key = registry
             .iter()
-            .find(|key| key.runner_id == s.runner.runner_id.as_str())
+            .find(|key| key.runner_id() == s.runner.runner_id.as_str())
             .ok_or("local runner is not registered")?;
         verify_local(
             config.ssh_keygen.as_deref().ok_or("missing SSH verifier")?,
@@ -1077,14 +916,22 @@ mod boundary_tests {
             runner_id: "runner-1".into(),
             public_key: public_key.clone(),
         };
-        for algorithm in HARDWARE_KEYS {
+        fn string(value: &[u8]) -> Vec<u8> {
+            let mut result = (value.len() as u32).to_be_bytes().to_vec();
+            result.extend(value);
+            result
+        }
+        let point = [string(b"nistp256"), string(&[4; 65])].concat();
+        for (algorithm, public) in [
+            ("sk-ssh-ed25519@openssh.com", string(&[7; 32])),
+            ("sk-ecdsa-sha2-nistp256@openssh.com", point),
+        ] {
             // Parse-level key policy only. Cryptographic fixtures independently
             // exercise complete FIDO-format keys through the OpenSSH executable.
-            let mut blob = (algorithm.len() as u32).to_be_bytes().to_vec();
-            blob.extend(algorithm.as_bytes());
+            let blob = [string(algorithm.as_bytes()), public, string(b"ssh:")].concat();
             let line = format!("{algorithm} {}\n", STANDARD.encode(&blob));
             fs::write(&public_key, &line).unwrap();
-            assert_eq!(local_key(&entry).unwrap().blob, blob);
+            assert_eq!(local_key(&entry).unwrap().runner_id(), "runner-1");
             fs::write(&public_key, format!("runner-1 {line}")).unwrap();
             local_key(&entry).unwrap();
             fs::write(&public_key, format!("\n# registered runner\n{line}\n")).unwrap();
@@ -1116,37 +963,6 @@ mod boundary_tests {
             fs::write(&public_key, format!("{line}{line}")).unwrap();
             assert!(local_key(&entry).is_err());
         }
-    }
-
-    #[test]
-    fn local_signature_size_limit_accepts_the_boundary_and_rejects_one_more_byte() {
-        fn string(value: &[u8]) -> Vec<u8> {
-            let mut result = (value.len() as u32).to_be_bytes().to_vec();
-            result.extend(value);
-            result
-        }
-        // Parser-only fixture: the external verifier separately authenticates
-        // key material and cryptography, so no signing device is needed here.
-        let algorithm = HARDWARE_KEYS[0].as_bytes();
-        let key = string(algorithm);
-        let mut inner = string(algorithm);
-        inner.extend(string(b"parser fixture"));
-        inner.push(1);
-        inner.extend(0u32.to_be_bytes());
-        let mut bytes = b"SSHSIG".to_vec();
-        bytes.extend(1u32.to_be_bytes());
-        bytes.extend(string(&key));
-        bytes.extend(string(LOCAL_DOMAIN.as_bytes()));
-        bytes.extend(string(b""));
-        bytes.extend(string(b"sha512"));
-        bytes.extend(string(&inner));
-        let signature = format!(
-            "-----BEGIN SSH SIGNATURE-----\n{}\n-----END SSH SIGNATURE-----",
-            STANDARD.encode(bytes)
-        );
-        let at_limit = format!("{}{}", " ".repeat(16384 - signature.len()), signature);
-        local_signature_presence(&at_limit, &key).unwrap();
-        assert!(local_signature_presence(&format!(" {at_limit}"), &key).is_err());
     }
 
     #[test]

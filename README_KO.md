@@ -221,16 +221,19 @@ cargo run --locked -p policy-cli -- evaluate-ratchet --rule rule.json --observat
 한 입력에는 표준 입력(`-`)을 사용할 수 있지만 두 입력에 동시에 사용할 수는 없습니다.
 자세한 내용은 [ratchet 입력·결과 계약](docs/integrations/debt-ratchet-v1.md#cli)을 참고하세요.
 
-### GitHub Actions 증거 평가
+### PR 증거 평가
 
 ```console
 policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --output gate-42.json
 ```
 
-자문 gate는 호출자가 인증한 `gh`를 사용합니다. PR의 대상 브랜치 최신 커밋에서 정책을 읽고,
-라벨과 변경 경로로 v5 검사 범위를 결정한 뒤 native 아티팩트 또는 지정된 CI job의
-결과를 평가합니다. `ready`(0), `not ready`(2), `unknown`(3) 중 하나를 출력하고
-상세 JSON 근거를 기록합니다. 리뷰는 근거에 자문 정보로만 표시됩니다.
+Unix에서 자문 gate는 호출자가 인증한 `gh`를 사용합니다. PR의 대상 브랜치 최신 커밋에서 정책을 읽고,
+v5 정책의 라벨과 변경 경로 규칙으로 검사 범위를 결정합니다.
+CI 근거를 평가하고, 대상 브랜치 정책이 허용하면 `--local-attestation`으로 서명된
+로컬 실행도 검증합니다. 서명된 범위는 같은 승인 요구사항 파일을 사용하고 로컬 증거로
+평가할 각 검사의 native 규칙과 바인딩을 포함해야 합니다.
+`ready`(0), `not ready`(2), `unknown`(3) 판정에 사용한
+근거 등급을 표시하고 상세 JSON을 기록합니다. 리뷰는 참고 정보로 표시합니다.
 [Gate 정책 및 아티팩트 계약](docs/integrations/ci-gate.md)
 
 ## 워크스페이스 구성
@@ -247,6 +250,7 @@ policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --ou
 | `github-adapter` | 자문 gate와 CI 통합에 사용하는 GitHub 관측 및 프로세스 어댑터 |
 | `project-verification` | 프로젝트 프로필 검증·준비·실행·보고서 정규화 |
 | `policy-native-importer` | Unix adapter 라이브러리와 명령: 원본·subject 검증, 공용 parser 재계산과 실패 자료 보존; scope 판정 없음 |
+| `policy-sshsig` | controller와 gate가 함께 쓰는 등록된 하드웨어 키 및 SSH 서명 검증 규칙 |
 | `policy-report-adapters` | 공용 TRX·Vitest·Jest·Playwright reader; `project_verification::reports`에서 재노출 |
 | `policy-bootstrap` | 프로필의 트랜잭션 설치·복구·제거 |
 | `policy-acceptance` | 네이티브 소비 프로젝트 fixture를 stage하고 실행하는 Rust harness |
@@ -274,10 +278,10 @@ cargo run --locked --offline -p xtask -- check-mutation-suite target/promotion-m
 cargo test --locked -p xtask
 ```
 
-전체 실행은 core 권한 판정 모듈 여섯 개, controller, workflow-source를 포함합니다.
+전체 실행은 core 권한 판정 모듈 여섯 개, controller, sshsig, workflow-source를 포함합니다.
 실행 불가·미검출·시간 초과·불완전 결과를 거부하고, 필터 전 인벤토리를 모든 원본 및
 타입이 유효한 대체 변형의 실행과 대조합니다. 매번 새 출력 디렉터리를 사용하세요.
-개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|workflow-source]`의
+개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]`의
 기본 범위는 core이며, 이 검사만으로 전체 실행 완료를 판정할 수 없습니다.
 자세한 내용은 [mutation 계약과 명령](docs/promotion.md#mutation-generation-and-execution-contract)을 참고하세요.
 
@@ -430,6 +434,8 @@ Core는 v4 또는 v5가 명시적으로 허용하고 `ci_required_when`에 일�
 Unix [`policy-local-attest` 어댑터](action/controller.md#issuing-a-local-attestation)는
 충족된 결과의 요약과 진술 서명 바이트의 SHA-256을 보여 주고 소유자가 확인한 뒤에만
 서명합니다. 종단 간 고정물 시험은 모의 GitHub로 참조 경로 전체를 검증합니다.
+릴리스 바이너리의 OpenSSH 모드는 [키 등록과 gate 서명](docs/integrations/local-runner-signing.md)을
+참고하세요.
 실제 소비 프로젝트 운영과 승격에는 별도의 [배포 증거](docs/promotion.md)가 필요합니다.
 
 정책 v4는 단일 소유자 저장소를 위한 독립 선택 규칙
@@ -523,9 +529,10 @@ scope 평가에서도 non-pass로 유지합니다.
 ### 고정된 native 바이너리 설치
 
 [Release workflow](.github/workflows/release-binaries.yml)는 Rust 1.95.0과
-`--locked`로 macOS arm64와 Linux x64용 두 명령을 빌드합니다.
-각 target의 실행 파일 두 개와 `SHA256SUMS`, `SOURCE_COMMIT`를
-게시합니다. Linux 빌드는 Ubuntu 22.04/glibc 2.35, macOS 빌드는 macOS 15를
+`--locked`로 macOS arm64와 Linux x64용 명령을 빌드합니다.
+v0.1.6 배포에는 대상별 `policy-cli`, `policy-native-importer`,
+`policy-local-attest`와 `SHA256SUMS`, `SOURCE_COMMIT`가 포함됩니다.
+Linux 빌드는 Ubuntu 22.04/glibc 2.35, macOS 빌드는 macOS 15를
 사용합니다. Windows x64에서는 WSL2에서 Linux x64 바이너리를 실행할 수 있습니다.
 
 프로세스 검사 요구사항을 지원하는 `v0.1.4`가 게시되었습니다.

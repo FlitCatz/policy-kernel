@@ -32,7 +32,8 @@ The [decision record](../docs/decisions/2026-11-12-local-runner-attestation-adr.
 holds the threat model and the default-closed rules; the
 [trust model](../docs/trust-model.md#local-runner-attestation) summarizes
 them. The authenticated controller boundary is the only place that raises
-the class. Reviews, modifications, agent-ready and required knowledge never accept
+the class for authoritative evaluation. [[ci-gate#Signed local evidence]] reports
+it in an advisory verdict. Reviews, modifications, agent-ready and required knowledge never accept
 it, and changes to the checking system stay CI-required. Native local scope output
 remains untrusted; core acceptance does not authenticate a submitted label.
 

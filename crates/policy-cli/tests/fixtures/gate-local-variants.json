@@ -1,0 +1,92 @@
+{
+  "interval_signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQF0HLOpj/Nc2lh1+1Kbg/7rxo9GgWraF8nzqSQncBNBO1sIb4jNqXd3wTgL7T94hNqV8iOY+9hPZSGHhHLiQBAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+  "interval_start": "2026-11-26T00:08:01Z",
+  "other_namespace_signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAApcG9saWN5LWtlcm5lbC9sb2NhbC1ydW5uZXItYXR0ZXN0YXRpb24vdjEAAAAAAAAABnNoYTUxMgAAAGcAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAABAqp5GsdEtwSsTSjSqS/VjkZRs1VWd82XOTbzjCEAkhRyrcyBJCC6huCwTXO2ZXkRHU84wtpY+JCiLyAmvm+X4DgEAAAAB\n-----END SSH SIGNATURE-----\n",
+  "policies": {
+    "approved_file": {
+      "policy_pointer": "/checks/0/source/requirements/approved_file_digest/sha256",
+      "policy_sha256": "016753b863935567dd8e5e8aa976d7b02a6d7854a74f5de43af5039092a82fd3",
+      "replacement": "1111111111111111111111111111111111111111111111111111111111111111",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDh1YautSit6PmxMe1V5xZg/pYKW166WwVSvFSZ6kUHpBAj+YqEBk2OYvmEaUcLwj2AMVG4eU1D8DoB2QHWFzwcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "command_binding": {
+      "policy_pointer": "/checks/0/source/bindings/0/command_digest/sha256",
+      "policy_sha256": "c9a5826b6d6fa6b268a373ba2af3222d3b923cf5ec0fa37842a345feb5870fb7",
+      "replacement": "1111111111111111111111111111111111111111111111111111111111111111",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFlPYTfbve28soFv8st33sWAE33yq07t1aMm9fCCR+oGcyMFo2Ycc9K8jGHwwcacbnbO3UggmTdCwlOHG82x8w4BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "configuration_binding": {
+      "policy_pointer": "/checks/0/source/bindings/0/configuration_digest/sha256",
+      "policy_sha256": "a7c55d96a533e2147ab8954537861113a8c98799bdbb6c8799d7dca32bcc51a7",
+      "replacement": "1111111111111111111111111111111111111111111111111111111111111111",
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQP2VROxcdIaDaN9GbXkvUzkbL7ess4qHsDVRq8Q+YVoWxwZlhfOmNR1dKCt4eGWMzBvTN/kwuXWo1RWkp197jA4BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "exemption": {
+      "policy_pointer": "/checks/0/source/requirements/exemptions",
+      "policy_sha256": "b3ebec53d7acbd0f774c09982739ef080fe1b34b0cfb385af30fa0e26cdefc55",
+      "replacement": [],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFQRrNOUyHUFn6ood5KY4xLOSdLuJrAIYQ2j3hUEyynEKcpPsLJ7ku9v9LDOu/iQAZVgfy17woyc/TBkP9+hKgEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "observation_rule": {
+      "policy_pointer": "/checks/0/source/requirements/observations/0/accepted_exit_codes",
+      "policy_sha256": "1072ad92428da4184d2560155395e818c0e3c876efa56690a418be56b38c7763",
+      "replacement": [
+        0,
+        2
+      ],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKvT2OAUp8rniYRMccMBtdpUomwh6uZho1r3aqQ6S/NHIBd+oTk28qQ6roWDg2gQtBDzpnzxvtgiXO7fKkkbxAcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "parser_binding": {
+      "policy_pointer": "/checks/0/source/bindings/0/parser",
+      "policy_sha256": "b54149a96e1c9a064fa992c0d6e3bdebb0b67ae7741c13e107366b89aadffa10",
+      "replacement": null,
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQK//Be0PX22wQ52FZKgtVrqJ/6kY1Ea8FdtbL12LOKNYYGb93L8fapXAjvZSjEAWwCJ94tLQIMk+enGmJkQlMgsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "path_and_risk": {
+      "policy_pointer": "/policy/local_runner_evidence/ci_required_when",
+      "policy_sha256": "9dd63dd18904d6b0897078ac116cd36077423550127af10e0ec7eb90be856857",
+      "replacement": [
+        {
+          "id": "critical-routes",
+          "path_globs": [
+            "src/critical/**"
+          ],
+          "risks": [
+            "critical"
+          ]
+        }
+      ],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHFCsM3Ft7ImMky27pdO6PWDiumgB9vEiNG1b6YWEEpPdR3jqketDYKEz0pd25ZEg0TyofMtmzQQDZPLzbenxQ8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "risk_only": {
+      "policy_pointer": "/policy/local_runner_evidence/ci_required_when",
+      "policy_sha256": "546e04fb57add3ff7fea2bec0ba27e65896d53f6f99a80b35066e89a65338cb7",
+      "replacement": [
+        {
+          "id": "critical",
+          "path_globs": [],
+          "risks": [
+            "critical"
+          ]
+        }
+      ],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBrHSyz0lL7KZZ+PrJ7cFFHej61IaXtX4PdZydNkrWlEY07Wp0LMPgr/K16dnjiqeqtGswcXpT5KTaTeCBd5/gEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "runner": {
+      "policy_pointer": "/policy/local_runner_evidence/allowed_runner_ids",
+      "policy_sha256": "ed71f112cc7f76522261e31a5491109177043fd4544f69aa752353dcd7bdaf2e",
+      "replacement": [
+        "alternate"
+      ],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQHO3dvVhk9csuxFJLtmFtNhTVI2gJnYaony1UTl8BX11eU4tqlEcoN7g07p1O2okdJq8yVFqHIDDYspG2zGNAA8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    },
+    "template": {
+      "policy_pointer": "/policy/local_runner_evidence/approved_scope_template_digests",
+      "policy_sha256": "d716afcbbc2a5af319f74a800f7b4d14a22e10840fcdb0036c824152f5a29588",
+      "replacement": [
+        "1111111111111111111111111111111111111111111111111111111111111111"
+      ],
+      "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6DQFNjqmKg+lLIv+f04mOMhsqfIBHV9mZ0Z/IKtymbwAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQG6jH53CdNH0H+lRa9COz3jGjRCaiQQEA59hRJ3k60bfpDgPLgbOIhYIDzfPq8wY8VHLKS3ph5ExXhiw0B/7gwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    }
+  }
+}
