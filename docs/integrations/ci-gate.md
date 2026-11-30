@@ -126,6 +126,27 @@ tree, base and policy-file hash, and recomputes the scope result. A missing,
 stale, unregistered, mismatched or unverifiable local run withholds readiness
 for checks routed to local evidence.
 
+The base policy approves the combined scope template under
+`policy.local_runner_evidence.approved_scope_template_digests`. The approval
+digest hashes `{requirements, observations, maximum_age_seconds, mode}` under
+the existing `scope_template` role. The gate takes the observations from the
+signed scope's binding list in order. For a contextual binding, it first
+checks that the signed binding equals a candidate rendered from the base
+policy, then hashes that policy binding document with its source names and
+choices. Fixed bindings are hashed as recorded, so a fixed-only scope keeps
+its existing digest. The signature still covers the scope with its filled-in
+bindings. If the template lacks approval, the refusal includes the computed
+digest.
+
+Contextual binding IDs must be unique across the checks listed in
+`local_attestation.checks`, including checks outside the current PR's scope.
+A contextual ID also cannot be a fixed binding ID in those checks. Local
+`pull_base_sha` uses the current base branch tip, which must equal the signed
+base. When a signed scope uses `source_inventory`, its
+`subject.source_inventory_digest` must match the inventory recomputed from
+the GitHub PR head tree. The gate uses the same recursive tree validation as
+for CI. Scopes without that source need no recursive tree read.
+
 The gate uses CI for every required check when a configured CI-only label or
 `ci_required_when` condition matches, or when the PR changes the gate policy or
 key registry itself. Labels match case-insensitively. Risk-specific conditions
@@ -215,7 +236,7 @@ activate its rules for that CI evaluation.
 
 ### Contextual bindings
 
-Use a contextual binding in the base gate document when a CI observation's
+Use a contextual binding in the base gate document when a native observation's
 command or configuration varies with the PR. For example, a binding for a
 process observation could be written as follows.
 
@@ -241,7 +262,7 @@ and is the only key of its object. Strings such as `${SECONDS}` remain literal.
 
 | `$from` source | Rendered value |
 | --- | --- |
-| `pull_base_sha` | The PR API's `base.sha` string. The current base branch tip still selects the gate policy. |
+| `pull_base_sha` | The PR API's `base.sha` string for CI. For signed local evidence, the base branch tip, which must equal the signed base. The tip selects the gate policy in both cases. |
 | `pull_head_sha` | The PR API's `head.sha` string, including when the actual checkout is an accepted synthetic merge. |
 | `source_inventory` | The raw digest object, with `kind: "raw_byte_sha256"` and the `sha256` of the PR head tree serialized as `git ls-tree -r -z`. |
 

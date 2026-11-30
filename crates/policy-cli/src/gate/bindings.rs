@@ -6,7 +6,7 @@ use policy_native_contracts::{
     RawByteDigest,
 };
 use policy_native_importer::raw_digest;
-use serde::{de::Error, Deserialize, Deserializer};
+use serde::{de::Error, Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 const MAX_CANDIDATES: usize = 16;
@@ -19,7 +19,8 @@ pub(super) enum Binding {
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Contextual {
-    id: SensorId,
+    pub id: SensorId,
+    document: Value,
     command: Template,
     configuration: Template,
     parser: Option<ParserBindingV1>,
@@ -36,13 +37,25 @@ enum BindingDocument {
     Contextual(ContextualDocument),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct ContextualDocument {
     id: SensorId,
     command: Value,
     configuration: Value,
-    parser: Option<ParserBindingV1>,
+    // The approval hashes the policy document, including whether parser was present.
+    #[serde(
+        default,
+        deserialize_with = "present_parser",
+        skip_serializing_if = "Option::is_none"
+    )]
+    parser: Option<Option<ParserBindingV1>>,
+}
+
+fn present_parser<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Option<ParserBindingV1>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, PartialEq)]
@@ -87,14 +100,16 @@ impl<'de> Deserialize<'de> for Binding {
 
 impl Contextual {
     fn parse(document: ContextualDocument) -> Result<Self> {
+        let original = serde_json::to_value(&document)?;
         let command = Template::parse(document.command)?;
         let configuration = Template::parse(document.configuration)?;
         let candidates = check_count(command.candidates * configuration.candidates)?;
         let binding = Self {
             id: document.id,
+            document: original,
             command,
             configuration,
-            parser: document.parser,
+            parser: document.parser.flatten(),
             candidates,
         };
         // Each source has a stable JSON shape. Check every alternative at policy load.
@@ -110,8 +125,25 @@ impl Contextual {
         Ok(binding)
     }
 
+    pub fn document(&self) -> &Value {
+        &self.document
+    }
+
     pub fn uses_inventory(&self) -> bool {
         self.command.uses_inventory() || self.configuration.uses_inventory()
+    }
+
+    pub fn matches(
+        &self,
+        values: &BindingValues<'_>,
+        signed: &ObservationBindingV1,
+    ) -> Result<bool> {
+        for index in 0..self.candidates {
+            if &self.candidate(values, index)? == signed {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub fn resolve(

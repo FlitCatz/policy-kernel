@@ -2,7 +2,7 @@
 mod group;
 
 use super::{
-    bindings::{Binding, BindingValues},
+    bindings::{Binding, BindingValues, Contextual},
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
@@ -70,11 +70,14 @@ impl NativePolicy {
         self.artifact_key.as_ref().unwrap_or(check)
     }
 
-    pub fn uses_contextual_bindings(&self) -> bool {
+    pub fn contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {
         self.bindings
             .as_slice()
             .iter()
-            .any(|binding| matches!(binding, Binding::Contextual(_)))
+            .filter_map(|binding| match binding {
+                Binding::Fixed(_) => None,
+                Binding::Contextual(binding) => Some(binding),
+            })
     }
 
     pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {

@@ -228,9 +228,10 @@ checks and any group member whose observations appear in the artifact.
 Native CI checks can bind commands and configuration to the PR base SHA,
 head SHA, or a source inventory recomputed from the GitHub tree.
 When the base policy opts in, the gate can verify a signed local run using
-`--local-attestation`. The signed scope must cover
-each locally routed check's native rules and fixed bindings under the same approved
-requirements file. It prints `ready` (0),
+`--local-attestation`. The signed scope must cover each locally routed check's
+native rules and bindings under the same approved requirements file. Approval
+covers the named sources in contextual bindings, and the gate checks the signed
+values against the current PR. It prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.
 Use `protected_producer_paths` in the base gate policy to make changes to

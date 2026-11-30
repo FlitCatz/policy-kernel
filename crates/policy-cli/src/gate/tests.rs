@@ -10,6 +10,7 @@ use std::{cell::Cell, collections::BTreeMap, fs, io::Write, path::Path};
 use yaml_rust2::{Yaml, YamlLoader};
 
 mod contextual;
+mod local_contextual;
 
 const BASE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const NEW_BASE: &str = "dddddddddddddddddddddddddddddddddddddddd";

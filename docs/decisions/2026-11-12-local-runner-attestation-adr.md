@@ -92,7 +92,9 @@ GitHub-observed values or owner-controlled configuration:
 - Source-set and inventory digests recorded by an attestor that checked the tree
   was clean and unchanged across the run.
 - An approved scope template digest, so weakened expectations (lower test-count
-  floors, filters, different parsers or configuration) are not accepted.
+  floors, filters, different parsers or configuration) are not accepted. For
+  the advisory PR gate, approval hashes contextual binding documents with
+  their source names. The signed run continues to bind the filled scope.
 - Original report hashes and reparsing, performed by the attestor that signs.
 - A registered runner identity and an owner-installed key registry; contributor
   supplied keys are never accepted.

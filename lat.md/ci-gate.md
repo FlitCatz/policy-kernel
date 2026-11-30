@@ -160,8 +160,14 @@ CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
 unless the signed scope matches the approved file digest, includes the check's
 native requirements, observation rules and bindings, and applies only declared
-exemptions to those requirements or observations. A listed check must use
-fixed bindings. The advisory verdict names
+exemptions to those requirements or observations. [[crates/policy-cli/src/gate/local.rs#approval_digest]]
+matches each signed contextual binding against the base policy rendered with
+the current base tip, PR head and, when used, verified subject inventory. The
+approval digest uses the named-source policy document for each contextual
+binding and the existing representation for each fixed binding. The signed
+digest still covers the filled scope. A contextual ID can appear only once
+across all locally listed checks and cannot also name a fixed binding.
+The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
 
@@ -194,3 +200,9 @@ exercise independently signed mismatches.
 [[crates/policy-cli/src/gate/tests.rs#signed_evidence_cannot_move_to_another_pr_base_or_tree]]
 and [[crates/policy-cli/src/gate/tests.rs#native_documents_must_match_the_signed_digests]]
 cover the PR snapshot and document bindings.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#one_approved_template_accepts_two_signed_pr_contexts]]
+checks approval across different signed base, head and tree values.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#signed_local_context_uses_the_base_tip_when_the_pr_api_base_is_stale]]
+checks that a stale PR API base cannot substitute for the tip.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#local_context_requires_a_complete_tree_only_for_inventory_sources]]
+checks the recursive tree read and fixed-only compatibility.
