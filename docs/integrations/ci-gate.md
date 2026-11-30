@@ -170,7 +170,7 @@ namespace withhold readiness.
 Checks that name the same workflow and job must all be native and use the
 same effective artifact key and `requirements.approved_file_digest`. Use
 distinct observation and requirement IDs across the whole group. Each check
-declares its own requirements, bindings, and any report or mapping selections.
+declares its own requirements and bindings.
 
 When the scope selects a check for CI, the gate reads its shared job and
 verifies its artifact once. The checks selected for CI require all their

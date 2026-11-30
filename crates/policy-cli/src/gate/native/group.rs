@@ -15,8 +15,12 @@ impl NativePolicy {
         let mut requirements = BTreeSet::new();
         let mut bindings = BTreeSet::new();
         for policy in members {
-            let rules = policy.requirements.observations.as_slice();
-            if rules.iter().any(|rule| !observations.insert(&rule.id))
+            if policy
+                .requirements
+                .observations
+                .as_slice()
+                .iter()
+                .any(|rule| !observations.insert(&rule.id))
                 || policy
                     .bindings
                     .as_slice()
@@ -25,30 +29,14 @@ impl NativePolicy {
             {
                 return Err("gate policy repeats an observation ID in a shared native job".into());
             }
-            let declared = policy.requirements.requirements.as_slice();
-            if declared
+            if policy
+                .requirements
+                .requirements
+                .as_slice()
                 .iter()
                 .any(|requirement| !requirements.insert(requirement.id()))
             {
                 return Err("gate policy repeats a requirement ID in a shared native job".into());
-            }
-            if policy
-                .reports
-                .iter()
-                .any(|report| !rules.iter().any(|rule| rule.id == report.observation_id))
-                || policy.mappings.iter().any(|mapping| {
-                    !declared
-                        .iter()
-                        .filter_map(|requirement| requirement.suite())
-                        .any(|requirement| {
-                            requirement.id == mapping.requirement_id
-                                && requirement.suites.as_slice().contains(&mapping.suite_id)
-                        })
-                })
-            {
-                return Err(
-                    "shared native job report or mapping selection is outside its check".into(),
-                );
             }
         }
         Ok(())

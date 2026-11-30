@@ -562,7 +562,7 @@ impl GatePolicy {
                 return Err(format!("invalid CI identity for check {}", check.id).into());
             }
             if by_id.insert(&check.id, check).is_some() {
-                return Err("gate policy contains a duplicate check ID or workflow job".into());
+                return Err("gate policy contains a duplicate check ID".into());
             }
             let members = by_workflow
                 .entry(&check.workflow)

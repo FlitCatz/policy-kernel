@@ -83,6 +83,8 @@ checks required, absent, partial, failing and undeclared observations.
 checks policy rejection before evidence intake.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_prepares_claims_for_an_observed_suite]]
 checks raw report preparation for participating suites and missing observations.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_withholds_readiness_for_mistyped_suite_selections]]
+checks that mistyped report and mapping selections withhold readiness.
 
 ## Signed local evidence
 
