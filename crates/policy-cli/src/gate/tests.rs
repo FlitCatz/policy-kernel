@@ -1106,6 +1106,117 @@ fn rejects_a_total_count_change_between_job_pages() {
 }
 
 #[test]
+fn protected_producer_changes_withhold_readiness() {
+    let protected = "tools/evidence/recorder.rs";
+    let other = "tools/support/recorder.rs";
+    for change in [
+        json!({"filename":protected,"status":"added"}),
+        json!({"filename":protected,"status":"modified"}),
+        json!({"filename":protected,"status":"removed"}),
+        json!({"filename":other,"status":"renamed","previous_filename":protected}),
+        json!({"filename":protected,"status":"renamed","previous_filename":other}),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!(["tools/evidence/**"]);
+        let status = change["status"].clone();
+        fixture.files = json!([change]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{status}: {report:?}");
+        assert_eq!(
+            report.reason,
+            "PR modifies a protected evidence producer path: tools/evidence/recorder.rs",
+            "{status}"
+        );
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn nonmatching_producer_paths_preserve_check_verdicts() {
+    for (protected, path) in [
+        (None, "tools/evidence/recorder.rs"),
+        (
+            Some("tools/evidence/**"),
+            "tools/evidence-extra/recorder.rs",
+        ),
+        (
+            Some("tools/*/recorder.rs"),
+            "tools/nested/evidence/recorder.rs",
+        ),
+    ] {
+        for (conclusion, verdict) in [
+            ("success", Verdict::Ready),
+            ("failure", Verdict::NotReady),
+            ("cancelled", Verdict::Unknown),
+        ] {
+            let mut fixture = Fixture::new();
+            if let Some(pattern) = protected {
+                fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([pattern]);
+            }
+            fixture.files = json!([{"filename":path,"status":"modified"}]);
+            fixture.ci().jobs[0]["conclusion"] = json!(conclusion);
+            fixture.ci().run["conclusion"] = json!(conclusion);
+
+            let report = fixture.evaluate();
+            assert_eq!(report.verdict, verdict, "{protected:?}, {path}: {report:?}");
+        }
+    }
+}
+
+#[test]
+fn invalid_protected_producer_paths_are_policy_errors() {
+    for (value, expected) in [
+        (json!([]), "protected_producer_paths must not be empty"),
+        (json!(null), "invalid type: null"),
+        (json!(["src/**", "tools/[abc].rs"]), "tools/[abc].rs"),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["protected_producer_paths"] = value;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(report.reason.contains("invalid gate policy"), "{report:?}");
+        assert!(report.reason.contains(expected), "{report:?}");
+        assert!(report.workflows.is_empty());
+    }
+}
+
+#[test]
+fn a_pr_cannot_replace_the_base_producer_path_list() {
+    let mut fixture = Fixture::new();
+    let protected = "tools/evidence/recorder.rs";
+    fixture.policy.as_mut().unwrap()["protected_producer_paths"] = json!([protected]);
+    fixture.pull["changed_files"] = json!(3);
+    fixture.files = json!([
+        {"filename":PATH,"status":"modified"},
+        {"filename":protected,"status":"modified"},
+        {"filename":".github/workflows/other.yaml","status":"modified"},
+    ]);
+    let mut head_policy = policy();
+    head_policy["protected_producer_paths"] = json!(["tools/unrelated/**"]);
+    let head_route = format!("/repos/owner/repo/contents/{PATH}?ref={HEAD}");
+    let head_policy_read = Cell::new(false);
+    let get = |route: &str| {
+        if route == head_route {
+            head_policy_read.set(true);
+            return Ok(serde_json::to_vec(&json!({
+                "type":"file","encoding":"base64","path":PATH,
+                "content":STANDARD.encode(serde_json::to_vec(&head_policy)?)
+            }))?);
+        }
+        fixture.response(route)
+    };
+
+    let report = evaluate(&get, "owner/repo", 42, PATH, &NOW);
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        "PR modifies a protected evidence producer path: tools/evidence/recorder.rs"
+    );
+    assert!(!head_policy_read.get());
+}
+
+#[test]
 fn workflow_and_action_changes_cannot_supply_required_evidence() {
     for path in [
         ".github/workflows/ci.yml",

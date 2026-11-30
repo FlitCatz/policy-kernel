@@ -36,6 +36,28 @@ pub fn resolve_required_scope(
     resolve_scope(policy, profile, &paths, labels)
 }
 
+/// Return the first observed repository-relative path matching any scope glob.
+///
+/// # Errors
+///
+/// Returns an error if any pattern uses invalid scope glob syntax.
+pub fn first_matching_path<'a>(
+    path_globs: &[String],
+    changed_paths: &'a [String],
+) -> Result<Option<&'a str>, SensorResolutionError> {
+    if path_globs.is_empty() {
+        return Ok(None);
+    }
+    let matchers = path_globs
+        .iter()
+        .map(|glob| path_glob(glob))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(changed_paths
+        .iter()
+        .map(String::as_str)
+        .find(|path| matchers.iter().any(|glob| glob.is_match(path))))
+}
+
 /// Match the local-runner CI rules when no independently observed risk is available.
 /// A risk-specific condition may apply and is retained in that case.
 pub fn requires_ci_for_local_evidence(
