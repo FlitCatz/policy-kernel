@@ -251,7 +251,8 @@ must match one of those pairs. For an event action, this shows that the
 recorded value is permitted by that policy. Unknown sources, unknown `$` keys,
 empty lists and oversized candidate sets are gate policy errors.
 
-When a check uses `source_inventory`, the gate also requires
+When a check or a participating member of its shared job uses
+`source_inventory`, the gate also requires
 `subject.source.source_inventory_digest` in the manifest to equal the digest
 it computes from the recursive GitHub head tree response. A truncated,
 mismatched, malformed, ambiguous, or over-8-MiB response yields `unknown`.
@@ -259,9 +260,9 @@ A path that contains the replacement character (U+FFFD) also yields `unknown`,
 because it may stand for path bytes that are not valid UTF-8. So does a path that
 contains `^` followed by a byte from `@` to `_` (0x40 to 0x5f), such as `a^Ax`:
 `gh` prints control characters in that caret notation, so the gate cannot tell
-whether the tree contains that text or a control character. Fixed bindings and
-contextual bindings that use only PR SHAs can be evaluated without the recursive
-tree API.
+whether the tree contains that text or a control character. A job whose
+participating checks use only fixed bindings and contextual bindings on PR SHAs
+can be evaluated without the recursive tree API.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the
