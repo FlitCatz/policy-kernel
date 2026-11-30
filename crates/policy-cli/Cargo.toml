@@ -22,7 +22,7 @@ policy-native-contracts = { path = "../policy-native-contracts" }
 policy-native-importer = { path = "../policy-native-importer" }
 policy-native-verifier = { path = "../policy-native-verifier" }
 rawzip.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 tempfile.workspace = true
 

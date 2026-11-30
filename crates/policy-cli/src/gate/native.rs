@@ -1,9 +1,12 @@
 //! Binds a GitHub Actions artifact to its job and imports its raw native evidence.
+mod group;
+
 use super::{
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
 use flate2::bufread::DeflateDecoder;
+pub(super) use group::NativeMember;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
@@ -21,6 +24,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::Path,
+    rc::Rc,
 };
 
 pub(super) const MAX_ARCHIVE: usize = 64 * 1024 * 1024;
@@ -67,6 +71,7 @@ impl NativePolicy {
         context: &JobContext<'_>,
         evidence: &mut CheckEvidence,
         artifacts: &[Artifact],
+        members: &[NativeMember<'_>],
     ) -> Result<Verdict> {
         let key = self.artifact_key(&evidence.check);
         let name = format!("native-run-{key}");
@@ -87,8 +92,8 @@ impl NativePolicy {
             evaluation: None,
             observations: vec![],
         };
-        let verdict = self.import(context, key, &mut details);
-        evidence.native = Some(details);
+        let verdict = self.import(context, key, &mut details, members);
+        evidence.native = Some(Rc::new(details));
         verdict
     }
 
@@ -111,6 +116,7 @@ impl NativePolicy {
         context: &JobContext<'_>,
         key: &SensorId,
         evidence: &mut NativeEvidence,
+        members: &[NativeMember<'_>],
     ) -> Result<Verdict> {
         let artifact = &evidence.artifact;
         let end = context
@@ -179,13 +185,19 @@ impl NativePolicy {
         // Source/scope set digests are producer metadata. The repository and
         // checkout above are independently bound by GitHub, and the policy
         // supplies the approved commands, configurations and test requirements.
-        let expected = self.expected(context, subject.clone());
+        let combined = if members.len() > 1 {
+            Some(self.active_scope(members, context, &run)?)
+        } else {
+            None
+        };
+        let policy = combined.as_ref().unwrap_or(self);
+        let expected = policy.expected(context, subject.clone());
         let identity = ExpectedIdentity {
             run_id: ExecutionId::parse(format!("{}-{key}", context.run.id))?,
             scope_id: RecordId::parse(key.as_str())?,
         };
-        if !self.reports.is_empty() || !self.mappings.is_empty() {
-            run = populate_claims(&input, &expected, &run, &self.reports, &self.mappings)?;
+        if !policy.reports.is_empty() || !policy.mappings.is_empty() {
+            run = populate_claims(&input, &expected, &run, &policy.reports, &policy.mappings)?;
         }
         evidence.import = Some(import_run(
             &input,

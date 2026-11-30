@@ -32,6 +32,20 @@ missing artifact yields unknown. Only successful jobs proceed to artifact
 intake. Light and native checks share one conclusion mapping: failed or
 timed-out jobs yield not ready, and other unsuccessful conclusions yield unknown.
 
+### Native checks that share a job
+
+Native checks with the same workflow, job, artifact key, and approved file digest share one CI evaluation. A selected check requires its full scope. An observed member adds its full scope.
+
+[[crates/policy-cli/src/gate/mod.rs#GatePolicy#validate]] checks job and artifact
+identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_group]]
+requires distinct observation and requirement IDs across members.
+[[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
+and bindings for selected CI checks and members with any observed rule. The
+verifier requires every active observation and refuses undeclared ones. The
+CI reports for the shared job use its common verdict and diagnostics. The
+[gate guide](../docs/integrations/ci-gate.md#native-checks-that-share-a-job)
+describes the policy and report fields.
+
 ## Fixture coverage
 
 Recorded API response fixtures exercise the base policy read, latest attempt, head or base changes, reviews, artifact provenance, and all three verdicts.
@@ -61,6 +75,14 @@ separates failed jobs from cancelled ones without an artifact.
 keeps cancelled, skipped, and neutral jobs unknown even with valid uploads.
 [[crates/policy-cli/src/gate/tests.rs#own_gate_policy_scopes_jobs_present_in_pull_request_workflows]]
 keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
+[[crates/policy-cli/src/gate/tests.rs#selected_native_checks_share_one_job_evaluation]]
+checks one artifact download and the common verdict.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_checks_selected_and_observed_members_in_full]]
+checks required, absent, partial, failing and undeclared observations.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_mismatched_members_before_reading_ci]]
+checks policy rejection before evidence intake.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_prepares_claims_for_an_observed_suite]]
+checks raw report preparation for participating suites and missing observations.
 
 ## Signed local evidence
 

@@ -43,9 +43,9 @@ reports review observations for reference.
 
 Each check has a unique `id`, an exact workflow file path under
 `.github/workflows/`, an exact `job` display name, and a `source`. IDs use ASCII
-letters, digits, hyphens and underscores. A workflow and job pair appears once.
-For matrix jobs, use the full display name. Path and label rules can require
-different checks. A rename contributes both paths.
+letters, digits, hyphens and underscores. For matrix jobs, use the full display
+name. Path and label rules can require different checks. A rename contributes
+both paths. A job can be bound to one light check or to one or more native checks.
 
 - `{"kind":"light"}` requires a completed successful job on the selected
   workflow attempt. The evidence record marks it as `light`.
@@ -134,7 +134,8 @@ These use the [native v1 contract](native-contracts-v1.md). Every native
 check requires its job's declared native scope.
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
-  base policy defaults to the check ID. Keys must be unique within a workflow.
+  base policy defaults to the check ID. An artifact key can identify only one
+  job within a workflow.
 - The ZIP contains `run.json` at the root and raw files under `artifacts/`.
   `NativeRunV1.artifacts[].path` is relative to `artifacts/`.
 - Use `<GITHUB_RUN_ID>-<key>` for `subject.run_id` and `<key>` for
@@ -161,8 +162,27 @@ MiB. The importer checks raw hashes and recomputes report claims. The verifier
 applies the base policy's command, configuration, result and test bindings.
 Evidence from multiple jobs is evaluated together under distinct check IDs.
 An observation named `unit` in two different jobs remains two observations.
-Duplicate job, artifact, or observation identities within their namespace
-withhold readiness.
+Duplicate observed job, artifact, or observation identities within their
+namespace withhold readiness.
+
+### Native checks that share a job
+
+Checks that name the same workflow and job must all be native and use the
+same effective artifact key and `requirements.approved_file_digest`. Use
+distinct observation and requirement IDs across the whole group. Each check
+declares its own requirements, bindings, and any report or mapping selections.
+
+When the scope selects a check for CI, the gate reads its shared job and
+verifies its artifact once. The checks selected for CI require all their
+declared observations. An unselected member joins in full when the artifact
+contains any of its declared observations. A missing observation for any
+participating member yields `unknown` with `MISSING_OBSERVATION` after successful
+import. An observation outside the group withholds readiness.
+
+The report lists the original scope in `required_checks`. Each member
+reported for the shared job has the same CI verdict and native diagnostics,
+even when it did not have to contribute observations. A check routed to a
+signed local run still requires coverage from its signed scope.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
 independent controls, and shipping requires CI-grade evidence. See the
