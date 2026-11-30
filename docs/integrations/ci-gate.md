@@ -217,6 +217,7 @@ command and configuration pairs across all its choices. The observed digests
 must match one of those pairs. For an event action, this shows that the
 recorded value is permitted by that policy. Unknown sources, unknown `$` keys,
 empty lists and oversized candidate sets are gate policy errors.
+When a check uses contextual bindings, each of its binding IDs must be unique.
 
 When a check uses `source_inventory`, the gate also requires
 `subject.source.source_inventory_digest` in the manifest to equal the digest

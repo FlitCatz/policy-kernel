@@ -17,6 +17,15 @@ pub(super) enum Binding {
     Contextual(Contextual),
 }
 
+impl Binding {
+    pub fn id(&self) -> &SensorId {
+        match self {
+            Self::Fixed(binding) => &binding.id,
+            Self::Contextual(binding) => &binding.id,
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub(super) struct Contextual {
     id: SensorId,

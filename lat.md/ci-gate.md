@@ -50,6 +50,8 @@ CI bindings can render approved commands and configuration from the PR base SHA,
 [[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
 whole-value JSON operators. The gate derives at most 16 candidate pairs per
 binding and compares the observed digests with those candidates.
+[[crates/policy-cli/src/gate/native.rs#NativePolicy#validate_contextual_bindings]]
+rejects duplicate binding IDs in a check using contextual bindings.
 The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
 incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
 It refuses caret notation in paths because `gh` rewrites control characters to it.

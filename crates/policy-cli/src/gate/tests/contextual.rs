@@ -502,6 +502,26 @@ fn contextual_binding_operators_are_validated_at_policy_load() {
 }
 
 #[test]
+fn duplicate_contextual_binding_ids_are_invalid_before_ci_selection() {
+    let mut different = template();
+    different["configuration"]["node"] = json!("25.0.0");
+    let fixed = native_policy()["bindings"][0].clone();
+    for duplicate in [different, fixed] {
+        let mut fixture = Fixture::new();
+        fixture.native_job("verify", native_zip("verify", VERIFY, LOG, 0), VERIFY);
+        fixture.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] =
+            json!([template(), duplicate]);
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(
+            report.reason.contains("duplicate native binding ID unit"),
+            "{report:?}"
+        );
+        assert!(report.workflows.is_empty(), "{report:?}");
+    }
+}
+
+#[test]
 fn a_check_listed_for_local_attestation_requires_fixed_bindings() {
     let mut fixture = LocalFixture::new();
     fixture.github.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] =
