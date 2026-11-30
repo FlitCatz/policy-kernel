@@ -8,8 +8,9 @@ use std::{
 };
 
 const SECOND_HEAD: &str = "ffffffffffffffffffffffffffffffffffffffff";
-const TREE: &str = "1111111111111111111111111111111111111111";
-const SECOND_TREE: &str = "2222222222222222222222222222222222222222";
+// `git mktree` IDs of trees with BLOB as their only entry, named alpha and beta.
+const TREE: &str = "151870a1adf82ecbec5103091f5a296b3449ef3d";
+const SECOND_TREE: &str = "4fc22a5fae21b0929c6d3484beed2329de0aa829";
 const BLOB: &str = "3333333333333333333333333333333333333333";
 const LOG: &[u8] = b"ran verify";
 
@@ -295,6 +296,11 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
     different["sha"] = json!(SECOND_TREE);
     let mut undecodable = fixture.tree.clone();
     undecodable["tree"][0]["path"] = json!("alpha\u{fffd}");
+    let mut orphan = fixture.tree.clone();
+    orphan["tree"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"path":"dir/extra","sha":BLOB,"mode":"100644","type":"blob"}));
     let mut wrong_mode = fixture.tree.clone();
     wrong_mode["tree"][0]["mode"] = json!("160000");
     let mut invalid_json = serde_json::to_vec(&fixture.tree).unwrap();
@@ -315,11 +321,47 @@ fn incomplete_or_ambiguous_tree_responses_are_unknown() {
             serde_json::to_vec(&wrong_mode).unwrap(),
             "unsupported mode or type",
         ),
+        (
+            serde_json::to_vec(&orphan).unwrap(),
+            "omits a parent directory",
+        ),
         (invalid_json, "invalid GitHub response"),
     ] {
         let report = fixture.evaluate_with_tree(template(), LOG, &|_| Ok(bytes.clone()));
         assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
         assert!(report.reason.contains(reason), "{reason}: {report:?}");
+    }
+}
+
+#[test]
+fn a_path_rewritten_by_the_transport_is_unknown() {
+    let repo = tempfile::tempdir().unwrap();
+    let path = repo.path();
+    git(path, &["init", "-q", "--object-format=sha1"], b"");
+    let mktree = |entry: String| {
+        let id = git(path, &["mktree", "-z", "--missing"], entry.as_bytes());
+        String::from_utf8(id).unwrap().trim().to_owned()
+    };
+    // gh reports \u{1} as ^A. Evidence that names the rewritten path must not
+    // pass for the tree that has the control character.
+    for (name, verdict) in [("ctl\u{1}x", Verdict::Unknown), ("ctl^Ax", Verdict::Ready)] {
+        let tree = mktree(format!("100644 blob {BLOB}\t{name}\0"));
+        let mut fixture = ContextualFixture::new((BASE, HEAD, &tree, "ctl^Ax", "opened"));
+        let report = fixture.evaluate(template());
+        assert_eq!(report.verdict, verdict, "{name:?}: {report:?}");
+
+        let root = mktree(format!("040000 tree {tree}\tdir\0"));
+        let mut fixture = ContextualFixture::new((BASE, HEAD, &root, "dir/ctl^Ax", "opened"));
+        fixture.tree["tree"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"path":"dir","sha":tree,"mode":"040000","type":"tree"}));
+        let report = fixture.evaluate(template());
+        assert_eq!(report.verdict, verdict, "dir/{name:?}: {report:?}");
+
+        fixture.tree["tree"][1]["path"] = json!("other");
+        let report = fixture.evaluate(template());
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     }
 }
 

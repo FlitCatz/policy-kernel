@@ -41,6 +41,8 @@ whole-value JSON operators. The gate derives at most 16 candidate pairs per
 binding and compares the observed digests with those candidates.
 The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
 incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
+[[crates/policy-cli/src/gate/github.rs#verify_tree_ids]] recomputes each Git tree
+ID because `gh` rewrites control characters in paths.
 [[crates/policy-cli/src/gate/native.rs#NativePolicy#expected]] checks the subject
 inventory digest when a binding uses that source. Only those checks need
 the recursive tree observation.
@@ -78,6 +80,8 @@ keeps policy-kernel's own `.policy-kernel/gate.json` valid against its CI jobs.
 checks contextual readiness and fixed-binding compatibility.
 [[crates/policy-cli/src/gate/tests/contextual.rs#recursive_inventory_bytes_match_git_ls_tree]]
 compares the tree reconstruction with Git's raw output.
+[[crates/policy-cli/src/gate/tests/contextual.rs#a_path_rewritten_by_the_transport_is_unknown]]
+keeps evidence for a rewritten path from passing.
 [[crates/policy-cli/src/gate/tests/contextual.rs#a_tree_response_over_the_transport_limit_is_unknown]]
 keeps a tree read refused by the transport's size limit unknown.
 

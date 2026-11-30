@@ -211,7 +211,9 @@ When a check uses `source_inventory`, the gate also requires
 it computes from the recursive GitHub head tree response. A truncated,
 mismatched, malformed, ambiguous, or over-8-MiB response yields `unknown`.
 Paths must be representable
-as UTF-8 without the replacement character. Fixed bindings and contextual
+as UTF-8 without the replacement character. The gate recomputes every Git tree
+ID from the entries it received, so a path altered in transit, such as a control
+character that `gh` prints in caret notation, also yields `unknown`. Fixed bindings and contextual
 bindings that use only PR SHAs can be evaluated without the recursive tree API.
 
 The gate produces an advisory verdict. Reviews and branch protection remain
