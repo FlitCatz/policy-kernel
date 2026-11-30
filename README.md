@@ -223,10 +223,12 @@ policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --ou
 
 On Unix, the advisory gate uses the caller's authenticated `gh`. It reads policy at the
 tip of the PR's base branch and uses v5 path and label rules to select checks.
+Native checks can share one CI job and artifact. The gate verifies the selected
+checks and any group member whose observations appear in the artifact.
 Native CI checks can bind commands and configuration to the PR base SHA,
 head SHA, or a source inventory recomputed from the GitHub tree.
-The gate evaluates CI evidence and, when the base policy opts in, can verify
-a signed local run using `--local-attestation`. The signed scope must cover
+When the base policy opts in, the gate can verify a signed local run using
+`--local-attestation`. The signed scope must cover
 each locally routed check's native rules and fixed bindings under the same approved
 requirements file. It prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict

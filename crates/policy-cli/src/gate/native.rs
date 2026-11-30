@@ -1,10 +1,14 @@
 //! Binds a GitHub Actions artifact to its job and imports its raw native evidence.
+mod group;
+
 use super::{
     bindings::{Binding, BindingValues},
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
 use flate2::bufread::DeflateDecoder;
+use group::ActiveScope;
+pub(super) use group::NativeMember;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
@@ -22,6 +26,7 @@ use std::{
     fs::{self, File},
     io::{self, Read},
     path::Path,
+    rc::Rc,
 };
 
 pub(super) const MAX_ARCHIVE: usize = 64 * 1024 * 1024;
@@ -47,6 +52,8 @@ pub(super) struct NativeEvidence {
     import: Option<ImportRecord>,
     evaluation: Option<LocalScopeResultV1>,
     observations: Vec<SensorId>,
+    #[serde(skip)]
+    pub participating_checks: BTreeSet<SensorId>,
 }
 
 pub(super) struct JobContext<'a> {
@@ -85,6 +92,7 @@ impl NativePolicy {
         context: &JobContext<'_>,
         evidence: &mut CheckEvidence,
         artifacts: &[Artifact],
+        members: &[NativeMember<'_>],
     ) -> Result<Verdict> {
         let key = self.artifact_key(&evidence.check);
         let name = format!("native-run-{key}");
@@ -104,15 +112,25 @@ impl NativePolicy {
             import: None,
             evaluation: None,
             observations: vec![],
+            participating_checks: BTreeSet::new(),
         };
-        let verdict = self.import(context, key, &mut details);
-        evidence.native = Some(details);
+        let verdict = self.import(context, key, &mut details, members);
+        evidence.native = Some(Rc::new(details));
         verdict
     }
 
-    fn expected(&self, context: &JobContext<'_>, run: &NativeRunV1) -> Result<ExpectedScopeV1> {
+    fn expected(
+        &self,
+        context: &JobContext<'_>,
+        run: &NativeRunV1,
+        group: Option<&ActiveScope<'_>>,
+    ) -> Result<ExpectedScopeV1> {
         let subject = &run.subject.source;
-        let needs_inventory = self.bindings.as_slice().iter().any(|binding| {
+        let members = group.map_or(std::slice::from_ref(&self), |scope| {
+            scope.members.as_slice()
+        });
+        let bindings = members.iter().flat_map(|member| member.bindings.as_slice());
+        let needs_inventory = bindings.clone().any(|binding| {
             matches!(binding, Binding::Contextual(contextual) if contextual.uses_inventory())
         });
         let inventory = if needs_inventory {
@@ -131,10 +149,7 @@ impl NativePolicy {
             head: context.pull.head.sha.as_str(),
             inventory,
         };
-        let observations = self
-            .bindings
-            .as_slice()
-            .iter()
+        let observations = bindings
             .map(|binding| match binding {
                 Binding::Fixed(binding) => Ok(binding.clone()),
                 Binding::Contextual(binding) => binding.resolve(&values, &run.observations),
@@ -143,7 +158,9 @@ impl NativePolicy {
         Ok(ExpectedScopeV1 {
             schema_version: VersionV1::default(),
             subject: subject.clone(),
-            requirements: self.requirements.clone(),
+            requirements: group
+                .map_or(&self.requirements, |scope| &scope.requirements)
+                .clone(),
             bindings: BindingsV1 {
                 observations: RequiredSet::new(observations)?,
                 evaluated_at: context.evaluated_at.clone(),
@@ -158,6 +175,7 @@ impl NativePolicy {
         context: &JobContext<'_>,
         key: &SensorId,
         evidence: &mut NativeEvidence,
+        members: &[NativeMember<'_>],
     ) -> Result<Verdict> {
         let artifact = &evidence.artifact;
         let end = context
@@ -226,13 +244,35 @@ impl NativePolicy {
         // Source/scope set digests are producer metadata. The repository and
         // checkout above are independently bound by GitHub, and the policy
         // supplies the approved commands, configurations and test requirements.
-        let expected = self.expected(context, &run)?;
+        let combined = if members.len() > 1 {
+            let observed = run
+                .observations
+                .iter()
+                .map(|observation| &observation.id)
+                .collect();
+            // Artifact contents can activate a whole check. They cannot deactivate a required check.
+            let active = members
+                .iter()
+                .filter(|member| member.participates(&observed));
+            evidence.participating_checks =
+                active.clone().map(|member| member.id.clone()).collect();
+            Some(self.active_scope(active.map(|member| member.policy).collect(), &observed)?)
+        } else {
+            None
+        };
+        let expected = self.expected(context, &run, combined.as_ref())?;
+        let (reports, mappings) = if let Some(group) = &combined {
+            group.validate_members(&expected)?;
+            (group.reports.as_slice(), group.mappings.as_slice())
+        } else {
+            (self.reports.as_slice(), self.mappings.as_slice())
+        };
         let identity = ExpectedIdentity {
             run_id: ExecutionId::parse(format!("{}-{key}", context.run.id))?,
             scope_id: RecordId::parse(key.as_str())?,
         };
-        if !self.reports.is_empty() || !self.mappings.is_empty() {
-            run = populate_claims(&input, &expected, &run, &self.reports, &self.mappings)?;
+        if !reports.is_empty() || !mappings.is_empty() {
+            run = populate_claims(&input, &expected, &run, reports, mappings)?;
         }
         evidence.import = Some(import_run(
             &input,

@@ -435,6 +435,52 @@ fn local_and_ci_evidence_are_reported_together() {
 }
 
 #[test]
+fn a_local_member_of_a_shared_job_still_requires_its_signed_run() {
+    let local = LocalFixture::new();
+    for (observations, ci_verdict, activates_local_member) in [
+        (vec![("lint", 0), ("format", 0)], "ready", false),
+        (vec![("lint", 0), ("format", 0), ("unit", 0)], "ready", true),
+        (
+            vec![("lint", 0), ("format", 0), ("unit", 1)],
+            "not_ready",
+            true,
+        ),
+    ] {
+        let mut fixture = shared_native_job(true, &observations);
+        let policy = fixture.policy.as_mut().unwrap();
+        policy["policy"]["local_runner_evidence"] =
+            local.material["policy"]["policy"]["local_runner_evidence"].clone();
+        policy["local_attestation"] = local.material["policy"]["local_attestation"].clone();
+        policy["local_attestation"]["checks"] = json!(["verify"]);
+        policy["local_attestation"]["ci_required_labels"] = json!([]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        let report = serde_json::to_value(report).unwrap();
+        let checks = report["checks"].as_array().unwrap();
+        assert_eq!(checks.len(), 2);
+        assert_eq!(checks[0]["check"], "verify");
+        assert_eq!(checks[0]["kind"], "local_runner_attested");
+        assert_eq!(checks[0]["verdict"], "unknown");
+        assert_eq!(
+            checks[0]["reason"],
+            "supply the signed local run with --local-attestation"
+        );
+        assert!(checks[0]["native"].is_null());
+        assert_eq!(checks[1]["check"], "extra");
+        assert_eq!(checks[1]["verdict"], ci_verdict);
+        assert_eq!(checks[1]["evidence_class"], "ci_observed");
+        let requirements = checks[1]["native"]["evaluation"]["requirements"]
+            .as_array()
+            .unwrap();
+        assert_eq!(
+            requirements.iter().any(|entry| entry["id"] == "process"),
+            activates_local_member
+        );
+    }
+}
+
+#[test]
 fn unavailable_or_unsigned_local_evidence_never_passes() {
     let mut no_registry = LocalFixture::new();
     no_registry.github.signers = None;
@@ -926,6 +972,493 @@ fn native_archive_with_files(run: &Value, files: &[(&str, &[u8])]) -> Vec<u8> {
         entry.finish(descriptor).unwrap();
     }
     archive.finish().unwrap()
+}
+
+fn shared_native_run(observations: &[(&str, i32)]) -> Value {
+    let mut run = native_manifest("verify", VERIFY, 0, HEAD);
+    let observation = run["observations"][0].clone();
+    run["observations"] = json!(observations
+        .iter()
+        .map(|&(id, code)| {
+            let mut observation = observation.clone();
+            observation["id"] = json!(id);
+            observation["execution_id"] = json!(format!("{id}-execution"));
+            observation["completion"]["code"] = json!(code);
+            observation
+        })
+        .collect::<Vec<_>>());
+    run
+}
+
+fn shared_native_job(optional_selected: bool, observations: &[(&str, i32)]) -> Fixture {
+    let mut fixture = Fixture::new();
+    if !optional_selected {
+        fixture.pull["labels"] = json!([]);
+    }
+    let run = shared_native_run(observations);
+    let archive = native_archive(&run, b"ran verify");
+    fixture.native_job("verify", archive, VERIFY);
+    add_optional_native_check(fixture.policy.as_mut().unwrap());
+    fixture
+}
+
+fn add_optional_native_check(policy: &mut Value) {
+    let optional = &mut policy["checks"][2];
+    let mut source = native_policy();
+    source["artifact_key"] = json!("verify");
+    source["requirements"]["requirements"] =
+        json!([{"id":"optional-process","process_checks":["lint","format"]}]);
+    for field in ["observations", "bindings"] {
+        let entries = if field == "observations" {
+            &mut source["requirements"][field]
+        } else {
+            &mut source[field]
+        };
+        let mut lint = entries[0].clone();
+        lint["id"] = json!("lint");
+        let mut format = lint.clone();
+        format["id"] = json!("format");
+        *entries = json!([lint, format]);
+    }
+    optional["job"] = json!("verify");
+    optional["source"] = source;
+}
+
+#[test]
+fn selected_native_checks_share_one_job_evaluation() {
+    let fixture = shared_native_job(true, &[("unit", 0), ("lint", 0), ("format", 0)]);
+    let downloads = Cell::new(0);
+    let get = |route: &str| {
+        if route.ends_with("/zip") {
+            downloads.set(downloads.get() + 1);
+        }
+        fixture.response(route)
+    };
+    let report = evaluate(&get, "owner/repo", 42, PATH, &NOW);
+    assert_eq!(report.verdict, Verdict::Ready, "{}", report.reason);
+    assert_eq!(downloads.get(), 1);
+    let report = serde_json::to_value(report).unwrap();
+    assert_eq!(report["required_checks"], json!(["extra", "verify"]));
+    assert_eq!(report["checks"][0]["check"], "extra");
+    assert_eq!(report["checks"][1]["check"], "verify");
+    assert_eq!(report["checks"][0]["native"], report["checks"][1]["native"]);
+    for check in report["checks"].as_array().unwrap() {
+        assert_eq!(check["verdict"], "ready");
+        assert_eq!(check["native"]["evaluation"]["status"], "satisfied");
+        assert_eq!(
+            check["native"]["observations"],
+            json!(["unit", "lint", "format"])
+        );
+    }
+}
+
+#[test]
+fn shared_native_job_checks_selected_and_observed_members_in_full() {
+    let all = [("unit", 0), ("lint", 0), ("format", 0)];
+    let required_only = [("unit", 0)];
+    let partial_optional = [("unit", 0), ("lint", 0)];
+    let other_partial_optional = [("unit", 0), ("format", 0)];
+    let missing_required = [("lint", 0), ("format", 0)];
+    let failing_optional = [("unit", 0), ("lint", 1), ("format", 0)];
+    let unknown_observation = [("unit", 0), ("unapproved", 0)];
+    for (selected, observations, verdict, diagnostic, optional_active) in [
+        (false, all.as_slice(), Verdict::Ready, None, true),
+        (false, required_only.as_slice(), Verdict::Ready, None, false),
+        (
+            true,
+            required_only.as_slice(),
+            Verdict::Unknown,
+            Some(("MISSING_OBSERVATION", "lint")),
+            true,
+        ),
+        (
+            false,
+            partial_optional.as_slice(),
+            Verdict::Unknown,
+            Some(("MISSING_OBSERVATION", "format")),
+            true,
+        ),
+        (
+            false,
+            other_partial_optional.as_slice(),
+            Verdict::Unknown,
+            Some(("MISSING_OBSERVATION", "lint")),
+            true,
+        ),
+        (
+            false,
+            missing_required.as_slice(),
+            Verdict::Unknown,
+            Some(("MISSING_OBSERVATION", "unit")),
+            true,
+        ),
+        (
+            false,
+            failing_optional.as_slice(),
+            Verdict::NotReady,
+            Some(("SCOPE_UNSATISFIED", "lint")),
+            true,
+        ),
+        (
+            false,
+            unknown_observation.as_slice(),
+            Verdict::Unknown,
+            Some(("BINDING_MISMATCH", "unapproved")),
+            false,
+        ),
+    ] {
+        let fixture = shared_native_job(selected, observations);
+        let report = fixture.evaluate();
+        assert_eq!(
+            report.verdict, verdict,
+            "{selected} {observations:?}: {report:?}"
+        );
+        let report = serde_json::to_value(report).unwrap();
+        let checks = report["checks"].as_array().unwrap();
+        assert_eq!(checks.len(), if optional_active { 2 } else { 1 });
+        assert_eq!(
+            checks[0]["check"],
+            if selected { "extra" } else { "verify" }
+        );
+        assert_eq!(checks[0]["verdict"], report["verdict"]);
+        if optional_active {
+            assert_eq!(
+                checks[1]["check"],
+                if selected { "verify" } else { "extra" }
+            );
+            assert_eq!(checks[0]["verdict"], checks[1]["verdict"]);
+            assert_eq!(checks[0]["native"], checks[1]["native"]);
+        }
+        let evaluation = &checks[0]["native"]["evaluation"];
+        if let Some((code, id)) = diagnostic {
+            assert!(
+                evaluation["reasons"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|reason| {
+                        reason["code"] == code && reason["location"]["suite_id"] == id
+                    }),
+                "expected {code} for {id}: {evaluation}"
+            );
+        } else {
+            assert_eq!(evaluation["status"], "satisfied");
+            let requirements = evaluation["requirements"].as_array().unwrap();
+            let ids = requirements
+                .iter()
+                .map(|entry| entry["id"].as_str().unwrap())
+                .collect::<Vec<_>>();
+            if observations == required_only {
+                assert_eq!(ids, ["process"]);
+            } else {
+                assert_eq!(ids, ["process", "optional-process"]);
+            }
+        }
+    }
+
+    let mut standalone = shared_native_job(false, &all);
+    standalone.policy.as_mut().unwrap()["checks"][2]["source"] = json!({"kind": LIGHT});
+    standalone.policy.as_mut().unwrap()["checks"][2]["job"] = json!("extra");
+    let report = standalone.evaluate();
+    assert_eq!(report.verdict, Verdict::Unknown);
+    let report = serde_json::to_value(report).unwrap();
+    assert!(report["checks"][0]["native"]["evaluation"]["reasons"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|reason| reason["code"] == "BINDING_MISMATCH"
+            && reason["location"]["suite_id"] == "lint"));
+}
+
+#[test]
+fn shared_native_job_rejects_mismatched_members_before_reading_ci() {
+    for (pointer, replacement, reason) in [
+        (
+            "/source/requirements/observations/0/id",
+            json!("unit"),
+            "observation ID",
+        ),
+        (
+            "/source/requirements/requirements/0/id",
+            json!("process"),
+            "requirement ID",
+        ),
+        (
+            "/source/requirements/approved_file_digest",
+            json!(raw_digest(b"another approval")),
+            "same artifact key and approved file digest",
+        ),
+        (
+            "/source/artifact_key",
+            json!("another-key"),
+            "same artifact key and approved file digest",
+        ),
+        (
+            "/source",
+            json!({"kind": LIGHT}),
+            "only share a workflow job between native checks",
+        ),
+        ("/job", json!("extra"), "duplicate workflow artifact key"),
+    ] {
+        let mut fixture = shared_native_job(false, &[("unit", 0)]);
+        *fixture.policy.as_mut().unwrap()["checks"][2]
+            .pointer_mut(pointer)
+            .unwrap() = replacement;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{pointer}: {report:?}");
+        assert!(
+            report.reason.contains(reason),
+            "{pointer}: {}",
+            report.reason
+        );
+        assert!(report.workflows.is_empty(), "{pointer}: {report:?}");
+    }
+}
+
+fn shared_native_suite_job(optional_selected: bool, observations: &[(&str, i32)]) -> Fixture {
+    let mut raw_report: Value = serde_json::from_slice(include_bytes!(
+        "../../../policy-report-adapters/tests/fixtures/project-reports/vitest.json"
+    ))
+    .unwrap();
+    raw_report["startTime"] = json!(1_795_651_680_000_u64);
+    let bytes = serde_json::to_vec(&raw_report).unwrap();
+    let mut fixture = shared_native_job(optional_selected, observations);
+    let mut run = shared_native_run(observations);
+    if observations.iter().any(|(id, _)| *id == "format") {
+        run["artifacts"].as_array_mut().unwrap().push(json!({
+            "id":"results","path":"results.json","role":"raw_report","digest":raw_digest(&bytes)
+        }));
+        fixture.ci().artifacts.clear();
+        let archive = native_archive_with_files(
+            &run,
+            &[
+                ("artifacts/command.log", b"ran verify"),
+                ("artifacts/results.json", &bytes),
+            ],
+        );
+        fixture.native_job("verify", archive, VERIFY);
+    }
+    let source = &mut fixture.policy.as_mut().unwrap()["checks"][2]["source"];
+    source["requirements"]["observations"][1]["tests"] = json!({
+        "minimum_discovered":1, "minimum_executed":1, "minimum_passed":1,
+        "maximum_failed":0, "maximum_skipped":0, "maximum_retries":0
+    });
+    source["requirements"]["requirements"] = json!([
+        {"id":"optional-process","process_checks":["lint"]},
+        {"id":"coverage","kind":"acceptance_criterion","minimum_executed_tests":1,"suites":["format"]}
+    ]);
+    source["bindings"][1]["parser"] = json!({"id":"vitest_json","version":"vitest-json-3.2.4/v1"});
+    source["reports"] = json!([{"observation_id":"format","artifact_id":"results"}]);
+    source["mappings"] = json!([{"requirement_id":"coverage","suite_id":"format"}]);
+    fixture
+}
+
+#[test]
+fn shared_native_job_prepares_claims_for_an_observed_suite() {
+    for (observations, selected, verdict, code) in [
+        (vec![("unit", 0)], false, Verdict::Ready, None),
+        (
+            vec![("unit", 0)],
+            true,
+            Verdict::Unknown,
+            Some("MISSING_OBSERVATION"),
+        ),
+        (
+            vec![("unit", 0), ("lint", 0)],
+            false,
+            Verdict::Unknown,
+            Some("MISSING_OBSERVATION"),
+        ),
+        (
+            vec![("unit", 0), ("lint", 0), ("format", 0)],
+            false,
+            Verdict::Ready,
+            None,
+        ),
+    ] {
+        let fixture = shared_native_suite_job(selected, &observations);
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, verdict, "{observations:?}: {report:?}");
+        let report = serde_json::to_value(report).unwrap();
+        let native = &report["checks"][0]["native"];
+        if let Some(code) = code {
+            assert!(native["evaluation"]["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|reason| {
+                    reason["code"] == code && reason["location"]["suite_id"] == "format"
+                }));
+        } else if observations.len() == 3 {
+            assert_eq!(native["import"]["reports"][0]["observation_id"], "format");
+            assert_eq!(native["evaluation"]["requirements"][2]["id"], "coverage");
+            assert_eq!(
+                native["evaluation"]["requirements"][2]["status"],
+                "satisfied"
+            );
+        } else {
+            assert_eq!(native["import"]["reports"], json!([]));
+        }
+    }
+}
+
+#[test]
+fn shared_native_job_withholds_readiness_for_mistyped_suite_selections() {
+    let observations = [("unit", 0), ("lint", 0), ("format", 0)];
+    let unapproved = "mapping selection is outside its check";
+    let unobserved = "report selection is outside its check";
+    for (reports, suites, reason) in [
+        (vec!["format"], vec!["format", "mistyped"], unapproved),
+        (vec!["format"], vec!["mistyped"], unapproved),
+        (vec!["format", "mistyped"], vec!["format"], unobserved),
+        (vec!["mistyped"], vec!["format"], unobserved),
+        (vec!["mistyped"], vec![], unobserved),
+    ] {
+        for selected in [false, true] {
+            let mut fixture = shared_native_suite_job(selected, &observations);
+            let source = &mut fixture.policy.as_mut().unwrap()["checks"][2]["source"];
+            source["reports"] = reports
+                .iter()
+                .map(|id| json!({"observation_id":id,"artifact_id":if *id == "format" { "results" } else { "other" }}))
+                .collect();
+            source["mappings"] = suites
+                .iter()
+                .map(|id| json!({"requirement_id":"coverage","suite_id":id}))
+                .collect();
+            let report = fixture.evaluate();
+            assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+            assert!(report.reason.contains(reason), "{report:?}");
+            assert!(report.workflows.is_empty(), "{report:?}");
+        }
+    }
+}
+
+#[test]
+fn shared_native_job_rejects_cross_member_selections_at_policy_load() {
+    for (field, reference, reason) in [
+        (
+            "/reports/0/observation_id",
+            json!("unit"),
+            "report selection is outside its check",
+        ),
+        (
+            "/mappings/0/suite_id",
+            json!("unit"),
+            "mapping selection is outside its check",
+        ),
+        (
+            "/mappings/0/requirement_id",
+            json!("process"),
+            "mapping selection is outside its check",
+        ),
+    ] {
+        let mut fixture = shared_native_suite_job(false, &[("unit", 0)]);
+        let source = &mut fixture.policy.as_mut().unwrap()["checks"][2]["source"];
+        *source.pointer_mut(field).unwrap() = reference;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{field}: {report:?}");
+        assert!(report.reason.contains(reason), "{field}: {report:?}");
+        assert!(report.workflows.is_empty(), "{field}: {report:?}");
+    }
+}
+
+#[test]
+fn shared_native_job_rejects_cross_member_requirements_when_a_member_participates() {
+    let all = [("unit", 0), ("lint", 0), ("format", 0)];
+    let unknown_suite = "mapping rule references unknown suite";
+    let unknown_process = "process requirement references unknown process check";
+    let suite = |id: &str, suites: &str| json!({"id":id,"kind":"acceptance_criterion","minimum_executed_tests":1,"suites":[suites]});
+    let mapping = |id: &str, suite: &str| json!([{"requirement_id":id,"suite_id":suite}]);
+    for (check, pointer, requirement, mappings, reason) in [
+        (
+            2,
+            "/requirements/requirements/1",
+            suite("coverage", "unit"),
+            Some(mapping("coverage", "unit")),
+            unknown_suite,
+        ),
+        (
+            2,
+            "/requirements/requirements/0",
+            json!({"id":"optional-process","process_checks":["unit"]}),
+            None,
+            unknown_process,
+        ),
+        (
+            0,
+            "/requirements/requirements/0",
+            suite("borrowed", "format"),
+            Some(mapping("borrowed", "format")),
+            unknown_suite,
+        ),
+    ] {
+        for (selected, observations) in [
+            (false, all.as_slice()),
+            (true, all.as_slice()),
+            (true, &all[..1]),
+            (false, &all[..1]),
+        ] {
+            let mut fixture = shared_native_suite_job(selected, observations);
+            let source = &mut fixture.policy.as_mut().unwrap()["checks"][check]["source"];
+            *source.pointer_mut(pointer).unwrap() = requirement.clone();
+            if let Some(mappings) = &mappings {
+                source["mappings"] = mappings.clone();
+            }
+            let label = format!("{check} {pointer} {selected} {observations:?}");
+            let report = fixture.evaluate();
+            if check == 2 && !selected && observations.len() == 1 {
+                assert_eq!(report.verdict, Verdict::Ready, "{label}: {report:?}");
+                continue;
+            }
+            assert_eq!(report.verdict, Verdict::Unknown, "{label}: {report:?}");
+            assert!(report.reason.contains(reason), "{label}: {report:?}");
+            assert!(!report.workflows.is_empty(), "{label}: {report:?}");
+            let report = serde_json::to_value(report).unwrap();
+            let native = &report["checks"][0]["native"];
+            assert!(native["artifact"].is_object(), "{label}: {report}");
+            assert!(native["evaluation"].is_null(), "{label}: {report}");
+        }
+    }
+}
+
+#[test]
+fn activating_an_optional_member_never_exempts_a_selected_member() {
+    for (observations, verdict, code) in [
+        (vec![("unit", 1)], Verdict::NotReady, "SCOPE_UNSATISFIED"),
+        (
+            vec![("unit", 1), ("lint", 0), ("format", 0)],
+            Verdict::NotReady,
+            "SCOPE_UNSATISFIED",
+        ),
+        (
+            vec![("lint", 0), ("format", 0)],
+            Verdict::Unknown,
+            "MISSING_OBSERVATION",
+        ),
+    ] {
+        let exemptions =
+            json!([{"id":"approved-omission","scope":"unit","reason":"excluded coverage notes"}]);
+        let mut fixture = shared_native_job(false, &observations);
+        let mut run = shared_native_run(&observations);
+        if observations.contains(&("lint", 0)) {
+            run["exclusions"] = exemptions.clone();
+        }
+        fixture.ci().artifacts.clear();
+        let archive = native_archive(&run, b"ran verify");
+        fixture.native_job("verify", archive, VERIFY);
+        fixture.policy.as_mut().unwrap()["checks"][2]["source"]["requirements"]["exemptions"] =
+            exemptions;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, verdict, "{observations:?}: {report:?}");
+        let report = serde_json::to_value(report).unwrap();
+        let evaluation = &report["checks"][0]["native"]["evaluation"];
+        assert_eq!(evaluation["exclusions"], run["exclusions"]);
+        assert!(evaluation["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|reason| reason["code"] == code && reason["location"]["suite_id"] == "unit"));
+    }
 }
 
 #[test]
