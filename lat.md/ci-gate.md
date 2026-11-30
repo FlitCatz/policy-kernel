@@ -27,7 +27,7 @@ Light evidence records successful named jobs. Native checks additionally require
 [[crates/policy-cli/src/gate/native.rs#NativePolicy#evaluate]] binds the upload to
 the run attempt and the job's time window. It reuses [[native-contracts#Adapter importer]] and
 [[native-contracts#Local scope verifier]]. The gate keeps each job's sensor
-identities under its distinct scoped check ID. A conflicting duplicate or
+identities separate from those of other jobs. A conflicting duplicate or
 missing artifact yields unknown. Only successful jobs proceed to artifact
 intake. Light and native checks share one conclusion mapping: failed or
 timed-out jobs yield not ready, and other unsuccessful conclusions yield unknown.

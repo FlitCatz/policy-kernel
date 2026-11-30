@@ -130,8 +130,8 @@ statement and the class for each check. See [key registration and signing](local
 
 A native `source` provides the approved `requirements`
 (`RequirementsV1`) and `bindings` (an array of `ObservationBindingV1`).
-These use the [native v1 contract](native-contracts-v1.md). Every native
-check requires its job's declared native scope.
+These use the [native v1 contract](native-contracts-v1.md). Every
+selected native check requires its declared native scope.
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
   base policy defaults to the check ID. An artifact key can identify only one
