@@ -82,31 +82,18 @@ impl NativePolicy {
             {
                 return Err("gate policy repeats a requirement ID in a shared native job".into());
             }
-            policy.validate_member_references()?;
+            policy.validate_member_selections()?;
         }
         Ok(())
     }
 
-    fn validate_member_references(&self) -> Result<()> {
+    fn validate_member_selections(&self) -> Result<()> {
         let rules = self.requirements.observations.as_slice();
         let requirements = self.requirements.requirements.as_slice();
-        let owns_observation = |id: &SensorId| rules.iter().any(|rule| rule.id == *id);
-        for requirement in requirements {
-            let ids = match requirement {
-                ScopeRequirementV1::Suite(suite) => suite.suites.as_slice(),
-                ScopeRequirementV1::Process(process) => process.process_checks.as_slice(),
-            };
-            if !ids.iter().all(owns_observation) {
-                return Err(
-                    "shared native job requirement references an observation outside its check"
-                        .into(),
-                );
-            }
-        }
         if self
             .reports
             .iter()
-            .any(|report| !owns_observation(&report.observation_id))
+            .any(|report| !rules.iter().any(|rule| rule.id == report.observation_id))
         {
             return Err("shared native job report selection is outside its check".into());
         }

@@ -50,13 +50,15 @@ Native checks with the same workflow, job, artifact key, and approved file diges
 [[crates/policy-cli/src/gate/mod.rs#GatePolicy#validate]] checks job and artifact
 identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_group]]
 requires distinct observation and requirement IDs across members
-and keeps references within each member.
+and refuses each member's out-of-scope report and mapping selections at policy load.
 [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
 and bindings for selected CI checks and members with any observed rule. The
 verifier requires every active observation and refuses undeclared ones.
 Approved exclusions are checked as metadata and never waive active rules.
-The gate resolves contextual bindings once across the active scope and
-validates the combined and individual scopes under the native contract.
+After reading CI evidence, the gate resolves contextual bindings once across the
+active scope and validates the combined and individual scopes under the native
+contract. This evaluation stage also refuses requirement references outside an
+active member. Inactive members' requirement references are not checked.
 Claim preparation omits selections for missing observations while retaining
 their rules for verification. Selected CI checks and activated unselected
 members share the CI verdict. Locally routed checks keep their signed-run
@@ -120,8 +122,11 @@ checks raw report preparation for participating suites and missing observations.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_withholds_readiness_for_mistyped_suite_selections]]
 checks that undeclared report and mapping selections yield unknown at policy
 load, alone or beside a valid selection.
-[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_references_at_policy_load]]
-checks that references stay inside each member.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_selections_at_policy_load]]
+checks that report and mapping selections stay inside each member before CI is read.
+[[crates/policy-cli/src/gate/tests.rs#shared_native_job_rejects_cross_member_requirements_when_a_member_participates]]
+checks that requirement references stay inside selected or activated members
+after CI is read, and that an inactive member does not affect the verdict.
 [[crates/policy-cli/src/gate/tests.rs#activating_an_optional_member_never_exempts_a_selected_member]]
 keeps a selected observation required when an activated member declares an overlapping exclusion.
 [[crates/policy-cli/src/gate/tests.rs#a_local_member_of_a_shared_job_still_requires_its_signed_run]]

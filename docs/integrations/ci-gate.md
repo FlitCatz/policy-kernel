@@ -186,10 +186,16 @@ namespace withhold readiness.
 Checks that name the same workflow and job must all be native and use the
 same effective artifact key and `requirements.approved_file_digest`. Use
 distinct observation and requirement IDs across the whole group.
-Each check's report selections, mapping selections, and requirement references
-must refer to observations and requirements declared by that check. Each member
-keeps its own binding expectations. The gate resolves the participating members'
-contextual bindings together, then validates the resolved native scopes.
+Report selections must name observations declared by the same check. Mapping
+selections must name a requirement of the same check and a suite listed by that
+requirement. The gate refuses other selections when it loads the policy.
+
+Each member keeps its own binding expectations. After reading the shared CI
+evidence, the gate resolves the participating members' contextual bindings
+together, then validates the resolved native scopes. A participating member's
+requirements must refer only to its own observations. Otherwise, the verdict is
+`unknown`. Requirement references of a member that does not participate are not
+checked for that PR.
 
 When the scope selects a check for CI, the gate reads its shared job and
 verifies its artifact once. The checks selected for CI require all their

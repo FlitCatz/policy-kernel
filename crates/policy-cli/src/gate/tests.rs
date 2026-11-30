@@ -1334,7 +1334,7 @@ fn shared_native_job_withholds_readiness_for_mistyped_suite_selections() {
 }
 
 #[test]
-fn shared_native_job_rejects_cross_member_references_at_policy_load() {
+fn shared_native_job_rejects_cross_member_selections_at_policy_load() {
     for (field, reference, reason) in [
         (
             "/reports/0/observation_id",
@@ -1351,16 +1351,6 @@ fn shared_native_job_rejects_cross_member_references_at_policy_load() {
             json!("process"),
             "mapping selection is outside its check",
         ),
-        (
-            "/requirements/requirements/1/suites/0",
-            json!("unit"),
-            "requirement references an observation outside its check",
-        ),
-        (
-            "/requirements/requirements/0/process_checks/0",
-            json!("unit"),
-            "requirement references an observation outside its check",
-        ),
     ] {
         let mut fixture = shared_native_suite_job(false, &[("unit", 0)]);
         let source = &mut fixture.policy.as_mut().unwrap()["checks"][2]["source"];
@@ -1369,6 +1359,65 @@ fn shared_native_job_rejects_cross_member_references_at_policy_load() {
         assert_eq!(report.verdict, Verdict::Unknown, "{field}: {report:?}");
         assert!(report.reason.contains(reason), "{field}: {report:?}");
         assert!(report.workflows.is_empty(), "{field}: {report:?}");
+    }
+}
+
+#[test]
+fn shared_native_job_rejects_cross_member_requirements_when_a_member_participates() {
+    let all = [("unit", 0), ("lint", 0), ("format", 0)];
+    let unknown_suite = "mapping rule references unknown suite";
+    let unknown_process = "process requirement references unknown process check";
+    let suite = |id: &str, suites: &str| json!({"id":id,"kind":"acceptance_criterion","minimum_executed_tests":1,"suites":[suites]});
+    let mapping = |id: &str, suite: &str| json!([{"requirement_id":id,"suite_id":suite}]);
+    for (check, pointer, requirement, mappings, reason) in [
+        (
+            2,
+            "/requirements/requirements/1",
+            suite("coverage", "unit"),
+            Some(mapping("coverage", "unit")),
+            unknown_suite,
+        ),
+        (
+            2,
+            "/requirements/requirements/0",
+            json!({"id":"optional-process","process_checks":["unit"]}),
+            None,
+            unknown_process,
+        ),
+        (
+            0,
+            "/requirements/requirements/0",
+            suite("borrowed", "format"),
+            Some(mapping("borrowed", "format")),
+            unknown_suite,
+        ),
+    ] {
+        for (selected, observations) in [
+            (false, all.as_slice()),
+            (true, all.as_slice()),
+            (true, &all[..1]),
+            (false, &all[..1]),
+        ] {
+            let mut fixture = shared_native_suite_job(selected, observations);
+            let source = &mut fixture.policy.as_mut().unwrap()["checks"][check]["source"];
+            *source.pointer_mut(pointer).unwrap() = requirement.clone();
+            if let Some(mappings) = &mappings {
+                source["mappings"] = mappings.clone();
+            }
+            let label = format!("{check} {pointer} {selected} {observations:?}");
+            let report = fixture.evaluate();
+            if check == 2 && !selected && observations.len() == 1 {
+                assert_eq!(report.verdict, Verdict::Ready, "{label}: {report:?}");
+                continue;
+            }
+            assert_eq!(report.verdict, Verdict::Unknown, "{label}: {report:?}");
+            assert!(report.reason.contains(reason), "{label}: {report:?}");
+            assert!(!report.workflows.is_empty(), "{label}: {report:?}");
+            let report = serde_json::to_value(report).unwrap();
+            let native = &report["checks"][0]["native"];
+            assert!(native["artifact"].is_object(), "{label}: {report}");
+            assert!(native["evaluation"].is_null(), "{label}: {report}");
+        }
     }
 }
 
