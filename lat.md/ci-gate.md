@@ -41,7 +41,10 @@ identity. [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#validate_gro
 requires distinct observation and requirement IDs across members.
 [[crates/policy-cli/src/gate/native/group.rs#NativePolicy#active_scope]] combines rules
 and bindings for selected CI checks and members with any observed rule. The
-verifier requires every active observation and refuses undeclared ones. The
+verifier requires every active observation and refuses undeclared ones. Claim
+preparation omits a member's report or mapping selection only when that member
+declares the named observation and the run lacks it. Other selections reach
+[[crates/policy-native-importer/src/claims.rs#populate_claims]] for validation. The
 CI reports for the shared job use its common verdict and diagnostics. The
 [gate guide](../docs/integrations/ci-gate.md#native-checks-that-share-a-job)
 describes the policy and report fields.
@@ -84,7 +87,8 @@ checks policy rejection before evidence intake.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_prepares_claims_for_an_observed_suite]]
 checks raw report preparation for participating suites and missing observations.
 [[crates/policy-cli/src/gate/tests.rs#shared_native_job_withholds_readiness_for_mistyped_suite_selections]]
-checks that mistyped report and mapping selections withhold readiness.
+checks that report and mapping selections naming an undeclared observation yield unknown,
+alone or beside a valid selection.
 
 ## Signed local evidence
 

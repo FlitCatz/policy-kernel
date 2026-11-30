@@ -1234,30 +1234,32 @@ fn shared_native_job_prepares_claims_for_an_observed_suite() {
 #[test]
 fn shared_native_job_withholds_readiness_for_mistyped_suite_selections() {
     let observations = [("unit", 0), ("lint", 0), ("format", 0)];
-    for (pointer, mapped, verdict) in [
-        ("/reports/0/observation_id", false, Verdict::Unknown),
-        ("/reports/0/observation_id", true, Verdict::Unknown),
-        ("/mappings/0/suite_id", true, Verdict::NotReady),
+    let unapproved = "mapping selection is outside the approved requirement suites";
+    let unobserved = "report selection references unknown observation";
+    for (reports, suites, reason) in [
+        (vec!["format"], vec!["format", "mistyped"], unapproved),
+        (vec!["format"], vec!["mistyped"], unapproved),
+        (vec!["format", "mistyped"], vec!["format"], unobserved),
+        (vec!["mistyped"], vec!["format"], unobserved),
+        (vec!["mistyped"], vec![], unobserved),
     ] {
         for selected in [false, true] {
             let mut fixture = shared_native_suite_job(selected, &observations);
             let source = &mut fixture.policy.as_mut().unwrap()["checks"][2]["source"];
-            *source.pointer_mut(pointer).unwrap() = json!("mistyped");
-            if !mapped {
-                source["mappings"] = json!([]);
-            }
+            source["reports"] = reports
+                .iter()
+                .map(|id| json!({"observation_id":id,"artifact_id":if *id == "format" { "results" } else { "other" }}))
+                .collect();
+            source["mappings"] = suites
+                .iter()
+                .map(|id| json!({"requirement_id":"coverage","suite_id":id}))
+                .collect();
             let report = fixture.evaluate();
-            assert_eq!(report.verdict, verdict, "{pointer}: {report:?}");
-            let report = serde_json::to_value(report).unwrap();
-            let checks = report["checks"].as_array().unwrap();
-            assert_eq!(checks.len(), 2, "{report}");
-            for check in checks {
-                assert_eq!(check["verdict"], report["verdict"], "{report}");
-            }
-            if !mapped {
-                let issues = &checks[0]["native"]["import"]["issues"];
-                assert_eq!(issues[0]["code"], "observation", "{report}");
-                assert_eq!(issues[0]["location"], "format", "{report}");
+            assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+            assert_eq!(report.checks.len(), 2, "{report:?}");
+            for check in &report.checks {
+                assert_eq!(check.verdict, Verdict::Unknown, "{report:?}");
+                assert_eq!(check.reason, reason, "{report:?}");
             }
         }
     }

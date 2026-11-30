@@ -1,4 +1,4 @@
-use super::{JobContext, NativePolicy, NativeRunV1, RequiredSet, RequirementsV1, Result};
+use super::{JobContext, NativePolicy, NativeRunV1, RequiredSet, RequirementsV1, Result, SensorId};
 use policy_native_importer::{MappingSelection, ReportSelection};
 use std::collections::BTreeSet;
 
@@ -77,13 +77,15 @@ impl NativePolicy {
                     exemptions.push(exemption.clone());
                 }
             }
-            // Prepare claims only for present observations. The verifier still
-            // receives every active rule and reports any missing observation.
+            // Omit selections only for this member's missing observations. The verifier
+            // still receives every active rule and reports any missing observation.
+            let prepared =
+                |id: &SensorId| observed.contains(id) || !rules.iter().any(|rule| rule.id == *id);
             reports.extend(
                 policy
                     .reports
                     .iter()
-                    .filter(|report| observed.contains(&report.observation_id))
+                    .filter(|report| prepared(&report.observation_id))
                     .map(|report| ReportSelection {
                         observation_id: report.observation_id.clone(),
                         artifact_id: report.artifact_id.clone(),
@@ -93,7 +95,7 @@ impl NativePolicy {
                 policy
                     .mappings
                     .iter()
-                    .filter(|mapping| observed.contains(&mapping.suite_id))
+                    .filter(|mapping| prepared(&mapping.suite_id))
                     .map(|mapping| MappingSelection {
                         requirement_id: mapping.requirement_id.clone(),
                         suite_id: mapping.suite_id.clone(),
