@@ -483,6 +483,7 @@ publisher. Binary distribution does not promote observations or grant readiness.
 - Match protected producer, workflow, and action paths case-insensitively,
   including either side of a rename. Changes that name protected directories
   also yield `unknown`.
+- [Sign local runs again after upgrading](local-runner-signing.md#sign-the-current-pr-run) so the signed result and gate use the same verifier version.
 
 ### v0.1.6 release notes
 

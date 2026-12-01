@@ -169,7 +169,9 @@ One attestation can satisfy the base policy's named native checks. The base must
 signature under [[kernel#Hardware signature rule]] and matches the statement to the observed PR number, head, tree,
 base and exact policy bytes. It checks the signed scope and run digests and
 re-evaluates scope at the attested clock, subject to freshness measured by the
-gate. [[crates/policy-core/src/scope.rs#requires_ci_for_local_evidence]] applies
+gate. The signed result binds the verifier version. Sign again when upgrading
+the attester and gate to a new version.
+[[crates/policy-core/src/scope.rs#requires_ci_for_local_evidence]] applies
 owner-defined CI conditions conservatively in the absence of trusted risk.
 CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
@@ -186,6 +188,8 @@ Recorded signatures and GitHub responses exercise the same gate path as the CLI,
 
 [[crates/policy-cli/src/gate/tests.rs#accepted_hardware_signature_uses_base_signers_and_reports_local_evidence]]
 asserts local readiness.
+[[crates/policy-cli/src/gate/tests.rs#signed_local_result_from_a_different_verifier_version_is_refused]]
+checks that a valid signature over a result from another verifier version yields unknown.
 [[crates/policy-cli/src/gate/tests.rs#signed_run_leaves_a_required_local_check_it_did_not_cover_unknown]]
 keeps a second required local check unknown when the signed run omits its
 requirement.

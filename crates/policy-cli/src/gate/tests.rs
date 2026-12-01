@@ -360,6 +360,19 @@ fn accepted_hardware_signature_uses_base_signers_and_reports_local_evidence() {
 }
 
 #[test]
+fn signed_local_result_from_a_different_verifier_version_is_refused() {
+    let mut fixture = LocalFixture::new();
+    let variants = local_variants();
+    let previous = &variants["previous_verifier"];
+    fixture.github.signers = Some(previous["signers"].as_str().unwrap().into());
+    let mut envelope = fixture.material["attestation"].clone();
+    envelope["statement"]["run"]["result_digest"] = previous["result_digest"].clone();
+    envelope["signature"]["value"] = previous["signature"].clone();
+    fixture.write("gate-attestation.json", &envelope);
+    fixture.require_unknown("local attestation does not match a satisfied native scope");
+}
+
+#[test]
 fn signed_run_leaves_a_required_local_check_it_did_not_cover_unknown() {
     let mut fixture = LocalFixture::new();
     fixture.github.files = json!([
