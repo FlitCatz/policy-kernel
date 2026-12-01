@@ -467,6 +467,23 @@ entries; do not use `latest` or build from source on every run. Downloaded
 checksums detect byte corruption but do not independently authenticate the release
 publisher. Binary distribution does not promote observations or grant readiness.
 
+### v0.1.7 release notes
+
+- Protect evidence producers and their indirect inputs with
+  [`protected_producer_paths`](ci-gate.md#base-policy-and-check-sources) globs in
+  the base policy. Matching changes yield `unknown` before the gate reads CI
+  or signed local evidence.
+- Evaluate [native checks that share a CI job](ci-gate.md#native-checks-that-share-a-job)
+  against one artifact. Each participating check keeps its own requirements and
+  bindings. An observation from an unselected check activates that check's full
+  scope for the shared CI evaluation.
+- Bind native CI commands and configuration to [PR context](ci-gate.md#contextual-bindings)
+  using the PR's base SHA, head SHA, or source inventory digest, with an option
+  to declare approved alternatives.
+- Match protected producer, workflow, and action paths case-insensitively,
+  including either side of a rename. Changes that name protected directories
+  also yield `unknown`.
+
 ### v0.1.6 release notes
 
 - Add [`policy-cli gate`](ci-gate.md) for scoped PR evidence with the base
