@@ -194,9 +194,7 @@ uses the same calculation.
 For a listed native check, `source.local_bindings` replaces `source.bindings`
 as a whole for local coverage and template approval. The local list covers
 the same observation rules. Omitting it uses the existing bindings for both
-paths. CI evaluation always uses `source.bindings`. The
-[native source schema](../crates/policy-cli/schemas/native-source.schema.json)
-defines the shared binding shape.
+paths. CI evaluation always uses `source.bindings`.
 
 The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)

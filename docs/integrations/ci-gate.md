@@ -195,7 +195,6 @@ and `bindings`. Each binding is a fixed `ObservationBindingV1` or a
 [contextual binding](#contextual-bindings) rendered by the gate. Every selected
 native check requires its declared native scope. The artifact, importer and
 verifier use the [native v1 contract](native-contracts-v1.md).
-See the [native source schema](../../crates/policy-cli/schemas/native-source.schema.json).
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
   base policy defaults to the check ID. An artifact key can identify only one
