@@ -2,8 +2,8 @@ use clap::{ArgGroup, Parser};
 use policy_contracts::{CommitSha, ExecutionId, Sha256Digest, UtcTimestamp};
 use policy_core::canonical_json;
 use policy_local_attest::{
-    GateAttestation, GateStatement, LocalTemplatePolicy, SigningKey, Snapshot, TemplateError,
-    DEFAULT_SSH_KEYGEN,
+    git, source_inventory, GateAttestation, GateStatement, LocalTemplatePolicy, SigningKey,
+    Snapshot, TemplateError, DEFAULT_SSH_KEYGEN,
 };
 use policy_native_importer::{import_run, raw_digest, ExpectedIdentity};
 use policy_native_verifier::{contracts::*, evaluate_scope};
@@ -89,10 +89,23 @@ pub(super) fn main() -> ExitCode {
             ExitCode::from(3)
         }
         Err(error) => {
-            eprintln!("policy-local-attest: {error}");
+            eprintln!("policy-local-attest: {}", printable(&error.to_string()));
             ExitCode::from(2)
         }
     }
+}
+
+/// Escape control characters that an input document or Git can put in an error.
+fn printable(error: &str) -> String {
+    let mut text = String::with_capacity(error.len());
+    for character in error.chars() {
+        if character.is_control() {
+            text.extend(character.escape_default());
+        } else {
+            text.push(character);
+        }
+    }
+    text
 }
 
 fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
@@ -303,11 +316,7 @@ fn approved_template(
     };
     let head = &expected.subject.head;
     let snapshot = Snapshot { base, head };
-    let inventory = || {
-        let tree = git(repo, &["ls-tree", "-r", "-z", head.as_str()])?;
-        Ok(raw_digest(&tree))
-    };
-    match policy.approve(expected, &snapshot, inventory) {
+    match policy.approve(expected, &snapshot, || source_inventory(repo, head)) {
         Ok(digest) => Ok(Some(digest)),
         // Nothing is signed yet, so name the prepared scope rather than a signed run.
         Err(TemplateError::Inventory) => {
@@ -465,25 +474,6 @@ fn revision(repo: &Path, expression: &str) -> Result<CommitSha> {
         &["rev-parse", "--verify", "--end-of-options", expression],
     )?;
     Ok(CommitSha::parse(std::str::from_utf8(&bytes)?.trim())?)
-}
-
-fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let out = Command::new("git")
-        .args(["-c", "core.fsmonitor=false"])
-        .args(args)
-        .current_dir(repo)
-        .env_clear()
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .output()?;
-    if !out.status.success() {
-        return Err(format!(
-            "git {} failed: {}",
-            args[0],
-            String::from_utf8_lossy(&out.stderr).trim()
-        )
-        .into());
-    }
-    Ok(out.stdout)
 }
 
 fn now() -> UtcTimestamp {

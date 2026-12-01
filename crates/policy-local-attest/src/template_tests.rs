@@ -127,11 +127,16 @@ impl Contextual {
     }
 
     fn refuse(&self, args: Args, message: &str) {
+        assert_eq!(self.refusal(args), message);
+    }
+
+    /// The refusal of `args`, which must leave no trace of the runner.
+    fn refusal(&self, args: Args) -> String {
         let error = attest(args, |_| panic!("a refused scope must never prompt")).unwrap_err();
-        assert_eq!(error.to_string(), message);
         for path in ["ran-once", "run.json", "raw", "out"] {
             assert!(!self.fixture.root.join(path).exists(), "{path}");
         }
+        error.to_string()
     }
 }
 
@@ -217,18 +222,39 @@ fn signing_screen_shows_the_approved_template_digest() {
         .exists());
 }
 
-/// Change the policy in a commit that serves as both base and head.
-fn refuse_changed_policy(change: impl FnOnce(&mut Value), message: &str) {
+/// Replace the policy in a commit that serves as both base and head.
+fn policy_refusal(change: impl FnOnce(Value) -> Vec<u8>) -> String {
     let context = Contextual::for_run(RUN_TEMPLATE);
     let mut args = context.args();
-    let mut policy = read(&args.repo.join("gate.json"));
-    change(&mut policy);
-    let policy = serde_json::to_vec(&policy).unwrap();
+    let policy = change(read(&args.repo.join("gate.json")));
     args.base = commit_files(&args.repo, &[("gate.json", &policy)]);
     let mut expected = read(&args.expected);
     expected["subject"]["head"] = json!(args.base);
     write(&args.expected, &expected);
-    context.refuse(args, message);
+    context.refusal(args)
+}
+
+fn refuse_changed_policy(change: impl FnOnce(&mut Value), message: &str) {
+    let refusal = policy_refusal(|mut policy| {
+        change(&mut policy);
+        serde_json::to_vec(&policy).unwrap()
+    });
+    assert_eq!(refusal, message);
+}
+
+#[test]
+fn unparseable_gate_policy_is_refused_before_the_runner() {
+    let broken = policy_refusal(|_| b"{\"policy\":".to_vec());
+    let unknown_kind = policy_refusal(|mut policy| {
+        policy["checks"][0]["source"]["kind"] = json!("other");
+        serde_json::to_vec(&policy).unwrap()
+    });
+    for (refusal, reason) in [(broken, "EOF"), (unknown_kind, "unknown variant `other`")] {
+        assert!(
+            refusal.starts_with("invalid gate policy at base: ") && refusal.contains(reason),
+            "{refusal}"
+        );
+    }
 }
 
 #[test]

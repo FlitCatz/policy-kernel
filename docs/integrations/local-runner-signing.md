@@ -34,9 +34,10 @@ against `ssh-keygen -lf ~/.ssh/policy-kernel-runner.pub` on the owner's
 machine. Put the same ID in `policy.local_runner_evidence.allowed_runner_ids`.
 Supply the approved combined scope template hash in
 `approved_scope_template_digests`. For contextual bindings, approve the
-policy document with the named sources and allowed choices. The attester
-computes this hash before it starts the runner and reports it if approval is
-missing. The gate recomputes the same hash from the signed documents. It does
+policy document with the named sources and allowed choices. For a policy
+with contextual bindings in locally listed checks, the attester computes this
+hash before it starts the runner and reports it if approval is missing. The gate
+recomputes the same hash from the signed documents. It does
 not depend on the base or head, so the reported hash is also how you obtain the
 first approval. Compare it against the reviewed
 [template projection](ci-gate.md#signed-local-runs) before adding it to the

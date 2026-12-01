@@ -237,4 +237,7 @@ checks that documents outside the signature yield no digest or tree read.
 and [[crates/policy-cli/src/gate/tests/local_contextual.rs#a_signed_parser_must_match_the_template_parser]]
 cover approval sensitivity and the signed parser.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#the_attester_computes_the_same_approval_as_the_gate]]
-checks that the attester's approval and refusals equal the gate's for the same documents.
+checks that the library's approval and refusals for the policy bytes equal the
+gate's for the same documents. The attester words its refusals for an unsigned scope.
+[[crates/policy-cli/src/gate/tests/contextual.rs#the_attester_inventory_of_a_commit_equals_the_gate_inventory]]
+compares the attester's inventory of a Git commit with the gate's tree reader.
