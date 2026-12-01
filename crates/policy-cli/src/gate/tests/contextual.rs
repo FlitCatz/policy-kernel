@@ -161,7 +161,7 @@ impl ContextualFixture {
     }
 }
 
-fn require_native_reason(report: Evidence<'_>, reason: &str) {
+pub(super) fn require_native_reason(report: Evidence<'_>, reason: &str) {
     assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
     let report = serde_json::to_value(report).unwrap();
     let reasons = report["checks"]

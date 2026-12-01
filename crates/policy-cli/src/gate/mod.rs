@@ -14,7 +14,7 @@ use policy_contracts::{
     Sha256Digest, TestAdequacyPolicy, TrustClass, UtcTimestamp,
 };
 use policy_core::{first_matching_path, resolve_required_scope};
-use policy_local_attest::GateStatement;
+use policy_local_attest::{GateStatement, LightSource};
 use policy_native_importer::raw_digest;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{
@@ -62,7 +62,7 @@ struct Check {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Source {
-    Light,
+    Light(LightSource),
     Native(Box<NativePolicy>),
 }
 
@@ -483,7 +483,7 @@ impl Evidence<'_> {
                 workflow: workflow.path.to_owned(),
                 job_name: check.job.clone(),
                 kind: match check.source {
-                    Source::Light => "light",
+                    Source::Light(_) => "light",
                     Source::Native(_) => "native_run_v1",
                 },
                 job: None,
@@ -513,7 +513,7 @@ impl Evidence<'_> {
                 let native_members = members
                     .iter()
                     .filter_map(|member| match &member.source {
-                        Source::Light => None,
+                        Source::Light(_) => None,
                         Source::Native(policy) => Some(NativeMember {
                             id: &member.id,
                             policy,
@@ -675,6 +675,10 @@ impl GatePolicy {
             }
             members.push(check);
             if let Source::Native(native) = &check.source {
+                native.bindings_for_local().validate_target(
+                    &check.id,
+                    self.local_attestation.as_ref().map(|local| &local.checks),
+                )?;
                 let key = native.artifact_key(&check.id);
                 if !valid_key(key)
                     || native_artifacts
@@ -691,7 +695,7 @@ impl GatePolicy {
             if members.len() > 1 {
                 NativePolicy::validate_group(members.iter().filter_map(
                     |check| match &check.source {
-                        Source::Light => None,
+                        Source::Light(_) => None,
                         Source::Native(policy) => Some(policy.as_ref()),
                     },
                 ))?;
@@ -768,7 +772,7 @@ fn evaluate_job(
         _ => return Err(concluded().into()),
     }
     match &check.source {
-        Source::Light => Ok((
+        Source::Light(_) => Ok((
             Verdict::Ready,
             "named CI job succeeded (light evidence)".into(),
         )),

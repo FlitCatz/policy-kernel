@@ -1,5 +1,6 @@
 //! Render the base policy's approved command and configuration digests, and
 //! identify the scope template the base policy approves.
+use crate::LocalBindings;
 use policy_contracts::{CommitSha, SensorId, Sha256Digest};
 use policy_native_importer::raw_digest;
 use policy_native_verifier::contracts::{
@@ -92,8 +93,11 @@ pub struct BindingValues<'a> {
     pub inventory: Option<&'a RawByteDigest>,
 }
 
-/// Contextual bindings of every check the base policy routes to local evidence.
-pub struct ScopeTemplates<'a>(BTreeMap<&'a SensorId, &'a Contextual>);
+/// Binding expectations of checks the base policy routes to local evidence.
+pub struct ScopeTemplates<'a> {
+    contextual: BTreeMap<&'a SensorId, &'a Contextual>,
+    fixed_overrides: BTreeMap<&'a SensorId, Vec<&'a ObservationBindingV1>>,
+}
 
 /// The PR snapshot that fills a scope template.
 pub struct Snapshot<'a> {
@@ -138,29 +142,41 @@ impl From<Box<dyn std::error::Error>> for TemplateError {
 
 impl<'a> ScopeTemplates<'a> {
     /// Refuse a contextual ID that another binding of these checks also declares.
-    pub fn new(bindings: impl IntoIterator<Item = &'a Binding>) -> Result<Self> {
+    pub fn new(checks: impl IntoIterator<Item = LocalBindings<'a>>) -> Result<Self> {
         let mut contextual = BTreeMap::new();
-        let mut fixed = BTreeSet::new();
-        for binding in bindings {
-            match binding {
-                Binding::Fixed(binding) => {
-                    fixed.insert(&binding.id);
-                }
-                Binding::Contextual(binding) => {
-                    if contextual.insert(&binding.id, binding).is_some() {
-                        return Err(ambiguous_binding(&binding.id));
+        let mut fixed = BTreeMap::<_, Vec<_>>::new();
+        let mut overridden = BTreeSet::new();
+        for check in checks {
+            for binding in check.selected() {
+                match binding {
+                    Binding::Fixed(binding) => {
+                        fixed.entry(&binding.id).or_default().push(binding);
+                        if check.overrides_ci {
+                            overridden.insert(&binding.id);
+                        }
+                    }
+                    Binding::Contextual(binding) => {
+                        if contextual.insert(&binding.id, binding).is_some() {
+                            return Err(ambiguous_binding(&binding.id));
+                        }
                     }
                 }
             }
         }
-        if let Some(id) = contextual.keys().find(|id| fixed.contains(*id)) {
+        if let Some(id) = contextual.keys().find(|id| fixed.contains_key(*id)) {
             return Err(ambiguous_binding(id));
         }
-        Ok(Self(contextual))
+        // A fixed ID can be shared across checks. Template preflight does not know
+        // which check is required, so retain every local candidate for overridden IDs.
+        fixed.retain(|id, _| overridden.contains(id));
+        Ok(Self {
+            contextual,
+            fixed_overrides: fixed,
+        })
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.contextual.is_empty() && self.fixed_overrides.is_empty()
     }
 
     /// Return the template digest of `expected` if it is in `approved`.
@@ -189,7 +205,7 @@ impl<'a> ScopeTemplates<'a> {
         let bindings = expected.bindings.observations.as_slice();
         let inventory = if bindings
             .iter()
-            .filter_map(|binding| self.0.get(&binding.id))
+            .filter_map(|binding| self.contextual.get(&binding.id))
             .any(|template| template.uses_inventory())
         {
             let inventory = inventory()?;
@@ -208,7 +224,14 @@ impl<'a> ScopeTemplates<'a> {
         let observations = bindings
             .iter()
             .map(|binding| {
-                let Some(template) = self.0.get(&binding.id) else {
+                let Some(template) = self.contextual.get(&binding.id) else {
+                    if self
+                        .fixed_overrides
+                        .get(&binding.id)
+                        .is_some_and(|candidates| !candidates.contains(&binding))
+                    {
+                        return Err(TemplateError::Binding(binding.id.clone()));
+                    }
                     return serde_json::to_value(binding)
                         .map_err(|error| TemplateError::Other(error.into()));
                 };

@@ -4,6 +4,7 @@ use super::{
 };
 use base64::{engine::general_purpose::STANDARD, Engine};
 use policy_contracts::UtcTimestamp;
+use policy_local_attest::LocalTemplatePolicy;
 use policy_native_contracts::{canonical_digest, DigestRole};
 use serde_json::{json, Value};
 use std::{cell::Cell, collections::BTreeMap, fs, io::Write, path::Path};
@@ -905,6 +906,163 @@ fn native_policy() -> Value {
     })
 }
 
+#[test]
+fn ci_artifacts_use_the_ci_binding_even_with_a_local_override() {
+    let local = LocalFixture::new();
+    let mut ci = Fixture::new();
+    let report = |ci: &mut Fixture, configuration: &str| {
+        let mut run = native_manifest("verify", VERIFY, 0, HEAD);
+        let configuration_digest =
+            canonical_digest(DigestRole::Configuration, &configuration).unwrap();
+        run["observations"][0]["configuration_digest"] = json!(configuration_digest);
+        ci.ci().artifacts.clear();
+        ci.native_job("verify", native_archive(&run, b"ran verify"), VERIFY);
+        let policy = ci.policy.as_mut().unwrap();
+        policy["local_attestation"] = local.material["policy"]["local_attestation"].clone();
+        policy["local_attestation"]["checks"] = json!(["verify"]);
+        policy["local_attestation"]["ci_required_labels"] = json!(["ci-only"]);
+        policy["policy"]["local_runner_evidence"] =
+            local.material["policy"]["policy"]["local_runner_evidence"].clone();
+        let source = &mut policy["checks"][0]["source"];
+        let mut local_bindings = source["bindings"].clone();
+        local_bindings[0]["configuration_digest"] =
+            json!(canonical_digest(DigestRole::Configuration, &"local").unwrap());
+        source["local_bindings"] = local_bindings;
+        ci.pull["labels"] = json!([{"name":"ci-only"}]);
+        ci.ci().run["pull_requests"][0] = ci.pull.clone();
+        ci.evaluate()
+    };
+
+    let valid = report(&mut ci, "v1");
+    assert_eq!(valid.verdict, Verdict::Ready, "{valid:?}");
+    assert_eq!(
+        valid.evidence_classes,
+        [policy_contracts::TrustClass::CiObserved]
+    );
+
+    contextual::require_native_reason(report(&mut ci, "local"), "BINDING_MISMATCH");
+}
+
+#[test]
+fn local_bindings_require_a_listed_native_check() {
+    let mut native = native_policy();
+    native["local_bindings"] = native["bindings"].clone();
+
+    let mut no_local_policy = Fixture::new();
+    no_local_policy.policy.as_mut().unwrap()["checks"][0]["source"] = native.clone();
+    require_local_policy_error(
+        &no_local_policy,
+        "local_bindings requires a local check: verify",
+    );
+
+    let mut light = Fixture::new();
+    light.policy.as_mut().unwrap()["checks"][0]["source"]["local_bindings"] =
+        native["local_bindings"].clone();
+    require_local_policy_error(&light, "local_bindings requires a native check");
+}
+
+#[test]
+fn local_bindings_must_cover_the_native_observation_rules() {
+    for (replacement, reason) in [
+        (Value::Null, "invalid type: null, expected a sequence"),
+        (json!([]), "required set is empty or duplicated"),
+        (
+            json!([{
+                "id":"different-observation",
+                "command":{"argv":["native-test"],"cwd":"."},
+                "configuration":{},
+            }]),
+            "local_bindings contains a duplicate or undeclared observation ID: different-observation",
+        ),
+    ] {
+        let mut fixture = LocalFixture::new();
+        fixture.github.policy.as_mut().unwrap()["checks"][0]["source"]["local_bindings"] =
+            replacement;
+        require_local_policy_error(&fixture.github, reason);
+    }
+
+    let mut fixture = LocalFixture::new();
+    let source = &mut fixture.github.policy.as_mut().unwrap()["checks"][0]["source"];
+    source["local_bindings"] = source["bindings"].clone();
+    let mut other_binding = source["bindings"][0].clone();
+    other_binding["id"] = json!("other");
+    other_binding["parser"] = Value::Null;
+    source["bindings"]
+        .as_array_mut()
+        .unwrap()
+        .push(other_binding);
+    source["requirements"]["observations"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"other","accepted_exit_codes":[0],"tests":null}));
+    source["requirements"]["requirements"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"other-process","process_checks":["other"]}));
+    require_local_policy_error(
+        &fixture.github,
+        "local_bindings is missing required observation other",
+    );
+}
+
+fn require_local_policy_error(fixture: &Fixture, reason: &str) {
+    let report = fixture.evaluate();
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(report.reason.contains(reason), "{report:?}");
+    assert!(report.evidence_classes.is_empty());
+    assert!(report.required_checks.is_empty());
+
+    let policy = serde_json::to_vec(fixture.policy.as_ref().unwrap()).unwrap();
+    let error = LocalTemplatePolicy::read(&policy)
+        .err()
+        .expect("attester must refuse the same policy");
+    assert!(error.to_string().contains(reason), "{error}");
+}
+
+#[test]
+fn light_checks_still_accept_legacy_sources_without_a_local_override() {
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+    enum PreviousLightSource {
+        Light,
+    }
+
+    for source in [
+        json!({"kind":"light"}),
+        json!({"kind":"light", "bindings":[], "description":{"local_bindings":null}}),
+        json!(["light"]),
+    ] {
+        assert!(
+            serde_json::from_value::<PreviousLightSource>(source.clone()).is_ok(),
+            "{source}"
+        );
+        let mut fixture = Fixture::new();
+        fixture.policy.as_mut().unwrap()["checks"][0]["source"] = source;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+        let policy = serde_json::to_vec(fixture.policy.as_ref().unwrap()).unwrap();
+        assert!(LocalTemplatePolicy::read(&policy).unwrap().is_none());
+    }
+}
+
+#[test]
+fn local_override_on_an_out_of_scope_nonlocal_check_is_a_policy_error() {
+    let mut fixture = LocalFixture::new();
+    let original = fixture.evaluate_at(&NOW);
+    assert_eq!(original.verdict, Verdict::Ready, "{original:?}");
+    assert_eq!(
+        serde_json::to_value(original).unwrap()["required_checks"],
+        json!(["verify"])
+    );
+    let mut source = native_policy();
+    source["local_bindings"] = source["bindings"].clone();
+    fixture.github.policy.as_mut().unwrap()["checks"][2]["source"] = source;
+    require_local_policy_error(
+        &fixture.github,
+        "local_bindings requires a local check: docs",
+    );
+}
+
 #[derive(Clone, Copy)]
 struct NativeJob {
     workflow: &'static str,
@@ -1036,6 +1194,38 @@ fn add_optional_native_check(policy: &mut Value) {
     }
     optional["job"] = json!("verify");
     optional["source"] = source;
+}
+
+#[test]
+fn shared_native_job_uses_the_ci_bindings_of_a_local_member() {
+    let local = LocalFixture::new();
+    let observations = [("unit", 0), ("lint", 0), ("format", 0)];
+    let mut fixture = shared_native_job(true, &observations);
+    let policy = fixture.policy.as_mut().unwrap();
+    policy["local_attestation"] = local.material["policy"]["local_attestation"].clone();
+    policy["local_attestation"]["checks"] = json!(["extra"]);
+    policy["policy"]["local_runner_evidence"] =
+        local.material["policy"]["policy"]["local_runner_evidence"].clone();
+    let source = &mut policy["checks"][2]["source"];
+    let mut local_bindings = source["bindings"].clone();
+    let local_configuration = canonical_digest(DigestRole::Configuration, &"local only").unwrap();
+    local_bindings[0]["configuration_digest"] = json!(local_configuration);
+    source["local_bindings"] = local_bindings;
+
+    let report = fixture.evaluate();
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+    let evidence = serde_json::to_value(report).unwrap();
+    assert_eq!(evidence["required_checks"], json!(["extra", "verify"]));
+    assert_eq!(evidence["evidence_classes"], json!(["ci_observed"]));
+
+    let mut run = shared_native_run(&observations);
+    run["observations"][1]["configuration_digest"] = json!(local_configuration);
+    fixture.ci().artifacts.clear();
+    fixture.native_job("verify", native_archive(&run, b"ran verify"), VERIFY);
+    contextual::require_native_reason(fixture.evaluate(), "BINDING_MISMATCH");
+
+    fixture.policy.as_mut().unwrap()["local_attestation"]["checks"] = json!(["verify"]);
+    require_local_policy_error(&fixture, "local_bindings requires a local check: extra");
 }
 
 #[test]

@@ -1,14 +1,16 @@
 use super::*;
 use policy_contracts::CommitSha;
-use policy_local_attest::{LocalTemplatePolicy, Snapshot};
+use policy_local_attest::{LocalTemplatePolicy, Snapshot, TemplateError};
 use policy_native_contracts::{
-    canonical_local_digest, CommandV1, ExpectedScopeV1, LocalDigestRole, ScopeStatus,
+    canonical_local_digest, CommandV1, ExpectedScopeV1, LocalDigestRole, RawByteDigest, ScopeStatus,
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 
 // Canonical scope-template digest of the document below and the existing
 // fixture's requirements, 3600-second maximum age, and local_advisory mode.
 const APPROVED: &str = "e468cba5135e75418819eef4052a1f649af6d386f4fc8d2e9f0d708a77e33483";
+// The same canonical envelope with the local-only environment in place of $one_of.
+const LOCAL_APPROVED: &str = "6ffc47516c8e36038e435260c4d7ffd38c1c194715a0f0cd4991c46351386a7d";
 // Digest of the same scope with its bindings filled in, which approves nothing.
 const FILLED: &str = "1ff83dda087d95bfc65e5a114ecc9f0adee06b2e0975ade3080447b1a44c2d32";
 const BLOB: &str = "3333333333333333333333333333333333333333";
@@ -89,6 +91,19 @@ impl Run {
         case: &str,
         customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
     ) -> LocalFixture {
+        self.signed_with_fixture(
+            case,
+            customize,
+            include_str!("../../../tests/fixtures/gate-local-contextual-signatures.json"),
+        )
+    }
+
+    fn signed_with_fixture(
+        self,
+        case: &str,
+        customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
+        signatures: &str,
+    ) -> LocalFixture {
         let context = self.context;
         let mut fixture = LocalFixture::new();
         fixture.github.pull["base"]["sha"] = json!(context.base);
@@ -152,10 +167,7 @@ impl Run {
         run["completed_at"] = json!(self.completed);
         run["attested_at"] = json!(self.completed);
         // Recorded software FIDO fixture signatures exercise verification without a device.
-        let recorded: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/gate-local-contextual-signatures.json"
-        ))
-        .unwrap();
+        let recorded: Value = serde_json::from_str(signatures).unwrap();
         let signature = recorded["signatures"][case].as_str().unwrap();
         fixture.github.signers = Some(recorded["signers"].as_str().unwrap().into());
         fixture.write("expected.json", &expected);
@@ -218,6 +230,166 @@ fn one_approved_template_accepts_two_signed_pr_contexts() {
         filled.push(report.local_attestation.unwrap().run.scope_template_digest);
     }
     assert_ne!(filled[0], filled[1]);
+}
+
+const SPLIT_BINDINGS_SIGNATURES: &str =
+    include_str!("../../../tests/fixtures/gate-local-bindings-signatures.json");
+
+#[test]
+fn signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split() {
+    let [legacy_ci, split_ci, split_local] = [
+        ("legacy-ci", true, false),
+        ("split-ci", true, true),
+        ("split-local", false, true),
+    ]
+    .map(|(case, uses_ci, split)| {
+        let mut run = Run::new(FIRST);
+        if uses_ci {
+            run.configuration["environment"] = json!({"CI":"true","EVENT_ACTION":"opened"});
+        }
+        run.signed_with_fixture(
+            case,
+            |policy, _, _| {
+                if split {
+                    let mut local = template();
+                    local["configuration"]["environment"] = json!({"LOCAL":"true"});
+                    policy["checks"][0]["source"]["local_bindings"] = json!([local]);
+                    // Keep the legacy approval to show that it cannot approve the wrong path.
+                    policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
+                        json!([APPROVED, LOCAL_APPROVED]);
+                }
+            },
+            SPLIT_BINDINGS_SIGNATURES,
+        )
+    });
+
+    let (legacy, _, _) = evaluate_tree(&legacy_ci, &tree_response(FIRST));
+    assert_eq!(legacy.verdict, Verdict::Ready, "{legacy:?}");
+    assert_unknown_context(&split_ci, FIRST, BINDING_MISMATCH);
+    let inventory_at_head = || Ok(serde_json::from_value(inventory(FIRST.path))?);
+    assert!(matches!(
+        attester_approval(&split_ci, FIRST, inventory_at_head),
+        Err(TemplateError::Binding(id)) if id.as_str() == "unit"
+    ));
+    let (local, _, _) = evaluate_tree(&split_local, &tree_response(FIRST));
+    assert_eq!(local.verdict, Verdict::Ready, "{local:?}");
+    assert_eq!(
+        attester_approval(&split_local, FIRST, inventory_at_head)
+            .unwrap()
+            .as_str(),
+        LOCAL_APPROVED
+    );
+    assert_eq!(
+        local.evidence_classes,
+        [policy_contracts::TrustClass::LocalRunnerAttested]
+    );
+}
+
+#[test]
+fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
+    let mut run = Run::new(FIRST);
+    run.approved = FILLED;
+    let mut fixture = run.signed_with_fixture(
+        "split-fixed-local",
+        |policy, expected, _| {
+            policy["checks"][0]["source"]["local_bindings"] =
+                expected["bindings"]["observations"].clone();
+        },
+        SPLIT_BINDINGS_SIGNATURES,
+    );
+    let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+    assert_eq!(trees, 0);
+    assert_eq!(
+        attester_approval(&fixture, FIRST, || panic!("fixed scope reads no inventory"))
+            .unwrap()
+            .as_str(),
+        FILLED
+    );
+
+    let path = fixture.directory.path().join("expected.json");
+    let mut expected: ExpectedScopeV1 = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut binding = expected.bindings.observations.as_slice()[0].clone();
+    binding.configuration_digest = canonical_digest(DigestRole::Configuration, &"ci-only").unwrap();
+    expected.bindings.observations =
+        policy_native_contracts::RequiredSet::new(vec![binding]).unwrap();
+    fs::write(path, serde_json::to_vec(&expected).unwrap()).unwrap();
+    fixture.github.policy.as_mut().unwrap()["policy"]["local_runner_evidence"]
+        ["approved_scope_template_digests"] = json!([expected.template_digest().unwrap().sha256]);
+    assert!(matches!(
+        attester_approval(&fixture, FIRST, || panic!("fixed scope reads no inventory")),
+        Err(TemplateError::Binding(id)) if id.as_str() == "unit"
+    ));
+}
+
+fn signed_fixed_ci_claim(
+    case: &str,
+    signatures: &str,
+    configure: impl FnOnce(&mut Value),
+) -> LocalFixture {
+    let mut run = Run::new(FIRST);
+    run.configuration = json!({"environment":{"CI":"true"}});
+    run.signed_with_fixture(
+        case,
+        |policy, expected, _| {
+            let filled: ExpectedScopeV1 = serde_json::from_value(expected.clone()).unwrap();
+            let source = &mut policy["checks"][0]["source"];
+            source["bindings"] = expected["bindings"]["observations"].clone();
+            let mut local = source["bindings"].clone();
+            local[0]["configuration_digest"] = json!(canonical_digest(
+                DigestRole::Configuration,
+                &json!({"environment":{"LOCAL":"true"}})
+            )
+            .unwrap());
+            source["local_bindings"] = local;
+            // Preserve approval of the filled CI binding so the fixture tests selection.
+            policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
+                json!([filled.template_digest().unwrap().sha256]);
+            configure(policy);
+        },
+        signatures,
+    )
+}
+
+#[test]
+fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
+    let fixture = signed_fixed_ci_claim(
+        "ci-fixed",
+        include_str!("../../../tests/fixtures/gate-local-fixed-mismatch-signatures.json"),
+        |_| {},
+    );
+    let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        format!("verify: signed local binding unit {BINDING_MISMATCH}")
+    );
+    assert!(report.evidence_classes.is_empty());
+    assert!(report.local_attestation.is_none());
+    assert_eq!(trees, 0);
+}
+
+#[test]
+fn required_local_check_uses_its_own_fixed_override_after_template_approval() {
+    let fixture = signed_fixed_ci_claim(
+        "shared-fixed-id",
+        include_str!("../../../tests/fixtures/gate-local-fixed-coverage-signatures.json"),
+        |policy| {
+            // The second listed check shares the fixed ID and still uses the CI value.
+            let mut second = policy["checks"][0]["source"].clone();
+            second.as_object_mut().unwrap().remove("local_bindings");
+            policy["checks"][1]["source"] = second;
+        },
+    );
+    let (report, _, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(json!(report.required_checks), json!(["verify"]));
+    assert!(report.local_attestation.is_some(), "{report:?}");
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        "verify: signed local scope does not cover binding unit"
+    );
+    assert!(report.evidence_classes.is_empty());
 }
 
 #[test]
@@ -490,22 +662,9 @@ fn the_attester_computes_the_same_approval_as_the_gate() {
         (other_base.signed("empty-range"), FIRST),
         (other_inventory.signed("inventory-subject"), FIRST),
     ] {
-        let policy = serde_json::to_vec(fixture.github.policy.as_ref().unwrap()).unwrap();
-        let expected: ExpectedScopeV1 = serde_json::from_slice(
-            &fs::read(fixture.directory.path().join("expected.json")).unwrap(),
-        )
-        .unwrap();
-        let approval = LocalTemplatePolicy::read(&policy)
-            .unwrap()
-            .expect("contextual policy")
-            .approve(
-                &expected,
-                &Snapshot {
-                    base: &CommitSha::parse(context.base).unwrap(),
-                    head: &CommitSha::parse(context.head).unwrap(),
-                },
-                || Ok(serde_json::from_value(inventory(context.path))?),
-            );
+        let approval = attester_approval(&fixture, context, || {
+            Ok(serde_json::from_value(inventory(context.path))?)
+        });
         let (report, _, _) = evaluate_tree(&fixture, &tree_response(context));
         match approval {
             // The gate accepts only the digest this policy approves.
@@ -523,6 +682,28 @@ fn the_attester_computes_the_same_approval_as_the_gate() {
             }
         }
     }
+}
+
+fn attester_approval(
+    fixture: &LocalFixture,
+    context: Context,
+    inventory: impl FnOnce() -> Result<RawByteDigest>,
+) -> std::result::Result<policy_contracts::Sha256Digest, TemplateError> {
+    let policy = serde_json::to_vec(fixture.github.policy.as_ref().unwrap()).unwrap();
+    let expected =
+        serde_json::from_slice(&fs::read(fixture.directory.path().join("expected.json")).unwrap())
+            .unwrap();
+    LocalTemplatePolicy::read(&policy)
+        .unwrap()
+        .expect("policy with a local template check")
+        .approve(
+            &expected,
+            &Snapshot {
+                base: &CommitSha::parse(context.base).unwrap(),
+                head: &CommitSha::parse(context.head).unwrap(),
+            },
+            inventory,
+        )
 }
 
 #[test]

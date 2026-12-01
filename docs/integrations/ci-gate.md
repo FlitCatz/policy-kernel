@@ -111,6 +111,8 @@ local scope covers. Other required checks keep their CI source. A single
 signed run can cover all selected checks from that list. A listed check is
 ready only when the signed expected scope contains each of its declared native
 requirements, observation rules, and command, configuration and parser bindings.
+A check's [local override](#local-binding-overrides), when declared, supplies those
+bindings.
 A check listed in `local_attestation.checks` can use fixed
 `ObservationBindingV1` entries and [contextual bindings](#contextual-bindings).
 The contextual binding ID rule below applies to the gate policy as a whole. A
@@ -158,11 +160,12 @@ documents match the signed run. If the template lacks approval, the refusal
 includes the computed digest. In gate mode, the
 [attester](local-runner-signing.md#sign-the-current-pr-run) applies the same
 template rules before it starts the runner when a locally listed check has a
-contextual binding. It refuses an unapproved template with the same digest and
-shows the approved digest for signing.
+contextual binding or declares `source.local_bindings`. It refuses an unapproved
+template with the same digest and shows the approved digest for signing.
 
 Declare each contextual binding ID once across all checks listed in
 `local_attestation.checks`, including checks outside the current PR's scope.
+This rule applies to the binding lists selected for local evidence.
 A second declaration of the ID is a gate policy error even if its template is
 identical. A contextual ID also cannot be a fixed binding ID in those checks.
 
@@ -226,6 +229,26 @@ Evidence from multiple jobs is evaluated together under distinct check IDs.
 An observation named `unit` in two different jobs remains two observations.
 Duplicate observed job, artifact, or observation identities within their
 namespace withhold readiness.
+
+### Local binding overrides
+
+A native check listed in `local_attestation.checks` may declare
+`source.local_bindings` for signed local evidence. Use the same fixed or
+contextual binding format as `source.bindings` and supply exactly one binding
+per observation in `source.requirements.observations`. The local list replaces
+the entire binding list for signed local scope coverage and template approval.
+When the field is omitted, signed local evidence uses `source.bindings`.
+For a fixed override, the signed binding with that ID must equal a fixed binding
+selected for that ID in the listed checks, even when the template is approved.
+If listed checks share the ID, the attester's preflight may accept a candidate
+from another listed check. The gate still returns `unknown` when the
+signed scope lacks the fixed binding of a required local check.
+Declaring `local_bindings` on any other check is a gate policy error.
+
+CI continues to use `source.bindings`, including when a CI-only condition
+routes a local check to hosted CI. Put path-specific commands or configurations
+in the list for that path. A CI artifact that only matches a local binding or
+a signed local run that only matches a CI binding yields `unknown`.
 
 ### Native checks that share a job
 
