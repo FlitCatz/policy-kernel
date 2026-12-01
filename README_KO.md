@@ -234,6 +234,8 @@ v5 정책의 라벨과 변경 경로 규칙으로 검사 범위를 결정합니�
 네이티브 CI 검사는 명령과 설정을 PR의 base SHA, head SHA 또는 GitHub 트리에서 다시 계산한
 소스 인벤토리에 바인딩할 수 있습니다.
 대상 브랜치 정책이 허용하면 `--local-attestation`으로 서명된 로컬 실행도 검증합니다.
+대상 브랜치의 서명자 레지스트리에서 빈 줄과 주석을 제외한 모든 줄을 해석할 수 있어야 합니다.
+잘못된 항목이 있으면 `unknown` 판정에 해당 줄 번호를 표시합니다.
 서명된 범위는 같은 승인 요구사항 파일을 사용하고 로컬 증거로
 평가할 각 검사의 native 규칙과 바인딩을 포함해야 합니다. 문맥 바인딩은
 출처 이름이 들어 있는 틀을 승인하고, gate는 서명된 값이 현재 PR과 일치하는지 확인합니다.
@@ -289,10 +291,11 @@ cargo run --locked --offline -p xtask -- check-mutation-suite target/promotion-m
 cargo test --locked -p xtask
 ```
 
-전체 실행은 core 권한 판정 모듈 여섯 개, controller, sshsig, workflow-source를 포함합니다.
+전체 실행은 core 권한 판정 모듈 여섯 개, controller, sshsig, gate-local 범위 비교,
+workflow-source를 포함합니다.
 실행 불가·미검출·시간 초과·불완전 결과를 거부하고, 필터 전 인벤토리를 모든 원본 및
 타입이 유효한 대체 변형의 실행과 대조합니다. 매번 새 출력 디렉터리를 사용하세요.
-개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]`의
+개별 인벤토리용 `check-mutation-results OUTCOMES [--scope core|controller|sshsig|gate-local|workflow-source]`의
 기본 범위는 core이며, 이 검사만으로 전체 실행 완료를 판정할 수 없습니다.
 자세한 내용은 [mutation 계약과 명령](docs/promotion.md#mutation-generation-and-execution-contract)을 참고하세요.
 

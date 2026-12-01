@@ -228,7 +228,6 @@ fn verify(openssl: &Path, key: &Path, signature: &str, payload: &[u8]) -> Result
     fs::write(scratch.0.join("payload"), payload)?;
     let mut command = Command::new(openssl);
     command
-        .env_clear()
         .stdin(Stdio::null())
         .args([
             "dgst",
@@ -241,7 +240,7 @@ fn verify(openssl: &Path, key: &Path, signature: &str, payload: &[u8]) -> Result
         .arg("-signature")
         .arg(scratch.0.join("signature"))
         .arg(scratch.0.join("payload"));
-    bounded_crypto(&mut command)
+    bounded_crypto(&mut command, &[])
 }
 
 fn public_key_identity(openssl: &Path, key: &Path) -> Result<Vec<u8>> {
@@ -249,13 +248,12 @@ fn public_key_identity(openssl: &Path, key: &Path) -> Result<Vec<u8>> {
     fs::write(scratch.0.join("key.pem"), read_file(key)?)?;
     let mut command = Command::new(openssl);
     command
-        .env_clear()
         .stdin(Stdio::null())
         .args(["pkey", "-pubin", "-in"])
         .arg(scratch.0.join("key.pem"))
         .args(["-outform", "DER", "-out"])
         .arg(scratch.0.join("key.der"));
-    bounded_crypto(&mut command)?;
+    bounded_crypto(&mut command, &[])?;
     read_file(&scratch.0.join("key.der"))
 }
 

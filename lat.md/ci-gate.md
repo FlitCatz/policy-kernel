@@ -170,8 +170,10 @@ One attestation can satisfy the base policy's named native checks. The base must
 signature under [[kernel#Hardware signature rule]] and matches the statement to the observed PR number, head, tree,
 base and exact policy bytes. It checks the signed scope and run digests and
 re-evaluates scope at the attested clock, subject to freshness measured by the
-gate. The signed result binds the verifier version. Sign again when upgrading
-the attester and gate to a new version.
+gate. [[crates/policy-local-attest/src/gate.rs#GateAttestation#verify]] parses
+all nonblank, noncomment registry lines before selecting a runner and reports
+the file line of an invalid entry. The signed result binds the verifier version.
+Sign again when upgrading the attester and gate to a new version.
 [[crates/policy-core/src/scope.rs#requires_ci_for_local_evidence]] applies
 owner-defined CI conditions conservatively in the absence of trusted risk.
 CI-only labels, policy or registry edits force CI.

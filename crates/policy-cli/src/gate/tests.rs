@@ -670,6 +670,16 @@ fn invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed() {
 }
 
 #[test]
+fn gate_identifies_the_invalid_base_registry_line_even_for_another_runner() {
+    let mut fixture = LocalFixture::new();
+    let registered = fixture.material["signers"].as_str().unwrap().trim_end();
+    fixture.github.signers = Some(format!(
+        "# owner keys\n\n{registered}\nrunner-other ssh-ed25519 invalid\n"
+    ));
+    fixture.require_unknown("allowed signers line 4: local runner key type is not hardware backed");
+}
+
+#[test]
 fn unknown_risk_routes_matching_conditions_to_ci() {
     for (variant, path) in [
         ("risk_only", "src/lib.rs"),

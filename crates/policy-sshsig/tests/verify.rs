@@ -7,6 +7,7 @@ use policy_sshsig::{
 };
 use serde_json::Value;
 use std::{
+    fs,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
@@ -161,11 +162,17 @@ fn absent_user_presence_is_refused_before_the_verifier_starts() {
 fn key_validity_windows_are_read_in_utc() {
     let vector = Vector::new();
     let signature = vector.text("signature");
+    let temp = tempfile::tempdir().unwrap();
+    // Check the pin before running the real verifier, even when the host uses UTC.
+    let path = verifier(
+        temp.path(),
+        &format!("test \"$TZ\" = UTC0 || exit 1\nexec {SSH_KEYGEN} \"$@\""),
+    );
     let window = |from: &str, until: &str| {
         vector.verify(
             &format!("valid-after=\"{from}\",valid-before=\"{until}\""),
             signature,
-            Path::new(SSH_KEYGEN),
+            &path,
         )
     };
     window("20261126000900", "20261126001100").unwrap();
@@ -209,7 +216,16 @@ fn verifier_receives_the_openssh_8_9_time_format_in_a_clean_utc_environment() {
 fn verifier_that_never_finishes_is_stopped_after_ten_seconds() {
     let temp = tempfile::tempdir().unwrap();
     let vector = Vector::new();
-    let path = verifier(temp.path(), "exec /bin/sleep 60");
+    let path = verifier(
+        temp.path(),
+        r#"/bin/sh -c '
+            while test -d "${1%/*}" && test ! -e "$1.stop"; do
+                printf . >>"$1"
+                /bin/sleep 0.05
+            done
+        ' sh "$0.heartbeat" &
+        wait"#,
+    );
     let start = Instant::now();
     let error = vector
         .verify("namespaces=\"*\"", vector.text("signature"), &path)
@@ -217,12 +233,43 @@ fn verifier_that_never_finishes_is_stopped_after_ten_seconds() {
     assert!(error.contains("timed out"), "{error}");
     assert!(start.elapsed() >= Duration::from_secs(10));
     assert!(start.elapsed() < Duration::from_secs(30));
+    let heartbeat = path.with_extension("heartbeat");
+    let stopped = fs::read(&heartbeat).unwrap();
+    std::thread::sleep(Duration::from_millis(250));
+    let later = fs::read(&heartbeat).unwrap();
+    fs::write(path.with_extension("heartbeat.stop"), "").unwrap();
+    assert!(!stopped.is_empty(), "the verifier descendant did not run");
+    assert_eq!(
+        later.len(),
+        stopped.len(),
+        "the verifier descendant survived"
+    );
+}
+
+#[test]
+fn bounded_crypto_uses_only_explicitly_allowed_environment() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = temp.path().join("variables");
+    let mut command = Command::new("/bin/sh");
+    command
+        .args([
+            "-c",
+            r#"printf '%s/%s' "${EXCLUDED_VALUE-unset}" "${ALLOWED_VALUE-unset}" >"$1""#,
+            "sh",
+        ])
+        .arg(&output)
+        .env("EXCLUDED_VALUE", "discard me")
+        .env("ALLOWED_VALUE", "replace me");
+
+    bounded_crypto(&mut command, &[("ALLOWED_VALUE", "allowed")]).unwrap();
+
+    assert_eq!(fs::read_to_string(output).unwrap(), "unset/allowed");
 }
 
 #[test]
 fn verifier_status_decides_authentication() {
-    bounded_crypto(Command::new("/bin/sh").args(["-c", "/bin/sleep 0.2"])).unwrap();
-    let error = bounded_crypto(Command::new("/bin/sh").args(["-c", "exit 1"])).unwrap_err();
+    bounded_crypto(Command::new("/bin/sh").args(["-c", "/bin/sleep 0.2"]), &[]).unwrap();
+    let error = bounded_crypto(Command::new("/bin/sh").args(["-c", "exit 1"]), &[]).unwrap_err();
     assert!(error.to_string().contains("authentication failed"));
 }
 
@@ -230,7 +277,14 @@ fn verifier_status_decides_authentication() {
 fn registry_entries_require_an_exact_principal_and_direct_touch_key() {
     for (algorithm, blob) in [(ED25519, Vector::new().blob()), (ECDSA, ecdsa())] {
         let encoded = STANDARD.encode(&blob);
-        for principal in ["runner-1", "sk-runner", algorithm, "A_b.c@d"] {
+        for principal in [
+            "runner-1",
+            "sk-runner",
+            algorithm,
+            "A_b.c@d",
+            "cert-authority-01",
+            "NO-TOUCH-REQUIRED-runner",
+        ] {
             for entry in [
                 format!("{principal} {algorithm} {encoded}"),
                 format!("{principal}\t{algorithm} {encoded} comment"),

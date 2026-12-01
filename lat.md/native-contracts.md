@@ -317,7 +317,10 @@ checks that a valid process-only scope is refused before the runner starts.
 [[crates/policy-local-attest/src/tests.rs#gate_rejects_software_and_no_touch_handles_before_runner_or_confirmation]]
 covers gate-mode key refusal, and
 [[crates/policy-local-attest/src/tests.rs#gate_rejects_a_relative_ssh_keygen_before_the_runner]]
-the signer path. The gate verifies recorded signatures in
+checks the signer path before the run. Its command constructor independently
+checks the path before writing the handle as exercised by
+[[crates/policy-local-attest/src/tests.rs#signing_key_rejects_a_relative_tool_before_copying_the_handle]].
+The gate verifies recorded signatures in
 [[ci-gate#Signed local evidence#Local gate fixtures]].
 
 ## Debt ratchet conformance
