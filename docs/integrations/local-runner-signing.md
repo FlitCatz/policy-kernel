@@ -53,6 +53,10 @@ the new base. The gate rejects the removed key on subsequent evaluations.
 ## Sign the current PR run
 
 Install the [pinned release binaries](native-contracts-v1.md#pinned-binary-releases).
+Pin `policy-local-attest` and `policy-cli` to the same release. The signed result
+includes the verifier version, so the gate requires the same version that produced
+the result. Run and sign again after upgrading.
+
 Fetch the target branch, check out the exact PR head in a clean worktree, and
 prepare an independent `ExpectedScopeV1` for the approved checks with at least
 one test suite. The runner
