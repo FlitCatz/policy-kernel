@@ -1,0 +1,6 @@
+{
+  "signatures": {
+    "shared-fixed-id": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg4l0fiTz89hwXsMr34tYaYHmnOTOZZPfKVrYtYlF0VJMAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBHl+0Cex3Py1ZAiYHTr9JKHUIQeJ4uZ+Ulz5Z75vmlRBvI596Uil7tydghkQbxqQ1ar1b9M+DFA48GNzasB1gQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+  },
+  "signers": "runner-test namespaces=\"policy-kernel/gate-local-attestation/v1\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIOJdH4k8/PYcF7DK9+LWGmB5pzkzmWT3yla2LWJRdFSTAAAAC3NzaDpmaXh0dXJl\n"
+}

@@ -184,8 +184,8 @@ the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
 binding and the existing representation for each fixed binding. A fixed binding
 whose ID has a local override must first equal a fixed binding selected for that
-ID in the listed checks. The attester can accept a candidate from outside the
-PR scope when a fixed ID is shared, and the gate still checks each required
+ID in the listed checks. The attester can accept a candidate from another
+listed check when a fixed ID is shared, and the gate still checks each required
 check's coverage. The digest uses the
 projection in [[native-contracts#Local-runner attestations]]. The signed
 digest still covers the filled scope. [[crates/policy-cli/src/gate/local.rs#LocalPolicy#evaluate]]
@@ -244,6 +244,8 @@ alternative would pass with the legacy shared list.
 checks that a fixed local override does not require the CI template's tree read.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#gate_rejects_a_signed_ci_fixed_binding_before_local_coverage]]
 checks that the gate rejects a signed CI fixed binding during local template approval.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#required_local_check_uses_its_own_fixed_override_after_template_approval]]
+checks that template approval with another listed check's binding cannot satisfy a required override.
 [[crates/policy-cli/src/gate/tests.rs#ci_artifacts_use_the_ci_binding_even_with_a_local_override]]
 and [[crates/policy-cli/src/gate/tests.rs#shared_native_job_uses_the_ci_bindings_of_a_local_member]]
 check that CI rejects claims that only match local bindings.

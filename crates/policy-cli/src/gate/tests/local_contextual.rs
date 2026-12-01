@@ -322,12 +322,15 @@ fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
     ));
 }
 
-#[test]
-fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
+fn signed_fixed_ci_claim(
+    case: &str,
+    signatures: &str,
+    configure: impl FnOnce(&mut Value),
+) -> LocalFixture {
     let mut run = Run::new(FIRST);
     run.configuration = json!({"environment":{"CI":"true"}});
-    let fixture = run.signed_with_fixture(
-        "ci-fixed",
+    run.signed_with_fixture(
+        case,
         |policy, expected, _| {
             let filled: ExpectedScopeV1 = serde_json::from_value(expected.clone()).unwrap();
             let source = &mut policy["checks"][0]["source"];
@@ -339,11 +342,21 @@ fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
             )
             .unwrap());
             source["local_bindings"] = local;
-            // A previously approved filled digest cannot authorize the CI binding.
+            // Preserve approval of the filled CI binding so the fixture tests selection.
             policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
                 json!([filled.template_digest().unwrap().sha256]);
+            configure(policy);
         },
+        signatures,
+    )
+}
+
+#[test]
+fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
+    let fixture = signed_fixed_ci_claim(
+        "ci-fixed",
         include_str!("../../../tests/fixtures/gate-local-fixed-mismatch-signatures.json"),
+        |_| {},
     );
     let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
     assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
@@ -354,6 +367,29 @@ fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
     assert!(report.evidence_classes.is_empty());
     assert!(report.local_attestation.is_none());
     assert_eq!(trees, 0);
+}
+
+#[test]
+fn required_local_check_uses_its_own_fixed_override_after_template_approval() {
+    let fixture = signed_fixed_ci_claim(
+        "shared-fixed-id",
+        include_str!("../../../tests/fixtures/gate-local-fixed-coverage-signatures.json"),
+        |policy| {
+            // The second listed check shares the fixed ID and still uses the CI value.
+            let mut second = policy["checks"][0]["source"].clone();
+            second.as_object_mut().unwrap().remove("local_bindings");
+            policy["checks"][1]["source"] = second;
+        },
+    );
+    let (report, _, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(json!(report.required_checks), json!(["verify"]));
+    assert!(report.local_attestation.is_some(), "{report:?}");
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        "verify: signed local scope does not cover binding unit"
+    );
+    assert!(report.evidence_classes.is_empty());
 }
 
 #[test]
