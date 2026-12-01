@@ -86,12 +86,13 @@ If a check listed in the base policy's `local_attestation.checks` has a
 contextual binding, the attester checks the expected scope before it starts the
 runner. It reads the policy from `--base`, fills the bindings with the `--base`
 commit, `HEAD` and, if used, the SHA-256 of `git ls-tree -r -z HEAD`, and
-applies the gate's template rules. It runs nothing and exits with an error when
-the expected scope was prepared for a different base, head or inventory, or the
-template is not approved. An unapproved template's error ends with the computed
-digest. A base policy the attester cannot parse is also refused before the run. The gate still decides the verdict. It
-alone checks the PR and base tip on GitHub, the registry, and whether the scope
-covers each required check.
+applies the gate's template rules. It exits with an error without starting the
+runner when the expected scope was prepared for a different head, its contextual
+bindings were filled with a different base or inventory, or the template is not
+approved. An unapproved template's error ends with the computed digest. A base
+policy the attester cannot parse is also refused before the run. The gate still
+decides the verdict. It alone checks the PR and base tip on GitHub, the registry,
+and whether the scope covers each required check.
 
 The attester verifies the run and displays the repository, PR, head and tree,
 base, policy and scope-template hashes, runner and scope, and the SHA-256 of
