@@ -323,6 +323,40 @@ fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
 }
 
 #[test]
+fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
+    let mut run = Run::new(FIRST);
+    run.configuration = json!({"environment":{"CI":"true"}});
+    let fixture = run.signed_with_fixture(
+        "ci-fixed",
+        |policy, expected, _| {
+            let filled: ExpectedScopeV1 = serde_json::from_value(expected.clone()).unwrap();
+            let source = &mut policy["checks"][0]["source"];
+            source["bindings"] = expected["bindings"]["observations"].clone();
+            let mut local = source["bindings"].clone();
+            local[0]["configuration_digest"] = json!(canonical_digest(
+                DigestRole::Configuration,
+                &json!({"environment":{"LOCAL":"true"}})
+            )
+            .unwrap());
+            source["local_bindings"] = local;
+            // A previously approved filled digest cannot authorize the CI binding.
+            policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
+                json!([filled.template_digest().unwrap().sha256]);
+        },
+        include_str!("../../../tests/fixtures/gate-local-fixed-mismatch-signatures.json"),
+    );
+    let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert_eq!(
+        report.reason,
+        format!("verify: signed local binding unit {BINDING_MISMATCH}")
+    );
+    assert!(report.evidence_classes.is_empty());
+    assert!(report.local_attestation.is_none());
+    assert_eq!(trees, 0);
+}
+
+#[test]
 fn signed_local_context_uses_the_base_tip_when_the_pr_api_base_is_stale() {
     let mut current = Run::new(SECOND).signed("second");
     current.github.pull["base"]["sha"] = json!(FIRST.base);

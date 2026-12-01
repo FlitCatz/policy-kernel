@@ -184,7 +184,9 @@ the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
 binding and the existing representation for each fixed binding. A fixed binding
 whose ID has a local override must first equal a fixed binding selected for that
-ID in the listed checks. The digest uses the
+ID in the listed checks. The attester can accept a candidate from outside the
+PR scope when a fixed ID is shared, and the gate still checks each required
+check's coverage. The digest uses the
 projection in [[native-contracts#Local-runner attestations]]. The signed
 digest still covers the filled scope. [[crates/policy-cli/src/gate/local.rs#LocalPolicy#evaluate]]
 matches the submitted documents to the signed run before that digest is computed or any
@@ -240,11 +242,17 @@ checks that local scope approval uses the local list, including when a CI
 alternative would pass with the legacy shared list.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#fixed_local_bindings_skip_inventory_needed_by_the_ci_template]]
 checks that a fixed local override does not require the CI template's tree read.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#gate_rejects_a_signed_ci_fixed_binding_before_local_coverage]]
+checks that the gate rejects a signed CI fixed binding during local template approval.
 [[crates/policy-cli/src/gate/tests.rs#ci_artifacts_use_the_ci_binding_even_with_a_local_override]]
-checks that CI rejects a claim that only matches the local list.
-[[crates/policy-cli/src/gate/tests.rs#local_bindings_require_a_listed_native_check]]
-and [[crates/policy-cli/src/gate/tests.rs#local_bindings_must_cover_the_native_observation_rules]]
-cover policy errors for unsupported checks and malformed local lists.
+and [[crates/policy-cli/src/gate/tests.rs#shared_native_job_uses_the_ci_bindings_of_a_local_member]]
+check that CI rejects claims that only match local bindings.
+[[crates/policy-cli/src/gate/tests.rs#local_bindings_require_a_listed_native_check]],
+[[crates/policy-cli/src/gate/tests.rs#local_bindings_must_cover_the_native_observation_rules]]
+and [[crates/policy-cli/src/gate/tests.rs#local_override_on_an_out_of_scope_nonlocal_check_is_a_policy_error]]
+check that the gate and attester reject invalid local overrides.
+[[crates/policy-cli/src/gate/tests.rs#light_checks_still_accept_legacy_sources_without_a_local_override]]
+checks compatibility for light source policies.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#signed_local_context_uses_the_base_tip_when_the_pr_api_base_is_stale]]
 checks that a stale PR API base cannot substitute for the tip.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#local_context_requires_a_complete_tree_only_for_inventory_sources]]

@@ -98,6 +98,9 @@ template's error ends with the computed digest. A base policy the
 attester cannot parse is also refused before the run. The gate still decides
 the verdict. It alone checks the PR and base tip on GitHub, the registry, and
 whether the scope covers each required check.
+When listed checks share a fixed observation ID, preflight may accept the
+binding of a check outside the PR's scope. The gate compares the signed scope
+with each required check's own binding before returning a verdict.
 
 The attester verifies the run and displays the repository, PR, head and tree,
 base, policy and scope-template hashes, runner and scope, and the SHA-256 of
@@ -105,8 +108,9 @@ the statement it will sign. When a locally listed check uses a contextual
 binding or declares `source.local_bindings`, the preview also shows
 `Approved template SHA-256`. Compare that digest to
 `approved_scope_template_digests`. The `Scope template SHA-256` line shows the
-filled-in scope digest that the statement records. With shared fixed bindings,
-the gate checks approval. For initial approval in that case, compare the
+filled-in scope digest that the statement records. When the local checks use
+neither contextual bindings nor `local_bindings`, the gate checks approval.
+For initial approval in that case, compare the
 displayed scope template digest to the reviewed expected scope and decline signing.
 When signing, compare the preview to the intended PR and result, type `yes` in
 the terminal, then touch the key when OpenSSH prompts. One confirmation and one

@@ -240,6 +240,9 @@ the entire binding list for signed local scope coverage and template approval.
 When the field is omitted, signed local evidence uses `source.bindings`.
 For a fixed override, the signed binding with that ID must equal a fixed binding
 selected for that ID in the listed checks, even when the template is approved.
+If listed checks share the ID, the attester's preflight may accept a candidate
+from a check outside the PR's scope. The gate still returns `unknown` when the
+signed scope lacks the fixed binding of a required local check.
 Declaring `local_bindings` on any other check is a gate policy error.
 
 CI continues to use `source.bindings`, including when a CI-only condition
