@@ -330,3 +330,6 @@ fn process_only_scope_is_refused_before_the_runner() {
     fixture.reject("local attestation of process-only scopes is not supported yet");
     assert!(!fixture.root.join("ran-once").exists());
 }
+
+#[path = "template_tests.rs"]
+mod template_tests;

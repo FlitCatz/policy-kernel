@@ -1,25 +1,31 @@
-//! Render the base policy's approved command and configuration digests.
-use super::Result;
-use policy_contracts::SensorId;
-use policy_native_contracts::{
-    canonical_digest, CommandV1, DigestRole, ObservationBindingV1, ObservationV1, ParserBindingV1,
-    RawByteDigest,
-};
+//! Render the base policy's approved command and configuration digests, and
+//! identify the scope template the base policy approves.
+use crate::LocalBindings;
+use policy_contracts::{CommitSha, SensorId, Sha256Digest};
 use policy_native_importer::raw_digest;
+use policy_native_verifier::contracts::{
+    canonical_digest, CommandV1, DigestRole, ExpectedScopeV1, LocalDigest, ObservationBindingV1,
+    ObservationV1, ParserBindingV1, RawByteDigest,
+};
 use serde::{de::Error, Deserialize, Deserializer, Serialize};
 use serde_json::Value;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const MAX_CANDIDATES: usize = 16;
 
 #[derive(Debug, PartialEq)]
-pub(super) enum Binding {
+pub enum Binding {
     Fixed(ObservationBindingV1),
     Contextual(Contextual),
 }
 
 #[derive(Debug, PartialEq)]
-pub(super) struct Contextual {
-    pub id: SensorId,
+pub struct Contextual {
+    id: SensorId,
     document: Value,
     command: Template,
     configuration: Template,
@@ -81,10 +87,168 @@ enum BindingSource {
     SourceInventory,
 }
 
-pub(super) struct BindingValues<'a> {
+pub struct BindingValues<'a> {
     pub base: &'a str,
     pub head: &'a str,
     pub inventory: Option<&'a RawByteDigest>,
+}
+
+/// Binding expectations of checks the base policy routes to local evidence.
+pub struct ScopeTemplates<'a> {
+    contextual: BTreeMap<&'a SensorId, &'a Contextual>,
+    fixed_overrides: BTreeMap<&'a SensorId, Vec<&'a ObservationBindingV1>>,
+}
+
+/// The PR snapshot that fills a scope template.
+pub struct Snapshot<'a> {
+    pub base: &'a CommitSha,
+    pub head: &'a CommitSha,
+}
+
+/// Why a filled scope is not the approved template in its PR context.
+#[derive(Debug)]
+pub enum TemplateError {
+    Inventory,
+    Binding(SensorId),
+    Unapproved(Sha256Digest),
+    Other(Box<dyn std::error::Error>),
+}
+
+impl fmt::Display for TemplateError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Inventory => formatter
+                .write_str("local subject source inventory digest does not match the PR head tree"),
+            Self::Binding(id) => write!(
+                formatter,
+                "signed local binding {id} does not match the base policy in this PR context"
+            ),
+            Self::Unapproved(digest) => write!(
+                formatter,
+                "local scope template is not approved by the base policy: {digest}"
+            ),
+            Self::Other(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for TemplateError {}
+
+impl From<Box<dyn std::error::Error>> for TemplateError {
+    fn from(error: Box<dyn std::error::Error>) -> Self {
+        Self::Other(error)
+    }
+}
+
+impl<'a> ScopeTemplates<'a> {
+    /// Refuse a contextual ID that another binding of these checks also declares.
+    pub fn new(checks: impl IntoIterator<Item = LocalBindings<'a>>) -> Result<Self> {
+        let mut contextual = BTreeMap::new();
+        let mut fixed = BTreeMap::<_, Vec<_>>::new();
+        let mut overridden = BTreeSet::new();
+        for check in checks {
+            for binding in check.selected() {
+                match binding {
+                    Binding::Fixed(binding) => {
+                        fixed.entry(&binding.id).or_default().push(binding);
+                        if check.overrides_ci {
+                            overridden.insert(&binding.id);
+                        }
+                    }
+                    Binding::Contextual(binding) => {
+                        if contextual.insert(&binding.id, binding).is_some() {
+                            return Err(ambiguous_binding(&binding.id));
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(id) = contextual.keys().find(|id| fixed.contains_key(*id)) {
+            return Err(ambiguous_binding(id));
+        }
+        // A fixed ID can be shared across checks. Template preflight does not know
+        // which check is required, so retain every local candidate for overridden IDs.
+        fixed.retain(|id, _| overridden.contains(id));
+        Ok(Self {
+            contextual,
+            fixed_overrides: fixed,
+        })
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.contextual.is_empty() && self.fixed_overrides.is_empty()
+    }
+
+    /// Return the template digest of `expected` if it is in `approved`.
+    /// `inventory` is read only when a binding of the scope uses it.
+    pub fn approve(
+        &self,
+        approved: &[Sha256Digest],
+        expected: &ExpectedScopeV1,
+        snapshot: &Snapshot<'_>,
+        inventory: impl FnOnce() -> Result<RawByteDigest>,
+    ) -> std::result::Result<Sha256Digest, TemplateError> {
+        let digest = self.digest(expected, snapshot, inventory)?.sha256;
+        if approved.contains(&digest) {
+            Ok(digest)
+        } else {
+            Err(TemplateError::Unapproved(digest))
+        }
+    }
+
+    fn digest(
+        &self,
+        expected: &ExpectedScopeV1,
+        snapshot: &Snapshot<'_>,
+        inventory: impl FnOnce() -> Result<RawByteDigest>,
+    ) -> std::result::Result<LocalDigest, TemplateError> {
+        let bindings = expected.bindings.observations.as_slice();
+        let inventory = if bindings
+            .iter()
+            .filter_map(|binding| self.contextual.get(&binding.id))
+            .any(|template| template.uses_inventory())
+        {
+            let inventory = inventory()?;
+            if inventory != expected.subject.source_inventory_digest {
+                return Err(TemplateError::Inventory);
+            }
+            Some(inventory)
+        } else {
+            None
+        };
+        let values = BindingValues {
+            base: snapshot.base.as_str(),
+            head: snapshot.head.as_str(),
+            inventory: inventory.as_ref(),
+        };
+        let observations = bindings
+            .iter()
+            .map(|binding| {
+                let Some(template) = self.contextual.get(&binding.id) else {
+                    if self
+                        .fixed_overrides
+                        .get(&binding.id)
+                        .is_some_and(|candidates| !candidates.contains(&binding))
+                    {
+                        return Err(TemplateError::Binding(binding.id.clone()));
+                    }
+                    return serde_json::to_value(binding)
+                        .map_err(|error| TemplateError::Other(error.into()));
+                };
+                if !template.matches(&values, binding)? {
+                    return Err(TemplateError::Binding(binding.id.clone()));
+                }
+                Ok(template.document.clone())
+            })
+            .collect::<std::result::Result<Vec<Value>, _>>()?;
+        expected
+            .template_digest_with(&observations)
+            .map_err(|error| TemplateError::Other(error.into()))
+    }
+}
+
+fn ambiguous_binding(id: &SensorId) -> Box<dyn std::error::Error> {
+    format!("invalid local gate policy: ambiguous contextual binding {id}").into()
 }
 
 impl<'de> Deserialize<'de> for Binding {
@@ -125,19 +289,15 @@ impl Contextual {
         Ok(binding)
     }
 
-    pub fn document(&self) -> &Value {
-        &self.document
+    pub fn id(&self) -> &SensorId {
+        &self.id
     }
 
     pub fn uses_inventory(&self) -> bool {
         self.command.uses_inventory() || self.configuration.uses_inventory()
     }
 
-    pub fn matches(
-        &self,
-        values: &BindingValues<'_>,
-        signed: &ObservationBindingV1,
-    ) -> Result<bool> {
+    fn matches(&self, values: &BindingValues<'_>, signed: &ObservationBindingV1) -> Result<bool> {
         for index in 0..self.candidates {
             if &self.candidate(values, index)? == signed {
                 return Ok(true);

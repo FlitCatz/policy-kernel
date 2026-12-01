@@ -603,10 +603,8 @@ fn git(path: &Path, args: &[&str], input: &[u8]) -> Vec<u8> {
     output.stdout
 }
 
-#[test]
-fn recursive_inventory_bytes_match_git_ls_tree() {
-    let repo = tempfile::tempdir().unwrap();
-    let path = repo.path();
+/// Write a tree with every supported mode and return it with its GitHub response.
+fn git_tree(path: &Path) -> (String, Value) {
     git(path, &["init", "-q", "--object-format=sha1"], b"");
     let blob = git(path, &["hash-object", "-w", "--stdin"], b"lib.sh");
     let blob = std::str::from_utf8(&blob).unwrap().trim();
@@ -641,6 +639,15 @@ fn recursive_inventory_bytes_match_git_ls_tree() {
             {"path":"lib.sh","mode":"100755","type":"blob","sha":blob}
         ]
     });
+    (tree.into(), response)
+}
+
+#[test]
+fn recursive_inventory_bytes_match_git_ls_tree() {
+    let repo = tempfile::tempdir().unwrap();
+    let path = repo.path();
+    let (tree, response) = git_tree(path);
+    let tree = tree.as_str();
     let get = |route: &str| {
         assert_eq!(
             route,
@@ -653,4 +660,43 @@ fn recursive_inventory_bytes_match_git_ls_tree() {
         .tree_inventory(&CommitSha::parse(tree).unwrap())
         .unwrap();
     assert_eq!(observed, git(path, &["ls-tree", "-r", "-z", tree], b""));
+}
+
+#[test]
+fn the_attester_inventory_of_a_commit_equals_the_gate_inventory() {
+    let repo = tempfile::tempdir().unwrap();
+    let path = repo.path();
+    let (tree, response) = git_tree(path);
+    let commit = git(
+        path,
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit-tree",
+            &tree,
+            "-m",
+            "fixture",
+        ],
+        b"",
+    );
+    let commit = CommitSha::parse(std::str::from_utf8(&commit).unwrap().trim()).unwrap();
+    let get = |route: &str| {
+        let body = if route == format!("/repos/owner/repo/git/commits/{commit}") {
+            json!({"sha":commit,"tree":{"sha":tree},"parents":[]})
+        } else {
+            assert_eq!(
+                route,
+                format!("/repos/owner/repo/git/trees/{tree}?recursive=1")
+            );
+            response.clone()
+        };
+        Ok(serde_json::to_vec(&body).unwrap())
+    };
+    let github = GitHub::new(&get, "owner/repo", 42).unwrap();
+    assert_eq!(
+        github.source_inventory(&commit).unwrap(),
+        &policy_local_attest::source_inventory(path, &commit).unwrap()
+    );
 }

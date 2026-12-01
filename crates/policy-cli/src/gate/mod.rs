@@ -1,5 +1,4 @@
 //! Advisory gate for GitHub Actions evidence associated with a pull request.
-mod bindings;
 mod github;
 mod local;
 mod native;
@@ -15,7 +14,7 @@ use policy_contracts::{
     Sha256Digest, TestAdequacyPolicy, TrustClass, UtcTimestamp,
 };
 use policy_core::{first_matching_path, resolve_required_scope};
-use policy_local_attest::GateStatement;
+use policy_local_attest::{GateStatement, LightSource};
 use policy_native_importer::raw_digest;
 use serde::{de, Deserialize, Deserializer, Serialize};
 use std::{
@@ -63,25 +62,8 @@ struct Check {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Source {
-    Light(LightPolicy),
+    Light(LightSource),
     Native(Box<NativePolicy>),
-}
-
-#[derive(Debug, Deserialize)]
-struct LightPolicy {
-    // Light sources historically ignore extra fields. Reject this field explicitly.
-    #[serde(
-        default,
-        rename = "local_bindings",
-        deserialize_with = "reject_light_local_bindings"
-    )]
-    _local_bindings: (),
-}
-
-fn reject_light_local_bindings<'de, D: Deserializer<'de>>(
-    _: D,
-) -> std::result::Result<(), D::Error> {
-    Err(de::Error::custom("local_bindings requires a native check"))
 }
 
 type ChecksByJob<'a> = BTreeMap<&'a str, Vec<&'a Check>>;
@@ -693,16 +675,10 @@ impl GatePolicy {
             }
             members.push(check);
             if let Source::Native(native) = &check.source {
-                if native.local_bindings.is_some()
-                    && !self
-                        .local_attestation
-                        .as_ref()
-                        .is_some_and(|local| local.checks.contains(&check.id))
-                {
-                    return Err(
-                        format!("local_bindings requires a local check: {}", check.id).into(),
-                    );
-                }
+                native.bindings_for_local().validate_target(
+                    &check.id,
+                    self.local_attestation.as_ref().map(|local| &local.checks),
+                )?;
                 let key = native.artifact_key(&check.id);
                 if !valid_key(key)
                     || native_artifacts

@@ -1,6 +1,8 @@
 use super::*;
+use policy_contracts::CommitSha;
+use policy_local_attest::{LocalTemplatePolicy, Snapshot, TemplateError};
 use policy_native_contracts::{
-    canonical_local_digest, CommandV1, ExpectedScopeV1, LocalDigestRole, ScopeStatus,
+    canonical_local_digest, CommandV1, ExpectedScopeV1, LocalDigestRole, RawByteDigest, ScopeStatus,
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 
@@ -264,8 +266,19 @@ fn signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split() {
     let (legacy, _, _) = evaluate_tree(&legacy_ci, &tree_response(FIRST));
     assert_eq!(legacy.verdict, Verdict::Ready, "{legacy:?}");
     assert_unknown_context(&split_ci, FIRST, BINDING_MISMATCH);
+    let inventory_at_head = || Ok(serde_json::from_value(inventory(FIRST.path))?);
+    assert!(matches!(
+        attester_approval(&split_ci, FIRST, inventory_at_head),
+        Err(TemplateError::Binding(id)) if id.as_str() == "unit"
+    ));
     let (local, _, _) = evaluate_tree(&split_local, &tree_response(FIRST));
     assert_eq!(local.verdict, Verdict::Ready, "{local:?}");
+    assert_eq!(
+        attester_approval(&split_local, FIRST, inventory_at_head)
+            .unwrap()
+            .as_str(),
+        LOCAL_APPROVED
+    );
     assert_eq!(
         local.evidence_classes,
         [policy_contracts::TrustClass::LocalRunnerAttested]
@@ -276,7 +289,7 @@ fn signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split() {
 fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
     let mut run = Run::new(FIRST);
     run.approved = FILLED;
-    let fixture = run.signed_with_fixture(
+    let mut fixture = run.signed_with_fixture(
         "split-fixed-local",
         |policy, expected, _| {
             policy["checks"][0]["source"]["local_bindings"] =
@@ -287,6 +300,26 @@ fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
     let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
     assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
     assert_eq!(trees, 0);
+    assert_eq!(
+        attester_approval(&fixture, FIRST, || panic!("fixed scope reads no inventory"))
+            .unwrap()
+            .as_str(),
+        FILLED
+    );
+
+    let path = fixture.directory.path().join("expected.json");
+    let mut expected: ExpectedScopeV1 = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let mut binding = expected.bindings.observations.as_slice()[0].clone();
+    binding.configuration_digest = canonical_digest(DigestRole::Configuration, &"ci-only").unwrap();
+    expected.bindings.observations =
+        policy_native_contracts::RequiredSet::new(vec![binding]).unwrap();
+    fs::write(path, serde_json::to_vec(&expected).unwrap()).unwrap();
+    fixture.github.policy.as_mut().unwrap()["policy"]["local_runner_evidence"]
+        ["approved_scope_template_digests"] = json!([expected.template_digest().unwrap().sha256]);
+    assert!(matches!(
+        attester_approval(&fixture, FIRST, || panic!("fixed scope reads no inventory")),
+        Err(TemplateError::Binding(id)) if id.as_str() == "unit"
+    ));
 }
 
 #[test]
@@ -534,6 +567,73 @@ fn a_local_template_hashes_fixed_and_contextual_bindings_in_one_scope() {
     assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
     assert_eq!(report.checks.len(), 2);
     assert_eq!((trees, commits), (1, 1));
+}
+
+#[test]
+fn the_attester_computes_the_same_approval_as_the_gate() {
+    let mut mixed = Run::new(FIRST);
+    mixed.approved = "2161853bc275a0aa7d374a4a8149ada25b7f1e94db9746ee46d78155d4ee1277";
+    let mut mixed = mixed.signed_with("mixed", |policy, expected, observations| {
+        let fixed = add_integration(policy, expected, observations);
+        policy["checks"][1]["source"]["bindings"] = json!([fixed]);
+    });
+    require_integration(&mut mixed);
+    let mut unapproved = Run::new(FIRST);
+    unapproved.approved = FILLED;
+    let mut other_base = Run::new(FIRST);
+    other_base.command["argv"][2] = json!(FIRST.head);
+    let mut other_inventory = Run::new(FIRST);
+    other_inventory.subject_inventory = inventory(SECOND.path);
+    for (fixture, context) in [
+        (Run::new(FIRST).signed("first"), FIRST),
+        (Run::new(SECOND).signed("second"), SECOND),
+        (mixed, FIRST),
+        (unapproved.signed("filled-approval"), FIRST),
+        (other_base.signed("empty-range"), FIRST),
+        (other_inventory.signed("inventory-subject"), FIRST),
+    ] {
+        let approval = attester_approval(&fixture, context, || {
+            Ok(serde_json::from_value(inventory(context.path))?)
+        });
+        let (report, _, _) = evaluate_tree(&fixture, &tree_response(context));
+        match approval {
+            // The gate accepts only the digest this policy approves.
+            Ok(digest) => {
+                assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+                let policy = fixture.github.policy.as_ref().unwrap();
+                assert_eq!(
+                    policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"],
+                    json!([digest])
+                );
+            }
+            Err(error) => {
+                assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+                assert_eq!(report.reason, format!("verify: {error}"));
+            }
+        }
+    }
+}
+
+fn attester_approval(
+    fixture: &LocalFixture,
+    context: Context,
+    inventory: impl FnOnce() -> Result<RawByteDigest>,
+) -> std::result::Result<policy_contracts::Sha256Digest, TemplateError> {
+    let policy = serde_json::to_vec(fixture.github.policy.as_ref().unwrap()).unwrap();
+    let expected =
+        serde_json::from_slice(&fs::read(fixture.directory.path().join("expected.json")).unwrap())
+            .unwrap();
+    LocalTemplatePolicy::read(&policy)
+        .unwrap()
+        .expect("policy with a local template check")
+        .approve(
+            &expected,
+            &Snapshot {
+                base: &CommitSha::parse(context.base).unwrap(),
+                head: &CommitSha::parse(context.head).unwrap(),
+            },
+            inventory,
+        )
 }
 
 #[test]
