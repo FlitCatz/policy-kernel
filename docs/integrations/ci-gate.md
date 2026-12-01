@@ -152,8 +152,9 @@ checks that the signed binding equals a candidate rendered from the base
 policy, then hashes that policy binding document with its source names and
 choices. Fixed bindings are hashed as recorded, so a fixed-only scope keeps
 its existing digest. The signature still covers the scope with its filled-in
-bindings. If the template lacks approval, the refusal includes the computed
-digest.
+bindings. The gate computes the approval digest only after the submitted
+documents match the signed run. If the template lacks approval, the refusal
+includes the computed digest.
 
 Declare each contextual binding ID once across all checks listed in
 `local_attestation.checks`, including checks outside the current PR's scope.

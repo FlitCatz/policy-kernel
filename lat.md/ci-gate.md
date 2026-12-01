@@ -183,7 +183,9 @@ the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
 binding and the existing representation for each fixed binding. It uses the
 projection in [[native-contracts#Local-runner attestations]]. The signed
-digest still covers the filled scope. A contextual ID is declared once across
+digest still covers the filled scope. [[crates/policy-cli/src/gate/local.rs#LocalPolicy#evaluate]]
+matches the submitted documents to the signed run before that digest is computed or any
+tree is read. A contextual ID is declared once across
 all locally listed checks, even when a second template would be identical, and
 cannot also name a fixed binding.
 The advisory verdict names
@@ -227,3 +229,8 @@ checks approval across different signed base, head and tree values.
 checks that a stale PR API base cannot substitute for the tip.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#local_context_requires_a_complete_tree_only_for_inventory_sources]]
 checks the recursive tree read and fixed-only compatibility.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#an_unsigned_document_change_never_reads_the_tree_or_offers_an_approval_digest]]
+checks that documents outside the signature yield no digest or tree read.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#each_approved_field_changes_the_local_approval_digest]]
+and [[crates/policy-cli/src/gate/tests/local_contextual.rs#a_signed_parser_must_match_the_template_parser]]
+cover approval sensitivity and the signed parser.

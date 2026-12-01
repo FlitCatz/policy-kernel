@@ -7,6 +7,8 @@ use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 // Canonical scope-template digest of the document below and the existing
 // fixture's requirements, 3600-second maximum age, and local_advisory mode.
 const APPROVED: &str = "e468cba5135e75418819eef4052a1f649af6d386f4fc8d2e9f0d708a77e33483";
+// Digest of the same scope with its bindings filled in, which approves nothing.
+const FILLED: &str = "1ff83dda087d95bfc65e5a114ecc9f0adee06b2e0975ade3080447b1a44c2d32";
 const BLOB: &str = "3333333333333333333333333333333333333333";
 const FIRST: Context = Context {
     base: BASE,
@@ -303,9 +305,19 @@ fn signed_local_runs_must_match_an_entire_approved_binding_candidate() {
 }
 
 #[test]
+fn a_signed_parser_must_match_the_template_parser() {
+    let parser = json!({"id":"example-json","version":"2"});
+    let fixture = Run::new(FIRST).signed_with("other-parser", |_, expected, observations| {
+        expected["bindings"]["observations"][0]["parser"] = parser.clone();
+        observations["run"]["test_observations"][0]["parser"] = parser;
+    });
+    assert_unknown_context(&fixture, FIRST, BINDING_MISMATCH);
+}
+
+#[test]
 fn unapproved_local_template_reports_the_computed_named_digest() {
     let mut filled_only = Run::new(FIRST);
-    filled_only.approved = "1ff83dda087d95bfc65e5a114ecc9f0adee06b2e0975ade3080447b1a44c2d32";
+    filled_only.approved = FILLED;
     assert_unknown_context(
         &filled_only.signed("filled-approval"),
         FIRST,
@@ -342,45 +354,111 @@ fn unapproved_local_template_reports_the_computed_named_digest() {
     );
 }
 
+// Each digest is the SHA-256 of the canonical scope-template envelope, computed
+// outside this crate from the changed document. The requirements case is above.
 #[test]
-fn a_local_template_hashes_fixed_and_contextual_bindings_in_one_scope() {
-    let mut run = Run::new(FIRST);
-    run.approved = "2161853bc275a0aa7d374a4a8149ada25b7f1e94db9746ee46d78155d4ee1277";
-    let mut fixture = run.signed_with("mixed", |policy, expected, observations| {
-        let command = json!({"argv":["integration-check"],"cwd":"."});
-        let typed: CommandV1 = serde_json::from_value(command.clone()).unwrap();
-        let configuration =
-            canonical_digest(DigestRole::Configuration, &json!({"profile":"test"})).unwrap();
-        let fixed = json!({"id":"integration","parser":null,
-            "command_digest":canonical_digest(DigestRole::Command, &typed).unwrap(),
-            "configuration_digest":configuration});
-        let integration = &mut policy["checks"][1]["source"];
-        integration["bindings"] = json!([fixed]);
-        for field in ["observations", "requirements"] {
-            expected["requirements"][field]
-                .as_array_mut()
-                .unwrap()
-                .push(integration["requirements"][field][0].clone());
-        }
-        expected["bindings"]["observations"]
-            .as_array_mut()
-            .unwrap()
-            .push(fixed);
-        let mut observed = observations["run"]["observations"][0].clone();
-        observed["id"] = json!("integration");
-        observed["execution_id"] = json!("exec-2");
-        observed["command"] = command;
-        observed["configuration_digest"] = json!(configuration);
-        observations["run"]["observations"]
-            .as_array_mut()
-            .unwrap()
-            .push(observed);
+fn each_approved_field_changes_the_local_approval_digest() {
+    let age = Run::new(FIRST).signed_with("changed-age", |_, expected, _| {
+        expected["bindings"]["maximum_age_seconds"] = json!(3601);
     });
+    let mut choice = Run::new(FIRST);
+    // The run uses the other choice, so only the policy document changes.
+    choice.template["configuration"]["environment"]["$one_of"][0]["EVENT_ACTION"] = json!("closed");
+    let choice = choice.signed("changed-choice");
+    let [absent, null] = [
+        ("parser-absent", json!({})),
+        ("parser-null", json!({"parser":null})),
+    ]
+    .map(|(case, parser)| {
+        let mut fixture = Run::new(FIRST).signed_with(case, |policy, expected, observations| {
+            add_integration(policy, expected, observations);
+            let mut document = json!({"id":"integration",
+                "command":{"argv":["integration-check"],"cwd":"."},
+                "configuration":{"profile":"test"}});
+            document
+                .as_object_mut()
+                .unwrap()
+                .extend(parser.as_object().unwrap().clone());
+            policy["checks"][1]["source"]["bindings"] = json!([document]);
+        });
+        require_integration(&mut fixture);
+        fixture
+    });
+    for (fixture, digest) in [
+        (
+            age,
+            "a6329c1282571a6cf6bfc7ef1d0677f83e41c136a81b573804cc74ea45b47fd9",
+        ),
+        (
+            choice,
+            "7a5b46c3bba2cafacce1ee28ae6374a80d4c8a9d13cfa94ede46c143ba0e5b7b",
+        ),
+        (
+            absent,
+            "d25031b692b4461443b9738a71053bfcd58fb2ee31b5300c1f630c24b0d919ce",
+        ),
+        (
+            null,
+            "5a23bc15461dbcc3679368181d5b52453bbca970665bcb5dc7a5142f5d38377c",
+        ),
+    ] {
+        assert_unknown_context(
+            &fixture,
+            FIRST,
+            &format!("local scope template is not approved by the base policy: {digest}"),
+        );
+    }
+}
+
+/// Add the second check's process observation to the signed scope and return its binding.
+fn add_integration(policy: &Value, expected: &mut Value, observations: &mut Value) -> Value {
+    let command = json!({"argv":["integration-check"],"cwd":"."});
+    let typed: CommandV1 = serde_json::from_value(command.clone()).unwrap();
+    let configuration =
+        canonical_digest(DigestRole::Configuration, &json!({"profile":"test"})).unwrap();
+    let binding = json!({"id":"integration","parser":null,
+        "command_digest":canonical_digest(DigestRole::Command, &typed).unwrap(),
+        "configuration_digest":configuration});
+    let requirements = &policy["checks"][1]["source"]["requirements"];
+    for field in ["observations", "requirements"] {
+        expected["requirements"][field]
+            .as_array_mut()
+            .unwrap()
+            .push(requirements[field][0].clone());
+    }
+    expected["bindings"]["observations"]
+        .as_array_mut()
+        .unwrap()
+        .push(binding.clone());
+    let mut observed = observations["run"]["observations"][0].clone();
+    observed["id"] = json!("integration");
+    observed["execution_id"] = json!("exec-2");
+    observed["command"] = command;
+    observed["configuration_digest"] = json!(configuration);
+    observations["run"]["observations"]
+        .as_array_mut()
+        .unwrap()
+        .push(observed);
+    binding
+}
+
+fn require_integration(fixture: &mut LocalFixture) {
     fixture.github.files = json!([
         {"filename":"src/lib.rs","status":"modified"},
         {"filename":"tests/integration/suite.rs","status":"modified"}
     ]);
     fixture.github.pull["changed_files"] = json!(2);
+}
+
+#[test]
+fn a_local_template_hashes_fixed_and_contextual_bindings_in_one_scope() {
+    let mut run = Run::new(FIRST);
+    run.approved = "2161853bc275a0aa7d374a4a8149ada25b7f1e94db9746ee46d78155d4ee1277";
+    let mut fixture = run.signed_with("mixed", |policy, expected, observations| {
+        let fixed = add_integration(policy, expected, observations);
+        policy["checks"][1]["source"]["bindings"] = json!([fixed]);
+    });
+    require_integration(&mut fixture);
     let (report, trees, commits) = evaluate_tree(&fixture, &tree_response(FIRST));
     assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
     assert_eq!(report.checks.len(), 2);
@@ -405,6 +483,40 @@ fn signed_local_context_preserves_freshness_and_document_integrity_checks() {
         FIRST,
         "does not match the submitted native run and scope",
     );
+}
+
+#[test]
+fn an_unsigned_document_change_never_reads_the_tree_or_offers_an_approval_digest() {
+    // The second run's own template is unapproved, so its digest could be reported too.
+    let mut unapproved = Run::new(FIRST);
+    unapproved.approved = FILLED;
+    for (fixture, document, pointer, value) in [
+        (
+            Run::new(FIRST).signed("first"),
+            "expected.json",
+            "/bindings/maximum_age_seconds",
+            json!(3601),
+        ),
+        (
+            unapproved.signed("filled-approval"),
+            "observations.json",
+            "/adapter_version",
+            json!("fixture/2"),
+        ),
+    ] {
+        let path = fixture.directory.path().join(document);
+        let mut changed: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+        *changed.pointer_mut(pointer).unwrap() = value;
+        fixture.write(document, &changed);
+
+        let (report, trees, commits) = evaluate_tree(&fixture, &tree_response(FIRST));
+        assert_eq!(report.verdict, Verdict::Unknown, "{document}: {report:?}");
+        assert_eq!(
+            report.reason,
+            "verify: local attestation does not match the submitted native run and scope"
+        );
+        assert_eq!((trees, commits), (0, 1), "{document}");
+    }
 }
 
 #[test]

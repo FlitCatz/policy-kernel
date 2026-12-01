@@ -259,7 +259,8 @@ Synthetic vectors pin local and existing document digests, preserve original sch
 
 Schemas/corpus [[crates/policy-native-contracts/tests/attestation.rs#attestation_schemas_and_corpus_enforce_wire_and_relational_contracts]];
 template [[crates/policy-native-contracts/tests/attestation.rs#template_digest_excludes_subject_and_clock_but_binds_all_approval_fields]];
-supplied observations [[crates/policy-native-contracts/tests/attestation.rs#template_digest_with_projects_the_supplied_observations]];
+supplied observations [[crates/policy-native-contracts/tests/attestation.rs#template_digest_with_projects_the_supplied_observations]]
+and mode [[crates/policy-native-contracts/tests/attestation.rs#template_digest_with_binds_the_mode]];
 digests [[crates/policy-native-contracts/tests/attestation.rs#canonical_vectors_pin_new_and_existing_document_digests]];
 direct callers/signing bytes [[crates/policy-native-contracts/tests/attestation.rs#direct_call_validation_and_canonical_signing_bytes_preserve_the_boundary]].
 

@@ -152,6 +152,20 @@ impl LocalPolicy {
         let expected: ExpectedScopeV1 = read_document(directory, "expected.json")?;
         let observations: ImportedObservationsV1 = read_document(directory, "observations.json")?;
         let filled = expected.template_digest()?;
+        // The signature must cover these documents before their template is hashed or reported.
+        if run.subject != expected.subject
+            || run.run_id != observations.run.subject.run_id
+            || run.scope_id != observations.run.subject.scope_id
+            || run.expected_scope_digest != expected.digest()?
+            || run.scope_template_digest != filled
+            || run.native_run_digest != observations.run.digest()?
+            || run.observations_digest
+                != canonical_local_digest(LocalDigestRole::ImportedObservations, &observations)?
+        {
+            return Err(
+                "local attestation does not match the submitted native run and scope".into(),
+            );
+        }
         let templates = self
             .native_policies(checks)
             .flat_map(NativePolicy::contextual_bindings)
@@ -167,19 +181,6 @@ impl LocalPolicy {
                 approved.sha256
             )
             .into());
-        }
-        if run.subject != expected.subject
-            || run.run_id != observations.run.subject.run_id
-            || run.scope_id != observations.run.subject.scope_id
-            || run.expected_scope_digest != expected.digest()?
-            || run.scope_template_digest != filled
-            || run.native_run_digest != observations.run.digest()?
-            || run.observations_digest
-                != canonical_local_digest(LocalDigestRole::ImportedObservations, &observations)?
-        {
-            return Err(
-                "local attestation does not match the submitted native run and scope".into(),
-            );
         }
         let maximum_age = Duration::from_secs(
             policy

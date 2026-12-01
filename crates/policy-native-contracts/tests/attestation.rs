@@ -129,6 +129,24 @@ fn template_digest_with_projects_the_supplied_observations() {
 }
 
 #[test]
+fn template_digest_with_binds_the_mode() {
+    let expected: ExpectedScopeV1 = serde_json::from_value(support::expected()).unwrap();
+    let named = [json!({"id":"unit","command":{"argv":["check"],"cwd":"."},"configuration":{}})];
+    let digest = expected.template_digest_with(&named).unwrap().sha256;
+    // LocalMode has one value, so compare with envelopes that state or change it.
+    let envelope = |mode: &str| {
+        policy_core::canonical_sha256(
+            &json!({"schema":"policy_native_v1","role":"scope_template","value":{
+            "requirements":expected.requirements,"observations":named,
+            "maximum_age_seconds":expected.bindings.maximum_age_seconds,"mode":mode}}),
+        )
+        .unwrap()
+    };
+    assert_eq!(digest, envelope("local_advisory"));
+    assert_ne!(digest, envelope("other"));
+}
+
+#[test]
 fn canonical_vectors_pin_new_and_existing_document_digests() {
     let vectors: Value =
         serde_json::from_str(include_str!("corpus/canonical-attestation-v1.json")).unwrap();
