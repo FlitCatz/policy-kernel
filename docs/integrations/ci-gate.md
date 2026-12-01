@@ -141,9 +141,8 @@ branch tip as the policy. It checks the signature and user-presence flag,
 enforces the approved runner and template, compares the exact PR number, head,
 tree, base and policy-file hash, and recomputes the scope result. A missing,
 stale, unregistered, mismatched or unverifiable local run withholds readiness
-for checks routed to local evidence. Every registry line other than blank lines
-and comments must parse before the gate selects a runner. If an entry fails to
-parse, the refusal reports its one-based line number in the base registry.
+for checks routed to local evidence. See the
+[registry rules](local-runner-signing.md#create-and-register-the-key).
 
 The base policy approves the combined scope template under
 `policy.local_runner_evidence.approved_scope_template_digests`. The approval

@@ -254,9 +254,8 @@ core-only unit tests do not prove that boundary operates against live GitHub.
 The obligation matrix and frozen legacy expectation fixtures preserve specified
 behavior; they do not execute the historical application or prove shadow parity
 against a deployed service. Property tests vary real inputs and exercise real
-validators. Mutation testing covers the five authorization modules specified in
-Task 11 plus sensor evaluation (`sensors.rs`), added on 2026-09-30. A completed nonempty run must contain zero missed mutations and zero
-timeouts; unviable mutants remain separately counted, never counted as killed.
+validators. The [mutation contract](promotion.md#mutation-generation-and-execution-contract)
+owns mutation scopes and passing criteria.
 Tool failure, missing files, incomplete outcomes and skipped coverage cannot pass.
 
 Knowledge claims and indexes supply context. Policy schemas v2 through v5 can

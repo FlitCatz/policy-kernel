@@ -208,7 +208,9 @@ checks that a valid signature over a result from another verifier version yields
 keeps a second required local check unknown when the signed run omits its
 requirement.
 [[crates/policy-cli/src/gate/tests.rs#invalid_signer_entries_and_signatures_from_other_namespaces_fail_closed]]
-refuses shared keys and ambiguous registry entries. Missing base keys, invalid signatures
+refuses shared keys and ambiguous registry entries.
+[[crates/policy-cli/src/gate/tests.rs#gate_identifies_the_invalid_base_registry_line_even_for_another_runner]]
+checks the file line reported for another runner's invalid entry. Missing base keys, invalid signatures
 and absent presence are covered by
 [[crates/policy-cli/src/gate/tests.rs#unavailable_or_unsigned_local_evidence_never_passes]].
 [[crates/policy-cli/src/gate/tests.rs#expired_or_obsolete_attestations_never_pass]]
