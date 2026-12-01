@@ -182,7 +182,9 @@ exemptions to those requirements or observations. [[crates/policy-local-attest/s
 matches each signed contextual binding against the base policy rendered with
 the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
-binding and the existing representation for each fixed binding. It uses the
+binding and the existing representation for each fixed binding. A fixed binding
+whose ID has a local override must first equal a fixed binding selected for that
+ID in the listed checks. The digest uses the
 projection in [[native-contracts#Local-runner attestations]]. The signed
 digest still covers the filled scope. [[crates/policy-cli/src/gate/local.rs#LocalPolicy#evaluate]]
 matches the submitted documents to the signed run before that digest is computed or any
