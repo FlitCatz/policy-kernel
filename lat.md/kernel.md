@@ -357,23 +357,28 @@ One crate owns the registered-key and SSHSIG trust rule used by the controller a
 
 [[crates/policy-sshsig/src/lib.rs#RegisteredKey#parse]] accepts one exact principal
 with a direct, complete hardware key and refuses no-touch and certificate-authority
-options. [[crates/policy-sshsig/src/lib.rs#require_distinct]] refuses shared keys and
+options, matching them only in the option fields. [[crates/policy-sshsig/src/lib.rs#require_distinct]] refuses shared keys and
 repeated runners. [[crates/policy-sshsig/src/lib.rs#require_user_presence]] binds the
 key and namespace and requires the signed presence flag before
 [[crates/policy-sshsig/src/lib.rs#RegisteredKey#verify]] runs OpenSSH in a clean UTC
-environment. [[crates/policy-sshsig/src/lib.rs#bounded_crypto]] applies the ten-second
-bound, also used for OpenSSL.
+environment. [[crates/policy-sshsig/src/lib.rs#bounded_crypto]] replaces the
+environment with the caller's explicit variables, applies the ten-second bound
+for both OpenSSH and OpenSSL, and stops the Unix process group on timeout.
 
-Tests [[crates/policy-sshsig/tests/verify.rs#registered_hardware_signature_verifies_and_changed_payload_does_not]],
-time format [[crates/policy-sshsig/tests/verify.rs#verifier_receives_the_openssh_8_9_time_format_in_a_clean_utc_environment]]
-and bound [[crates/policy-sshsig/tests/verify.rs#verifier_that_never_finishes_is_stopped_after_ten_seconds]]
-need no device.
+Software fixtures verify the
+[[crates/policy-sshsig/tests/verify.rs#registered_hardware_signature_verifies_and_changed_payload_does_not|signature]],
+[[crates/policy-sshsig/tests/verify.rs#verifier_receives_the_openssh_8_9_time_format_in_a_clean_utc_environment|OpenSSH time format]],
+[[crates/policy-sshsig/tests/verify.rs#key_validity_windows_are_read_in_utc|validity window]],
+[[crates/policy-sshsig/tests/verify.rs#bounded_crypto_uses_only_explicitly_allowed_environment|environment]]
+and [[crates/policy-sshsig/tests/verify.rs#verifier_that_never_finishes_is_stopped_after_ten_seconds|process-group timeout]].
 
 ## Mutation gate
 
 Authorization modules, including sensor evaluation, must have every selected mutant built and caught; typed replacements stand in for uncompilable generator forms.
 
 Scope and result validation [[xtask/src/verification.rs#mutation_scope]]; the contract is [verification/mutation-contract.json](../verification/mutation-contract.json).
+Gate-local generation targets [[crates/policy-cli/src/gate/local.rs#uncovered]]
+and the suite checks every generated coverage comparison mutant.
 The trust iterator's generated `Default` forms cannot construct `TrustClass`;
 explicit CI-grade replacements test bypassing supplied trust assertions instead.
 Ordinary viable iterator mutations stay in the generated selection.

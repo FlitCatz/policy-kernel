@@ -47,9 +47,12 @@ policy and toolchain pins in `ci_required_when`, and configure the labels that
 require hosted CI in `local_attestation.ci_required_labels`. See the
 [gate configuration](ci-gate.md#signed-local-runs).
 
-The gate parses the whole registry. An invalid entry, a repeated runner ID, or
-one key under two runner IDs makes every local evaluation `unknown`. OpenSSH
-enforces the remaining options. Write `valid-after` and `valid-before` without a
+Every nonblank, noncomment line must parse as a gate runner entry before the
+gate looks up the signed runner. An invalid entry makes every local evaluation
+`unknown` and the reason identifies its file line, counting blank lines and
+comments. A repeated runner ID or one key under two runner IDs also makes
+local evaluation `unknown`. OpenSSH enforces the remaining options on the
+selected entry. Write `valid-after` and `valid-before` without a
 `Z` suffix. The gate verifies with `/usr/bin/ssh-keygen` under the
 [shared key and signature rules](../../action/controller.md#wire-and-signing-contract).
 

@@ -756,7 +756,7 @@
       "historical_diff": "controller/mutants.out/diff/crates__policy-ci__src__controller.rs_line_222_col_35_001.diff",
       "historical_log": "controller/mutants.out/log/crates__policy-ci__src__controller.rs_line_222_col_35_001.log",
       "original": {
-        "diff": "--- crates/policy-sshsig/src/lib.rs\n+++ replace + with * in bounded_crypto\n@@ -132,17 +132,17 @@\n \n /// Run a prepared verifier quietly and stop it after the crypto time bound.\n /// The caller selects the complete environment.\n pub fn bounded_crypto(command: &mut Command) -> Result<()> {\n     let mut child = command\n         .stdout(Stdio::null())\n         .stderr(Stdio::null())\n         .spawn()?;\n-    let deadline = Instant::now() + CRYPTO_TIMEOUT;\n+    let deadline = Instant::now() * /* ~ changed by cargo-mutants ~ */ CRYPTO_TIMEOUT;\n     loop {\n         if let Some(status) = child.try_wait()? {\n             return if status.success() {\n                 Ok(())\n             } else {\n                 Err(\"signature authentication failed\".into())\n             };\n         }\n",
+        "diff": "--- crates/policy-sshsig/src/lib.rs\n+++ replace + with * in bounded_crypto\n@@ -136,17 +136,17 @@\n     #[cfg(unix)]\n     command.process_group(0);\n     let mut child = command\n         .env_clear()\n         .envs(environment.iter().copied())\n         .stdout(Stdio::null())\n         .stderr(Stdio::null())\n         .spawn()?;\n-    let deadline = Instant::now() + CRYPTO_TIMEOUT;\n+    let deadline = Instant::now() * /* ~ changed by cargo-mutants ~ */ CRYPTO_TIMEOUT;\n     loop {\n         if let Some(status) = child.try_wait()? {\n             return if status.success() {\n                 Ok(())\n             } else {\n                 Err(\"signature authentication failed\".into())\n             };\n         }\n",
         "file": "crates/policy-sshsig/src/lib.rs",
         "function": {
           "function_name": "bounded_crypto",
@@ -764,7 +764,7 @@
           "span": {
             "end": {
               "column": 2,
-              "line": 156
+              "line": 165
             },
             "start": {
               "column": 1,
@@ -773,17 +773,17 @@
           }
         },
         "genre": "BinaryOperator",
-        "name": "crates/policy-sshsig/src/lib.rs:140:35: replace + with * in bounded_crypto",
+        "name": "crates/policy-sshsig/src/lib.rs:144:35: replace + with * in bounded_crypto",
         "package": "policy-sshsig",
         "replacement": "*",
         "span": {
           "end": {
             "column": 36,
-            "line": 140
+            "line": 144
           },
           "start": {
             "column": 35,
-            "line": 140
+            "line": 144
           }
         }
       },
@@ -792,11 +792,11 @@
       "span": {
         "end": {
           "column": 51,
-          "line": 140
+          "line": 144
         },
         "start": {
           "column": 20,
-          "line": 140
+          "line": 144
         }
       }
     },
@@ -894,7 +894,7 @@
     },
     {
       "original": {
-        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_key -> Result<RegisteredKey> with Ok(Default::default())\n@@ -309,38 +309,17 @@\n     let expected: Vec<_> = expected.collect();\n     let actual: Vec<_> = actual.collect();\n     let left: BTreeSet<_> = expected.iter().collect();\n     let right: BTreeSet<_> = actual.iter().collect();\n     left.len() == expected.len() && right.len() == actual.len() && left == right\n }\n \n fn local_key(entry: &LocalRunnerKey) -> Result<RegisteredKey> {\n-    if !entry.public_key.is_absolute() {\n-        return Err(\"invalid local runner registry entry\".into());\n-    }\n-    let bytes = read_file(&entry.public_key)?;\n-    let text = std::str::from_utf8(&bytes)?;\n-    let lines: Vec<_> = text\n-        .lines()\n-        .map(str::trim)\n-        .filter(|line| !line.is_empty() && !line.starts_with('#'))\n-        .collect();\n-    if lines.len() != 1 || text.contains('\\0') {\n-        return Err(\"local runner registry requires exactly one key\".into());\n-    }\n-    let key = if is_public_key(lines[0]) {\n-        RegisteredKey::parse(&format!(\"{} {}\", entry.runner_id, lines[0]))?\n-    } else {\n-        RegisteredKey::parse(lines[0])?\n-    };\n-    if key.runner_id() != entry.runner_id {\n-        return Err(\"local runner registry requires an exact principal and direct key\".into());\n-    }\n-    Ok(key)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A public key has its encoded bytes second; an allowed-signers entry cannot.\n fn is_public_key(line: &str) -> bool {\n     line.split_ascii_whitespace()\n         .nth(1)\n         .is_some_and(|field| STANDARD.decode(field).is_ok())\n }\n",
+        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_key -> Result<RegisteredKey> with Ok(Default::default())\n@@ -307,38 +307,17 @@\n     let expected: Vec<_> = expected.collect();\n     let actual: Vec<_> = actual.collect();\n     let left: BTreeSet<_> = expected.iter().collect();\n     let right: BTreeSet<_> = actual.iter().collect();\n     left.len() == expected.len() && right.len() == actual.len() && left == right\n }\n \n fn local_key(entry: &LocalRunnerKey) -> Result<RegisteredKey> {\n-    if !entry.public_key.is_absolute() {\n-        return Err(\"invalid local runner registry entry\".into());\n-    }\n-    let bytes = read_file(&entry.public_key)?;\n-    let text = std::str::from_utf8(&bytes)?;\n-    let lines: Vec<_> = text\n-        .lines()\n-        .map(str::trim)\n-        .filter(|line| !line.is_empty() && !line.starts_with('#'))\n-        .collect();\n-    if lines.len() != 1 || text.contains('\\0') {\n-        return Err(\"local runner registry requires exactly one key\".into());\n-    }\n-    let key = if is_public_key(lines[0]) {\n-        RegisteredKey::parse(&format!(\"{} {}\", entry.runner_id, lines[0]))?\n-    } else {\n-        RegisteredKey::parse(lines[0])?\n-    };\n-    if key.runner_id() != entry.runner_id {\n-        return Err(\"local runner registry requires an exact principal and direct key\".into());\n-    }\n-    Ok(key)\n+    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// A public key has its encoded bytes second; an allowed-signers entry cannot.\n fn is_public_key(line: &str) -> bool {\n     line.split_ascii_whitespace()\n         .nth(1)\n         .is_some_and(|field| STANDARD.decode(field).is_ok())\n }\n",
         "file": "crates/policy-ci/src/controller.rs",
         "function": {
           "function_name": "local_key",
@@ -902,26 +902,26 @@
           "span": {
             "end": {
               "column": 2,
-              "line": 339
+              "line": 337
             },
             "start": {
               "column": 1,
-              "line": 316
+              "line": 314
             }
           }
         },
         "genre": "FnValue",
-        "name": "crates/policy-ci/src/controller.rs:317:5: replace local_key -> Result<RegisteredKey> with Ok(Default::default())",
+        "name": "crates/policy-ci/src/controller.rs:315:5: replace local_key -> Result<RegisteredKey> with Ok(Default::default())",
         "package": "policy-ci",
         "replacement": "Ok(Default::default())",
         "span": {
           "end": {
             "column": 12,
-            "line": 338
+            "line": 336
           },
           "start": {
             "column": 5,
-            "line": 317
+            "line": 315
           }
         }
       },
@@ -930,17 +930,17 @@
       "span": {
         "end": {
           "column": 12,
-          "line": 338
+          "line": 336
         },
         "start": {
           "column": 5,
-          "line": 317
+          "line": 315
         }
       }
     },
     {
       "original": {
-        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_registry -> Result<Vec<RegisteredKey>> with Ok(vec![Default::default()])\n@@ -341,37 +341,17 @@\n /// A public key has its encoded bytes second; an allowed-signers entry cannot.\n fn is_public_key(line: &str) -> bool {\n     line.split_ascii_whitespace()\n         .nth(1)\n         .is_some_and(|field| STANDARD.decode(field).is_ok())\n }\n \n fn local_registry(config: &ControllerConfig, raw: &Observation) -> Result<Vec<RegisteredKey>> {\n-    match config.schema_version {\n-        1 if config.local_runners.is_empty()\n-            && config.ssh_keygen.is_none()\n-            && raw.local_attestations.is_empty()\n-            && raw.github_head_tree.is_none() =>\n-        {\n-            return Ok(vec![])\n-        }\n-        2 if config\n-            .ssh_keygen\n-            .as_ref()\n-            .is_some_and(|path| path.is_absolute()) => {}\n-        _ => return Err(\"controller configuration/current-run binding mismatch\".into()),\n-    }\n-    let keys = config\n-        .local_runners\n-        .iter()\n-        .map(local_key)\n-        .collect::<Result<Vec<_>>>()?;\n-    require_distinct(&keys)?;\n-    Ok(keys)\n+    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */\n }\n \n fn verify_local(\n     executable: &Path,\n     key: &RegisteredKey,\n     input: &LocalAttestationInput,\n     now: &UtcTimestamp,\n ) -> Result<()> {\n",
+        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_registry -> Result<Vec<RegisteredKey>> with Ok(vec![Default::default()])\n@@ -339,37 +339,17 @@\n /// A public key has its encoded bytes second; an allowed-signers entry cannot.\n fn is_public_key(line: &str) -> bool {\n     line.split_ascii_whitespace()\n         .nth(1)\n         .is_some_and(|field| STANDARD.decode(field).is_ok())\n }\n \n fn local_registry(config: &ControllerConfig, raw: &Observation) -> Result<Vec<RegisteredKey>> {\n-    match config.schema_version {\n-        1 if config.local_runners.is_empty()\n-            && config.ssh_keygen.is_none()\n-            && raw.local_attestations.is_empty()\n-            && raw.github_head_tree.is_none() =>\n-        {\n-            return Ok(vec![])\n-        }\n-        2 if config\n-            .ssh_keygen\n-            .as_ref()\n-            .is_some_and(|path| path.is_absolute()) => {}\n-        _ => return Err(\"controller configuration/current-run binding mismatch\".into()),\n-    }\n-    let keys = config\n-        .local_runners\n-        .iter()\n-        .map(local_key)\n-        .collect::<Result<Vec<_>>>()?;\n-    require_distinct(&keys)?;\n-    Ok(keys)\n+    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */\n }\n \n fn verify_local(\n     executable: &Path,\n     key: &RegisteredKey,\n     input: &LocalAttestationInput,\n     now: &UtcTimestamp,\n ) -> Result<()> {\n",
         "file": "crates/policy-ci/src/controller.rs",
         "function": {
           "function_name": "local_registry",
@@ -948,26 +948,26 @@
           "span": {
             "end": {
               "column": 2,
-              "line": 370
+              "line": 368
             },
             "start": {
               "column": 1,
-              "line": 348
+              "line": 346
             }
           }
         },
         "genre": "FnValue",
-        "name": "crates/policy-ci/src/controller.rs:349:5: replace local_registry -> Result<Vec<RegisteredKey>> with Ok(vec![Default::default()])",
+        "name": "crates/policy-ci/src/controller.rs:347:5: replace local_registry -> Result<Vec<RegisteredKey>> with Ok(vec![Default::default()])",
         "package": "policy-ci",
         "replacement": "Ok(vec![Default::default()])",
         "span": {
           "end": {
             "column": 13,
-            "line": 369
+            "line": 367
           },
           "start": {
             "column": 5,
-            "line": 349
+            "line": 347
           }
         }
       },
@@ -976,17 +976,17 @@
       "span": {
         "end": {
           "column": 13,
-          "line": 369
+          "line": 367
         },
         "start": {
           "column": 5,
-          "line": 349
+          "line": 347
         }
       }
     },
     {
       "original": {
-        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_evidence -> Result<Vec<EvidenceBundle>> with Ok(vec![Default::default()])\n@@ -388,138 +388,17 @@\n }\n \n fn local_evidence(\n     config: &ControllerConfig,\n     raw: &Observation,\n     registry: &[RegisteredKey],\n     now: &UtcTimestamp,\n ) -> Result<Vec<EvidenceBundle>> {\n-    let mut results = vec![];\n-    let mut executions = BTreeSet::new();\n-    let mut sensors = BTreeSet::new();\n-    let mut runs = BTreeSet::new();\n-    for input in &raw.local_attestations {\n-        let s = &input.attestation.statement;\n-        let key = registry\n-            .iter()\n-            .find(|key| key.runner_id() == s.runner.runner_id.as_str())\n-            .ok_or(\"local runner is not registered\")?;\n-        verify_local(\n-            config.ssh_keygen.as_deref().ok_or(\"missing SSH verifier\")?,\n-            key,\n-            input,\n-            now,\n-        )?;\n-        let policy = raw\n-            .policy\n-            .local_runner_evidence\n-            .as_ref()\n-            .filter(|_| raw.policy.schema_version >= 4)\n-            .ok_or(\"local runner requires policy v4 opt-in\")?;\n-        if !policy\n-            .allowed_runner_ids\n-            .iter()\n-            .any(|id| id == s.runner.runner_id.as_str())\n-        {\n-            return Err(\"local runner is not allowed by policy\".into());\n-        }\n-        // evaluate_scope independently binds the native run to this scope.\n-        if s.subject != input.expected_scope.subject\n-            || s.subject.repository != raw.binding.repository\n-            || s.subject.head != raw.binding.head_sha\n-            || s.subject.source_set_digest.sha256 != raw.evidence.manifest.source_set_digest\n-            || Some(&s.head_tree) != raw.github_head_tree.as_ref()\n-            || s.base != raw.evidence.manifest.base_sha\n-            || s.run_id != input.observations.run.subject.run_id\n-            || s.scope_id != input.observations.run.subject.scope_id\n-        {\n-            return Err(\"local subject/GitHub binding mismatch\".into());\n-        }\n-        let template = input.expected_scope.template_digest()?;\n-        if s.expected_scope_digest != input.expected_scope.digest()?\n-            || s.scope_template_digest != template\n-            || s.native_run_digest != input.observations.run.digest()?\n-            || s.observations_digest\n-                != canonical_local_digest(\n-                    LocalDigestRole::ImportedObservations,\n-                    &input.observations,\n-                )?\n-        {\n-            return Err(\"local digest mismatch\".into());\n-        }\n-        if !policy\n-            .approved_scope_template_digests\n-            .contains(&template.sha256)\n-        {\n-            return Err(\"local scope template is not approved\".into());\n-        }\n-        let evaluation = evaluate_scope(&input.expected_scope, &input.observations)?;\n-        if evaluation.result.status != ScopeStatus::Satisfied {\n-            return Err(\"local scope is not satisfied\".into());\n-        }\n-        if s.result_digest != evaluation.result.digest()? {\n-            return Err(\"local digest mismatch\".into());\n-        }\n-        let maximum_age = policy\n-            .maximum_age_seconds\n-            .min(input.expected_scope.bindings.maximum_age_seconds);\n-        if [\n-            &s.started_at,\n-            &s.completed_at,\n-            &s.attested_at,\n-            &input.expected_scope.bindings.evaluated_at,\n-        ]\n-        .into_iter()\n-        .any(|time| !local_time_is_fresh(time, now, maximum_age))\n-        {\n-            return Err(\"local evidence is stale or future dated\".into());\n-        }\n-        if input.expected_scope.bindings.evaluated_at < s.completed_at\n-            || input.expected_scope.bindings.evaluated_at > s.attested_at\n-            || input\n-                .observations\n-                .run\n-                .observations\n-                .iter()\n-                .any(|observation| {\n-                    observation.started_at < s.started_at\n-                        || observation.completed_at > s.completed_at\n-                        || observation.observed_at > s.completed_at\n-                })\n-        {\n-            return Err(\"local observation is outside attested run interval\".into());\n-        }\n-        let evidence = evaluation\n-            .evidence\n-            .ok_or(\"satisfied local scope has no evidence\")?;\n-        if !runs.insert(s.run_id.clone())\n-            || evidence.executions.iter().any(|e| {\n-                !executions.insert(e.execution_id.clone())\n-                    || raw\n-                        .evidence\n-                        .modifications\n-                        .iter()\n-                        .any(|item| item.execution_id == e.execution_id)\n-                    || raw\n-                        .evidence\n-                        .reviews\n-                        .iter()\n-                        .any(|item| item.execution_id == e.execution_id)\n-            })\n-            || evidence\n-                .sensors\n-                .iter()\n-                .any(|s| !sensors.insert(s.sensor_id.clone()))\n-        {\n-            return Err(\"local coverage must be complete and disjoint\".into());\n-        }\n-        results.push(evidence);\n-    }\n-    Ok(results)\n+    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */\n }\n \n fn local_time_is_fresh(time: &UtcTimestamp, now: &UtcTimestamp, maximum_age: u64) -> bool {\n     now.duration_since(time)\n         .is_some_and(|age| age <= Duration::from_secs(maximum_age))\n }\n \n fn rehash_bundle(evidence: &mut EvidenceBundle) -> Result<()> {\n",
+        "diff": "--- crates/policy-ci/src/controller.rs\n+++ replace local_evidence -> Result<Vec<EvidenceBundle>> with Ok(vec![Default::default()])\n@@ -386,138 +386,17 @@\n }\n \n fn local_evidence(\n     config: &ControllerConfig,\n     raw: &Observation,\n     registry: &[RegisteredKey],\n     now: &UtcTimestamp,\n ) -> Result<Vec<EvidenceBundle>> {\n-    let mut results = vec![];\n-    let mut executions = BTreeSet::new();\n-    let mut sensors = BTreeSet::new();\n-    let mut runs = BTreeSet::new();\n-    for input in &raw.local_attestations {\n-        let s = &input.attestation.statement;\n-        let key = registry\n-            .iter()\n-            .find(|key| key.runner_id() == s.runner.runner_id.as_str())\n-            .ok_or(\"local runner is not registered\")?;\n-        verify_local(\n-            config.ssh_keygen.as_deref().ok_or(\"missing SSH verifier\")?,\n-            key,\n-            input,\n-            now,\n-        )?;\n-        let policy = raw\n-            .policy\n-            .local_runner_evidence\n-            .as_ref()\n-            .filter(|_| raw.policy.schema_version >= 4)\n-            .ok_or(\"local runner requires policy v4 opt-in\")?;\n-        if !policy\n-            .allowed_runner_ids\n-            .iter()\n-            .any(|id| id == s.runner.runner_id.as_str())\n-        {\n-            return Err(\"local runner is not allowed by policy\".into());\n-        }\n-        // evaluate_scope independently binds the native run to this scope.\n-        if s.subject != input.expected_scope.subject\n-            || s.subject.repository != raw.binding.repository\n-            || s.subject.head != raw.binding.head_sha\n-            || s.subject.source_set_digest.sha256 != raw.evidence.manifest.source_set_digest\n-            || Some(&s.head_tree) != raw.github_head_tree.as_ref()\n-            || s.base != raw.evidence.manifest.base_sha\n-            || s.run_id != input.observations.run.subject.run_id\n-            || s.scope_id != input.observations.run.subject.scope_id\n-        {\n-            return Err(\"local subject/GitHub binding mismatch\".into());\n-        }\n-        let template = input.expected_scope.template_digest()?;\n-        if s.expected_scope_digest != input.expected_scope.digest()?\n-            || s.scope_template_digest != template\n-            || s.native_run_digest != input.observations.run.digest()?\n-            || s.observations_digest\n-                != canonical_local_digest(\n-                    LocalDigestRole::ImportedObservations,\n-                    &input.observations,\n-                )?\n-        {\n-            return Err(\"local digest mismatch\".into());\n-        }\n-        if !policy\n-            .approved_scope_template_digests\n-            .contains(&template.sha256)\n-        {\n-            return Err(\"local scope template is not approved\".into());\n-        }\n-        let evaluation = evaluate_scope(&input.expected_scope, &input.observations)?;\n-        if evaluation.result.status != ScopeStatus::Satisfied {\n-            return Err(\"local scope is not satisfied\".into());\n-        }\n-        if s.result_digest != evaluation.result.digest()? {\n-            return Err(\"local digest mismatch\".into());\n-        }\n-        let maximum_age = policy\n-            .maximum_age_seconds\n-            .min(input.expected_scope.bindings.maximum_age_seconds);\n-        if [\n-            &s.started_at,\n-            &s.completed_at,\n-            &s.attested_at,\n-            &input.expected_scope.bindings.evaluated_at,\n-        ]\n-        .into_iter()\n-        .any(|time| !local_time_is_fresh(time, now, maximum_age))\n-        {\n-            return Err(\"local evidence is stale or future dated\".into());\n-        }\n-        if input.expected_scope.bindings.evaluated_at < s.completed_at\n-            || input.expected_scope.bindings.evaluated_at > s.attested_at\n-            || input\n-                .observations\n-                .run\n-                .observations\n-                .iter()\n-                .any(|observation| {\n-                    observation.started_at < s.started_at\n-                        || observation.completed_at > s.completed_at\n-                        || observation.observed_at > s.completed_at\n-                })\n-        {\n-            return Err(\"local observation is outside attested run interval\".into());\n-        }\n-        let evidence = evaluation\n-            .evidence\n-            .ok_or(\"satisfied local scope has no evidence\")?;\n-        if !runs.insert(s.run_id.clone())\n-            || evidence.executions.iter().any(|e| {\n-                !executions.insert(e.execution_id.clone())\n-                    || raw\n-                        .evidence\n-                        .modifications\n-                        .iter()\n-                        .any(|item| item.execution_id == e.execution_id)\n-                    || raw\n-                        .evidence\n-                        .reviews\n-                        .iter()\n-                        .any(|item| item.execution_id == e.execution_id)\n-            })\n-            || evidence\n-                .sensors\n-                .iter()\n-                .any(|s| !sensors.insert(s.sensor_id.clone()))\n-        {\n-            return Err(\"local coverage must be complete and disjoint\".into());\n-        }\n-        results.push(evidence);\n-    }\n-    Ok(results)\n+    Ok(vec![Default::default()]) /* ~ changed by cargo-mutants ~ */\n }\n \n fn local_time_is_fresh(time: &UtcTimestamp, now: &UtcTimestamp, maximum_age: u64) -> bool {\n     now.duration_since(time)\n         .is_some_and(|age| age <= Duration::from_secs(maximum_age))\n }\n \n fn rehash_bundle(evidence: &mut EvidenceBundle) -> Result<()> {\n",
         "file": "crates/policy-ci/src/controller.rs",
         "function": {
           "function_name": "local_evidence",
@@ -994,26 +994,26 @@
           "span": {
             "end": {
               "column": 2,
-              "line": 518
+              "line": 516
             },
             "start": {
               "column": 1,
-              "line": 390
+              "line": 388
             }
           }
         },
         "genre": "FnValue",
-        "name": "crates/policy-ci/src/controller.rs:396:5: replace local_evidence -> Result<Vec<EvidenceBundle>> with Ok(vec![Default::default()])",
+        "name": "crates/policy-ci/src/controller.rs:394:5: replace local_evidence -> Result<Vec<EvidenceBundle>> with Ok(vec![Default::default()])",
         "package": "policy-ci",
         "replacement": "Ok(vec![Default::default()])",
         "span": {
           "end": {
             "column": 16,
-            "line": 517
+            "line": 515
           },
           "start": {
             "column": 5,
-            "line": 396
+            "line": 394
           }
         }
       },
@@ -1022,17 +1022,17 @@
       "span": {
         "end": {
           "column": 16,
-          "line": 517
+          "line": 515
         },
         "start": {
           "column": 5,
-          "line": 396
+          "line": 394
         }
       }
     },
     {
       "original": {
-        "diff": "--- crates/policy-sshsig/src/lib.rs\n+++ replace RegisteredKey::parse -> Result<Self> with Ok(Default::default())\n@@ -33,52 +33,17 @@\n     pub namespace: &'a str,\n     pub payload: &'a [u8],\n     pub signature: &'a str,\n }\n \n impl RegisteredKey {\n     /// Parse one `allowed_signers` entry with an exact runner ID as its principal.\n     pub fn parse(entry: &str) -> Result<Self> {\n-        if entry.chars().any(|c| c.is_control() && c != '\\t') {\n-            return Err(\"invalid local runner registry entry\".into());\n-        }\n-        let fields: Vec<_> = entry.split_ascii_whitespace().collect();\n-        let key = match fields.get(1) {\n-            Some(field) if HARDWARE_KEYS.contains(field) => 1,\n-            _ => 2,\n-        };\n-        let algorithm = fields\n-            .get(key)\n-            .filter(|field| HARDWARE_KEYS.contains(field))\n-            .ok_or(\"local runner key type is not hardware backed\")?;\n-        let options = fields[..key].join(\" \").to_ascii_lowercase();\n-        if options.contains(\"no-touch-required\") {\n-            return Err(\"local runner no-touch-required option is forbidden\".into());\n-        }\n-        let runner_id = fields[0];\n-        if !runner_id\n-            .bytes()\n-            .all(|b| b.is_ascii_alphanumeric() || b\"-_.@\".contains(&b))\n-            || options.contains(\"cert-authority\")\n-        {\n-            return Err(\"local runner registry requires an exact principal and direct key\".into());\n-        }\n-        let encoded = fields\n-            .get(key + 1)\n-            .ok_or(\"missing local runner key bytes\")?;\n-        let blob = STANDARD.decode(encoded)?;\n-        if hardware_type(&blob)? != algorithm.as_bytes() {\n-            return Err(\"local runner key type does not match key bytes\".into());\n-        }\n-        Ok(Self {\n-            runner_id: runner_id.to_owned(),\n-            entry: entry.to_owned(),\n-            blob,\n-        })\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     pub fn runner_id(&self) -> &str {\n         &self.runner_id\n     }\n \n     /// OpenSSH verifies FIDO cryptography but does not enforce the user-presence\n     /// bit in SSHSIG. Inspect the signed flags byte, then require the crypto.\n",
+        "diff": "--- crates/policy-sshsig/src/lib.rs\n+++ replace RegisteredKey::parse -> Result<Self> with Ok(Default::default())\n@@ -35,52 +35,17 @@\n     pub namespace: &'a str,\n     pub payload: &'a [u8],\n     pub signature: &'a str,\n }\n \n impl RegisteredKey {\n     /// Parse one `allowed_signers` entry with an exact runner ID as its principal.\n     pub fn parse(entry: &str) -> Result<Self> {\n-        if entry.chars().any(|c| c.is_control() && c != '\\t') {\n-            return Err(\"invalid local runner registry entry\".into());\n-        }\n-        let fields: Vec<_> = entry.split_ascii_whitespace().collect();\n-        let key = match fields.get(1) {\n-            Some(field) if HARDWARE_KEYS.contains(field) => 1,\n-            _ => 2,\n-        };\n-        let algorithm = fields\n-            .get(key)\n-            .filter(|field| HARDWARE_KEYS.contains(field))\n-            .ok_or(\"local runner key type is not hardware backed\")?;\n-        let options = fields[1..key].join(\" \").to_ascii_lowercase();\n-        if options.contains(\"no-touch-required\") {\n-            return Err(\"local runner no-touch-required option is forbidden\".into());\n-        }\n-        let runner_id = fields[0];\n-        if !runner_id\n-            .bytes()\n-            .all(|b| b.is_ascii_alphanumeric() || b\"-_.@\".contains(&b))\n-            || options.contains(\"cert-authority\")\n-        {\n-            return Err(\"local runner registry requires an exact principal and direct key\".into());\n-        }\n-        let encoded = fields\n-            .get(key + 1)\n-            .ok_or(\"missing local runner key bytes\")?;\n-        let blob = STANDARD.decode(encoded)?;\n-        if hardware_type(&blob)? != algorithm.as_bytes() {\n-            return Err(\"local runner key type does not match key bytes\".into());\n-        }\n-        Ok(Self {\n-            runner_id: runner_id.to_owned(),\n-            entry: entry.to_owned(),\n-            blob,\n-        })\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     pub fn runner_id(&self) -> &str {\n         &self.runner_id\n     }\n \n     /// OpenSSH verifies FIDO cryptography but does not enforce the user-presence\n     /// bit in SSHSIG. Inspect the signed flags byte, then require the crypto.\n",
         "file": "crates/policy-sshsig/src/lib.rs",
         "function": {
           "function_name": "RegisteredKey::parse",
@@ -1040,26 +1040,26 @@
           "span": {
             "end": {
               "column": 6,
-              "line": 77
+              "line": 79
             },
             "start": {
               "column": 5,
-              "line": 39
+              "line": 41
             }
           }
         },
         "genre": "FnValue",
-        "name": "crates/policy-sshsig/src/lib.rs:41:9: replace RegisteredKey::parse -> Result<Self> with Ok(Default::default())",
+        "name": "crates/policy-sshsig/src/lib.rs:43:9: replace RegisteredKey::parse -> Result<Self> with Ok(Default::default())",
         "package": "policy-sshsig",
         "replacement": "Ok(Default::default())",
         "span": {
           "end": {
             "column": 11,
-            "line": 76
+            "line": 78
           },
           "start": {
             "column": 9,
-            "line": 41
+            "line": 43
           }
         }
       },
@@ -1068,18 +1068,18 @@
       "span": {
         "end": {
           "column": 11,
-          "line": 76
+          "line": 78
         },
         "start": {
           "column": 9,
-          "line": 41
+          "line": 43
         }
       }
     }
   ],
   "schema_version": 1,
   "sources": {
-    "crates/policy-ci/src/controller.rs": "3d0ae0f6c8d72ec39553beefcce5a9d662ab3d21f679563ace8585b2c0bb2106",
+    "crates/policy-ci/src/controller.rs": "e217fc51703bb56d738f4c2a490fbedac247d2cd6d3ae5e94df4a53d45f056ce",
     "crates/policy-contracts/src/decision.rs": "09b81d68b0c950e96117d2b15fddfd92815ef72097c786826a07f7d5c78c816c",
     "crates/policy-contracts/src/evidence.rs": "7d99d88f5735e529f1496d34e3242b8159a64cfbd610ba5ea6ab77aaac065cbd",
     "crates/policy-contracts/src/github.rs": "2e57496f572f21c4573325088ed2cef086243644c3fb712442fb05db3d1f6081",
@@ -1092,6 +1092,6 @@
     "crates/policy-core/src/provenance.rs": "9a7e5580227ff2afd60fb568df989a890a7d74fd1fd469bc136a0f4a188e880e",
     "crates/policy-core/src/reviews.rs": "67fcf7d6da7dbf89c03798718ab4ffbbb5ab7931144ca71862af59d0394fa6e2",
     "crates/policy-core/src/sensors.rs": "0b6ce8f76317537bbbed19fc4e7ddffb02033b51dbd1419c415550c3d39d9264",
-    "crates/policy-sshsig/src/lib.rs": "948d94833a1e440a5efe6b81b22ab8407125a32f7e7507e99821a1a7e077b29a"
+    "crates/policy-sshsig/src/lib.rs": "f448380c9010b23daa0f24521ae3acb93c3b871240b5b1fa263c08dda9a244cd"
   }
 }

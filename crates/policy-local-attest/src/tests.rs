@@ -198,6 +198,24 @@ fn gate_rejects_a_relative_ssh_keygen_before_the_runner() {
 }
 
 #[test]
+fn signing_key_rejects_a_relative_tool_before_copying_the_handle() {
+    let fixture = Fixture::new("pass");
+    let args = gate_args(&fixture, "touch");
+    let key = SigningKey::read(&args.signing_key.unwrap()).unwrap();
+    let mut copy = tempfile::NamedTempFile::new().unwrap();
+
+    let error = key.command(Path::new("ssh-keygen"), &mut copy).unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("ssh-keygen must be an absolute executable path"),
+        "{error}"
+    );
+    assert_eq!(copy.as_file().metadata().unwrap().len(), 0);
+}
+
+#[test]
 fn gate_confirms_the_pr_and_base_policy_once_before_invoking_the_signer() {
     let fixture = Fixture::new("pass");
     let mut args = gate_args(&fixture, "touch");

@@ -143,7 +143,8 @@ branch tip as the policy. It checks the signature and user-presence flag,
 enforces the approved runner and template, compares the exact PR number, head,
 tree, base and policy-file hash, and recomputes the scope result. A missing,
 stale, unregistered, mismatched or unverifiable local run withholds readiness
-for checks routed to local evidence.
+for checks routed to local evidence. See the
+[registry rules](local-runner-signing.md#create-and-register-the-key).
 
 The base policy approves the combined scope template under
 `policy.local_runner_evidence.approved_scope_template_digests`. The approval

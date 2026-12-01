@@ -10,6 +10,13 @@ use std::{
 type Result<T> = std::result::Result<T, String>;
 static INTERRUPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 const CONTRACT: &str = include_str!("../../verification/mutation-contract.json");
+const SCOPES: [&str; 5] = [
+    "core",
+    "controller",
+    "sshsig",
+    "gate-local",
+    "workflow-source",
+];
 
 fn read(path: &Path) -> Result<Vec<u8>> {
     fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
@@ -60,7 +67,7 @@ fn select(root: &Path, generated: &[Value], scope: &str) -> Result<(Vec<Value>, 
             "core" => original["package"] == "policy-core",
             "controller" => original["file"] == "crates/policy-ci/src/controller.rs",
             "sshsig" => original["package"] == "policy-sshsig",
-            "workflow-source" => false,
+            "gate-local" | "workflow-source" => false,
             _ => return Err("unsupported mutation scope".into()),
         };
         if !belongs {
@@ -98,6 +105,7 @@ fn args(scope: &str) -> Result<Vec<String>> {
         ),
         "controller" => ("policy-ci", &["controller"], None),
         "sshsig" => ("policy-sshsig", &["lib"], None),
+        "gate-local" => ("policy-cli", &["gate/local"], Some(r"\buncovered\b")),
         "workflow-source" => ("policy-ci", &["main"], Some("workflow_source_matches")),
         _ => return Err("unsupported mutation scope".into()),
     };
@@ -433,7 +441,7 @@ pub fn run(root: &Path, output: &Path, only_repairs: bool) -> Result<()> {
         &output.join("contract.json"),
         &serde_json::from_str(CONTRACT).map_err(|e| e.to_string())?,
     )?;
-    for scope in ["core", "controller", "sshsig", "workflow-source"] {
+    for scope in SCOPES {
         let directory = output.join(scope);
         fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
         let inventory = generated(scratch.path(), scope)?;
@@ -614,7 +622,7 @@ pub fn check(root: &Path, output: &Path) -> Result<()> {
         &load(&output.join("source-manifest.json"))?,
         &snapshot(root, None)?,
     )?;
-    for scope in ["core", "controller", "sshsig", "workflow-source"] {
+    for scope in SCOPES {
         check_scope(root, &output.join(scope), scope)?;
     }
     println!("complete mutation suite passed; all selected native and replacement mutants caught");

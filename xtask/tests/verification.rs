@@ -97,6 +97,12 @@ fn additional_mutation_scopes_keep_exact_inventory_and_cannot_replace_core_cover
             "require_user_presence",
         ),
         (
+            "gate-local",
+            "policy-cli",
+            "crates/policy-cli/src/gate/local.rs",
+            "uncovered",
+        ),
+        (
             "workflow-source",
             "policy-ci",
             "crates/policy-ci/src/main.rs",
@@ -147,7 +153,7 @@ fn additional_mutation_scopes_keep_exact_inventory_and_cannot_replace_core_cover
                 scope,
             ]));
         }
-        if scope == "workflow-source" {
+        if matches!(scope, "gate-local" | "workflow-source") {
             payload["outcomes"][1]["scenario"]["Mutant"]["function"]["function_name"] =
                 json!("unrelated");
             write(&path, &payload);

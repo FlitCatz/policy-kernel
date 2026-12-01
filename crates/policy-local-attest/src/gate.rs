@@ -36,6 +36,7 @@ pub struct GateAttestation {
 
 impl GateAttestation {
     /// Require a direct, exact-principal key registered by the repository owner.
+    /// Every nonblank, noncomment line must parse before a runner is selected.
     pub fn verify(&self, registry: &str, now: &UtcTimestamp) -> Result<()> {
         let statement = &self.statement;
         statement.run.validate()?;
@@ -45,9 +46,13 @@ impl GateAttestation {
         let runner = statement.run.runner.runner_id.as_str();
         let keys = registry
             .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .map(RegisteredKey::parse)
+            .enumerate()
+            .map(|(index, line)| (index + 1, line.trim()))
+            .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
+            .map(|(number, line)| {
+                RegisteredKey::parse(line)
+                    .map_err(|error| format!("allowed signers line {number}: {error}").into())
+            })
             .collect::<Result<Vec<_>>>()?;
         require_distinct(&keys)?;
         let key = keys
@@ -96,6 +101,9 @@ impl SigningKey {
         ssh_keygen: &Path,
         copy: &mut tempfile::NamedTempFile,
     ) -> Result<Command> {
+        if !ssh_keygen.is_absolute() {
+            return Err("ssh-keygen must be an absolute executable path".into());
+        }
         copy.write_all(&self.encoded)?;
         let mut command = Command::new(ssh_keygen);
         command

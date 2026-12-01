@@ -3,6 +3,8 @@
 //! Callers own the namespace, the signed statement and the registry source.
 use base64::{engine::general_purpose::STANDARD, Engine};
 use policy_contracts::UtcTimestamp;
+#[cfg(unix)]
+use std::os::unix::process::CommandExt;
 use std::{
     collections::BTreeSet,
     error::Error,
@@ -50,7 +52,7 @@ impl RegisteredKey {
             .get(key)
             .filter(|field| HARDWARE_KEYS.contains(field))
             .ok_or("local runner key type is not hardware backed")?;
-        let options = fields[..key].join(" ").to_ascii_lowercase();
+        let options = fields[1..key].join(" ").to_ascii_lowercase();
         if options.contains("no-touch-required") {
             return Err("local runner no-touch-required option is forbidden".into());
         }
@@ -98,8 +100,6 @@ impl RegisteredKey {
         payload.rewind()?;
         let mut command = Command::new(ssh_keygen);
         command
-            .env_clear()
-            .env("TZ", "UTC0")
             .args(["-Y", "verify", "-f"])
             .arg(signers.path())
             .args(["-I", &self.runner_id, "-n", signed.namespace, "-s"])
@@ -112,7 +112,7 @@ impl RegisteredKey {
                     .replace(['-', ':', 'T', 'Z'], "")
             ))
             .stdin(payload);
-        bounded_crypto(&mut command)
+        bounded_crypto(&mut command, &[("TZ", "UTC0")])
     }
 }
 
@@ -130,10 +130,14 @@ pub fn require_distinct(keys: &[RegisteredKey]) -> Result<()> {
     }
 }
 
-/// Run a prepared verifier quietly and stop it after the crypto time bound.
-/// The caller selects the complete environment.
-pub fn bounded_crypto(command: &mut Command) -> Result<()> {
+/// Run a verifier with only the supplied environment variables and a time bound.
+/// On Unix, stop the verifier's entire process group on timeout.
+pub fn bounded_crypto(command: &mut Command, environment: &[(&str, &str)]) -> Result<()> {
+    #[cfg(unix)]
+    command.process_group(0);
     let mut child = command
+        .env_clear()
+        .envs(environment.iter().copied())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
@@ -147,6 +151,11 @@ pub fn bounded_crypto(command: &mut Command) -> Result<()> {
             };
         }
         if Instant::now() >= deadline {
+            #[cfg(unix)]
+            {
+                use rustix::process::{kill_process_group, Pid, Signal};
+                let _ = kill_process_group(Pid::from_child(&child), Signal::KILL);
+            }
             let _ = child.kill();
             let _ = child.wait();
             return Err("signature verification timed out".into());

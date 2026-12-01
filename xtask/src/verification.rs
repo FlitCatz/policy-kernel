@@ -66,6 +66,11 @@ pub fn mutation_scope(path: &Path, scope: &str) -> Result<()> {
         "core" => ("policy-core", &FILES, None),
         "controller" => ("policy-ci", &["crates/policy-ci/src/controller.rs"], None),
         "sshsig" => ("policy-sshsig", &["crates/policy-sshsig/src/lib.rs"], None),
+        "gate-local" => (
+            "policy-cli",
+            &["crates/policy-cli/src/gate/local.rs"],
+            Some("uncovered"),
+        ),
         "workflow-source" => (
             "policy-ci",
             &["crates/policy-ci/src/main.rs"],

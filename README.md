@@ -228,7 +228,9 @@ checks and any group member whose observations appear in the artifact.
 Native CI checks can bind commands and configuration to the PR base SHA,
 head SHA, or a source inventory recomputed from the GitHub tree.
 When the base policy opts in, the gate can verify a signed local run using
-`--local-attestation`. The signed scope must cover each locally routed check's
+`--local-attestation`. Every nonblank, noncomment line in the base signers
+registry must parse. An invalid entry yields `unknown` with its line number.
+The signed scope must cover each locally routed check's
 native rules and bindings under the same approved requirements file. Approval
 covers the named sources in contextual bindings, and the gate checks the signed
 values against the current PR. A locally listed native check can set
@@ -302,11 +304,12 @@ cargo run --locked --offline -p xtask -- check-mutation-suite target/promotion-m
 cargo test --locked -p xtask
 ```
 
-The suite covers all six core authorization modules, controller, sshsig and
-workflow-source. It rejects unviable, missed, timed-out or incomplete results and
+The suite covers all six core authorization modules, controller, sshsig, gate-local
+coverage comparison and workflow-source. It rejects unviable, missed, timed-out
+or incomplete results and
 checks the unfiltered inventory against every native and typed replacement
 execution. Use a new output directory each time. The per-inventory
-`check-mutation-results OUTCOMES [--scope core|controller|sshsig|workflow-source]` command
+`check-mutation-results OUTCOMES [--scope core|controller|sshsig|gate-local|workflow-source]` command
 defaults to core; it cannot establish full-suite completion on its own. See the
 [mutation contract and commands](docs/promotion.md#mutation-generation-and-execution-contract).
 

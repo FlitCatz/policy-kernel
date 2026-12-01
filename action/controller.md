@@ -99,6 +99,9 @@ complete hardware public key, entries cannot contain control characters, and
 signature armor cannot contain extra whitespace before or inside its body. The
 controller and the advisory gate share these rules in `policy-sshsig`, which
 supports OpenSSH 8.9 and newer and stops verification after ten seconds.
+The shared launcher clears the inherited environment for both OpenSSH and
+OpenSSL. It sets `TZ=UTC0` for OpenSSH and kills the verifier's process group
+on a Unix timeout, including descendants that stay in that group.
 Schema 1 accepts no local runner configuration or local observations and retains
 its existing bytes and behavior.
 
