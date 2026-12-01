@@ -116,6 +116,19 @@ fn template_digest_excludes_subject_and_clock_but_binds_all_approval_fields() {
 }
 
 #[test]
+fn template_digest_with_projects_the_supplied_observations() {
+    let expected: ExpectedScopeV1 = serde_json::from_value(support::expected()).unwrap();
+    let named = [json!({"id":"unit","parser":null,"configuration":{},
+        "command":{"argv":["check",{"$from":"pull_head_sha"}],"cwd":"."}})];
+    let digest = expected.template_digest_with(&named).unwrap();
+    assert_eq!(
+        json!(digest),
+        json!({"kind":"canonical_sha256","schema":"policy_native_v1","role":"scope_template",
+            "sha256":"6e70f98d3f31092a3f226dd643acae01696743cddab87c58ee16b6627d4674ce"})
+    );
+}
+
+#[test]
 fn canonical_vectors_pin_new_and_existing_document_digests() {
     let vectors: Value =
         serde_json::from_str(include_str!("corpus/canonical-attestation-v1.json")).unwrap();

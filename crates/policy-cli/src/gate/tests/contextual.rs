@@ -588,14 +588,6 @@ fn duplicate_binding_ids_in_a_selected_check_are_unknown() {
     assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
 }
 
-#[test]
-fn a_check_listed_for_local_attestation_requires_fixed_bindings() {
-    let mut fixture = LocalFixture::new();
-    fixture.github.policy.as_mut().unwrap()["checks"][0]["source"]["bindings"] =
-        json!([template()]);
-    fixture.require_unknown("invalid local gate policy: check verify uses contextual bindings");
-}
-
 fn git(path: &Path, args: &[&str], input: &[u8]) -> Vec<u8> {
     let mut child = Command::new("git")
         .arg("-C")
