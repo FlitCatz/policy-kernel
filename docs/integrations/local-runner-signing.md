@@ -98,9 +98,8 @@ template's error ends with the computed digest. A base policy the
 attester cannot parse is also refused before the run. The gate still decides
 the verdict. It alone checks the PR and base tip on GitHub, the registry, and
 whether the scope covers each required check.
-When listed checks share a fixed observation ID, preflight may accept the
-binding of a check outside the PR's scope. The gate compares the signed scope
-with each required check's own binding before returning a verdict.
+When listed checks share a fixed observation ID, see the
+[preflight limit](ci-gate.md#local-binding-overrides).
 
 The attester verifies the run and displays the repository, PR, head and tree,
 base, policy and scope-template hashes, runner and scope, and the SHA-256 of
