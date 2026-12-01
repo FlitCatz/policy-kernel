@@ -69,22 +69,38 @@ full rerun when evidence for carried-forward jobs is required. An unrelated job
 failure does not override the scoped checks.
 
 Changes under `.github/workflows/` or `.github/actions/` yield `unknown`,
-including a rename into or out of either directory. The base-branch policy
-controls which checks are required. The workflow-change rule withholds
-readiness when the PR edits any CI workflow or action, whether or not a
-required check uses it, because the evidence from that PR cannot be trusted.
+including a rename into or out of either directory. A changed path that names
+`.github`, `.github/workflows`, or `.github/actions` itself, such as a symbolic
+link, also yields `unknown`. These comparisons ignore case by the same rule as
+producer paths below. The base-branch policy controls which checks are required.
+The workflow-change rule withholds readiness when the PR edits any CI workflow
+or action, whether or not a required check uses it, because the evidence from
+that PR cannot be trusted.
 
 Set the optional top-level `protected_producer_paths` array in the gate policy
 to protect evidence producers, for example
 `"protected_producer_paths": ["tools/evidence/recorder.rs", "scripts/collect-*.sh"]`.
 Patterns use the same [glob subset](../trust-model.md#boundaries) as v5 path rules.
+The gate matches producer paths without regard to case, using Unicode full case
+folding against ASCII patterns. Non-ASCII characters that fold to one or more
+ASCII letters match those letters. For example, `ﬁ` (U+FB01) matches `fi` and `ſ`
+(U+017F) matches `s`. The v5 path rules remain case-sensitive.
+A changed path that names a parent directory of a pattern also matches, because
+a symbolic link there can replace the directory at checkout. The parent
+directories are the literal segments before the first segment with a wildcard.
+For `tools/evidence/recorder.rs` and `tools/evidence/**`, they are `tools` and
+`tools/evidence`. A pattern whose first segment has a wildcard, such as
+`**/recorder.rs`, does not protect its parent directories.
+Include indirect inputs that can change how a producer works, such as build or
+tool configuration, dependency lock files, and scripts that the producer loads.
 Omit the field to leave producer paths unconfigured. An empty array or invalid
 pattern yields `unknown` with a policy error.
 
 The gate uses the list at the tip of the PR's base branch. An addition,
-modification, deletion, or rename with either path matching the list yields
-`unknown` with the matching path in the reason. The same changed-file check
-applies before reading CI jobs or signed local runs.
+modification, deletion, or rename with either path matching the list or naming
+one of its literal parent directories yields `unknown` with the matching path in
+the reason. The same changed-file check applies before reading CI jobs or signed
+local runs.
 
 ## Signed local runs
 

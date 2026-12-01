@@ -554,22 +554,79 @@ impl Evidence<'_> {
     }
 }
 
+fn fold_path_case(path: &str) -> String {
+    // The guard patterns use ASCII literals. These are the non-ASCII characters
+    // whose Unicode full case fold is ASCII.
+    let mut folded = String::with_capacity(path.len());
+    for character in path.chars() {
+        match character {
+            '\u{212a}' => folded.push('k'),
+            '\u{017f}' => folded.push('s'),
+            '\u{00df}' | '\u{1e9e}' => folded.push_str("ss"),
+            '\u{fb00}' => folded.push_str("ff"),
+            '\u{fb01}' => folded.push_str("fi"),
+            '\u{fb02}' => folded.push_str("fl"),
+            '\u{fb03}' => folded.push_str("ffi"),
+            '\u{fb04}' => folded.push_str("ffl"),
+            '\u{fb05}' | '\u{fb06}' => folded.push_str("st"),
+            _ => folded.push(character.to_ascii_lowercase()),
+        }
+    }
+    folded
+}
+
+fn literal_parents(pattern: &str) -> impl Iterator<Item = &str> {
+    pattern
+        .match_indices('/')
+        .map(|(end, _)| &pattern[..end])
+        .take_while(|parent| !parent.contains('*'))
+}
+
 impl GatePolicy {
     fn change_guard_reason(&self, paths: &[String]) -> Result<Option<String>> {
-        if let Some(path) = first_matching_path(&self.protected_producer_paths, paths)
-            .map_err(|error| format!("invalid gate policy protected_producer_paths: {error}"))?
+        let producer_reason =
+            |path: &str| format!("PR modifies a protected evidence producer path: {path}");
+        let invalid_pattern =
+            |error| format!("invalid gate policy protected_producer_paths: {error}");
+        if let Some(path) =
+            first_matching_path(&self.protected_producer_paths, paths).map_err(invalid_pattern)?
         {
-            return Ok(Some(format!(
-                "PR modifies a protected evidence producer path: {path}"
-            )));
+            return Ok(Some(producer_reason(path)));
         }
-        Ok(paths
+        let folded_paths: Vec<_> = paths.iter().map(|path| fold_path_case(path)).collect();
+        let mut folded_patterns: Vec<_> = self
+            .protected_producer_paths
             .iter()
-            .find(|path| {
-                path.starts_with(".github/workflows/") || path.starts_with(".github/actions/")
+            .map(|pattern| pattern.to_ascii_lowercase())
+            .collect();
+        let folded_parents: Vec<_> = folded_patterns
+            .iter()
+            .flat_map(|pattern| literal_parents(pattern))
+            .map(str::to_owned)
+            .collect();
+        folded_patterns.extend(folded_parents);
+        if let Some(matched) =
+            first_matching_path(&folded_patterns, &folded_paths).map_err(invalid_pattern)?
+        {
+            return Ok(folded_paths
+                .iter()
+                .zip(paths)
+                .find_map(|(folded, original)| {
+                    (folded == matched).then(|| producer_reason(original))
+                }));
+        }
+        Ok(folded_paths
+            .iter()
+            .zip(paths)
+            .find(|(folded, _)| {
+                matches!(
+                    folded.as_str(),
+                    ".github" | ".github/workflows" | ".github/actions"
+                ) || folded.starts_with(".github/workflows/")
+                    || folded.starts_with(".github/actions/")
             })
-            .map(|path| {
-                format!("PR modifies a CI workflow or action, so its evidence cannot be trusted: {path}")
+            .map(|(_, original)| {
+                format!("PR modifies a CI workflow or action, so its evidence cannot be trusted: {original}")
             }))
     }
 
