@@ -356,8 +356,8 @@ See [contract and limits](../docs/integrations/consumer-schema3.md#compiler-gene
 One crate owns the registered-key and SSHSIG trust rule used by the controller and the advisory gate. Callers keep their namespace, statement and registry source.
 
 [[crates/policy-sshsig/src/lib.rs#RegisteredKey#parse]] accepts one exact principal
-with a direct, complete hardware key and checks the option field for no-touch
-and certificate-authority options. [[crates/policy-sshsig/src/lib.rs#require_distinct]] refuses shared keys and
+with a direct, complete hardware key and refuses no-touch and certificate-authority
+options, matching them only in the option fields. [[crates/policy-sshsig/src/lib.rs#require_distinct]] refuses shared keys and
 repeated runners. [[crates/policy-sshsig/src/lib.rs#require_user_presence]] binds the
 key and namespace and requires the signed presence flag before
 [[crates/policy-sshsig/src/lib.rs#RegisteredKey#verify]] runs OpenSSH in a clean UTC
