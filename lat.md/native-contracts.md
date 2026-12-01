@@ -292,8 +292,8 @@ policy parts that decide the template. [[crates/policy-local-attest/src/template
 holds the one template calculation, shared with [[ci-gate#Signed local evidence]].
 The attester fills it from the `--base` commit, the head and `git ls-tree`, and
 the gate from GitHub, whose values decide the verdict. The statement still
-records the filled scope digest. Refusals escape control characters, checked by
-[[crates/policy-local-attest/tests/terminal_output.rs#refusals_never_send_control_characters_to_the_terminal]]. Policies without a local contextual binding
+records the filled scope digest. Only this check's refusals escape control characters, checked by
+[[crates/policy-local-attest/src/template_tests.rs#template_refusals_never_send_control_characters_to_the_terminal]]. Policies without a local contextual binding
 and controller mode keep their screen and signed bytes.
 
 [[crates/policy-local-attest/src/template_tests.rs#unapproved_template_runs_nothing_and_names_the_digest_the_gate_computes]]

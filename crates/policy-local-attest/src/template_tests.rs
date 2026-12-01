@@ -272,6 +272,58 @@ fn ambiguous_or_unusable_contextual_policy_is_refused_before_the_runner() {
     );
 }
 
+#[test]
+fn template_refusals_never_send_control_characters_to_the_terminal() {
+    const RAW: &str = "\u{1b}[2J\u{9b}\nSigned\u{7}é";
+    const ESCAPED: &str = r"\u{1b}[2J\u{9b}\nSigned\u{7}é";
+    let mut raw_template = template(&Value::Null);
+    raw_template["id"] = json!(RAW);
+
+    let invalid = policy_refusal(|mut policy| {
+        policy["checks"][0]["source"]["kind"] = json!(RAW);
+        serde_json::to_vec(&policy).unwrap()
+    });
+    assert!(
+        invalid.starts_with(&format!(
+            "invalid gate policy at base: unknown variant `{ESCAPED}`"
+        )),
+        "{invalid:?}"
+    );
+    assert!(!invalid.chars().any(char::is_control), "{invalid:?}");
+
+    refuse_changed_policy(
+        |policy| {
+            for check in 0..2 {
+                policy["checks"][check]["source"]["bindings"] = json!([raw_template]);
+            }
+        },
+        &format!("invalid local gate policy: ambiguous contextual binding {ESCAPED}"),
+    );
+
+    let mut context = Contextual::for_run(RUN_TEMPLATE);
+    let repo = context.fixture.args().repo;
+    let mut policy = read(&repo.join("gate.json"));
+    policy["checks"][0]["source"]["bindings"] = json!([raw_template]);
+    let policy = serde_json::to_vec(&policy).unwrap();
+    context.base = commit_files(&repo, &[("gate.json", &policy)]);
+    context.head.clone_from(&context.base);
+    context.expected["bindings"]["observations"][0]["id"] = json!(RAW);
+    context.expected["requirements"]["observations"][0]["id"] = json!(RAW);
+    for rule in context.expected["requirements"]["requirements"]
+        .as_array_mut()
+        .unwrap()
+    {
+        rule["suites"] = json!([RAW]);
+    }
+    context.fill(&context.older, &context.head, &context.head);
+    context.refuse(
+        context.args(),
+        &format!(
+            "expected scope binding {ESCAPED} does not match the base policy at this base and head"
+        ),
+    );
+}
+
 /// Every line but the statement digest, which covers the run's own clock.
 fn stable_screen(screen: &str) -> &str {
     let (stable, digest) = screen

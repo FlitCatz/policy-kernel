@@ -89,23 +89,10 @@ pub(super) fn main() -> ExitCode {
             ExitCode::from(3)
         }
         Err(error) => {
-            eprintln!("policy-local-attest: {}", printable(&error.to_string()));
+            eprintln!("policy-local-attest: {error}");
             ExitCode::from(2)
         }
     }
-}
-
-/// Escape control characters that an input document or Git can put in an error.
-fn printable(error: &str) -> String {
-    let mut text = String::with_capacity(error.len());
-    for character in error.chars() {
-        if character.is_control() {
-            text.extend(character.escape_default());
-        } else {
-            text.push(character);
-        }
-    }
-    text
 }
 
 fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
@@ -167,7 +154,8 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
     }
     let gate = gate
         .map(|(key, pr, policy)| {
-            let template = approved_template(&args.repo, &policy, &expected, &base)?;
+            let template = approved_template(&args.repo, &policy, &expected, &base)
+                .map_err(|error| printable(&error.to_string()))?;
             Ok::<_, Box<dyn Error>>((key, pr, raw_digest(&policy).sha256, template))
         })
         .transpose()?;
@@ -301,6 +289,19 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
             publish(&args.output, ENVELOPE, &signed)
         }
     }
+}
+
+/// Escape control characters that the policy or scope can put in a template refusal.
+fn printable(error: &str) -> String {
+    let mut text = String::with_capacity(error.len());
+    for character in error.chars() {
+        if character.is_control() {
+            text.extend(character.escape_default());
+        } else {
+            text.push(character);
+        }
+    }
+    text
 }
 
 /// Check the scope against the base policy's contextual bindings, as the gate will.
