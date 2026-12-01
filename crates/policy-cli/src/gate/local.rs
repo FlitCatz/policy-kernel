@@ -151,13 +151,12 @@ impl LocalPolicy {
 
         let expected: ExpectedScopeV1 = read_document(directory, "expected.json")?;
         let observations: ImportedObservationsV1 = read_document(directory, "observations.json")?;
-        let filled = expected.template_digest()?;
-        // The signature must cover these documents before their template is hashed or reported.
+        // The signature must cover these documents before their approval digest is computed or reported.
         if run.subject != expected.subject
             || run.run_id != observations.run.subject.run_id
             || run.scope_id != observations.run.subject.scope_id
             || run.expected_scope_digest != expected.digest()?
-            || run.scope_template_digest != filled
+            || run.scope_template_digest != expected.template_digest()?
             || run.native_run_digest != observations.run.digest()?
             || run.observations_digest
                 != canonical_local_digest(LocalDigestRole::ImportedObservations, &observations)?
@@ -171,7 +170,7 @@ impl LocalPolicy {
             .flat_map(NativePolicy::contextual_bindings)
             .map(|binding| (&binding.id, binding))
             .collect();
-        let approved = approval_digest(api, request, &templates, &expected, &filled)?;
+        let approved = approval_digest(api, request, &templates, &expected)?;
         if !policy
             .approved_scope_template_digests
             .contains(&approved.sha256)
@@ -231,20 +230,14 @@ fn approval_digest(
     request: &LocalRequest<'_>,
     templates: &BTreeMap<&SensorId, &Contextual>,
     expected: &ExpectedScopeV1,
-    filled: &LocalDigest,
 ) -> Result<LocalDigest> {
     let bindings = expected.bindings.observations.as_slice();
-    let contextual = || {
-        bindings
-            .iter()
-            .filter_map(|binding| templates.get(&binding.id))
-    };
-    if contextual().next().is_none() {
-        return Ok(filled.clone());
-    }
-
     let pull = request.pull;
-    let inventory = if contextual().any(|template| template.uses_inventory()) {
+    let inventory = if bindings
+        .iter()
+        .filter_map(|binding| templates.get(&binding.id))
+        .any(|template| template.uses_inventory())
+    {
         let inventory = api.source_inventory(&pull.head.sha)?;
         if inventory != &expected.subject.source_inventory_digest {
             return Err(
