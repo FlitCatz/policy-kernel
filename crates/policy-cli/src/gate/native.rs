@@ -9,7 +9,9 @@ use flate2::bufread::DeflateDecoder;
 use group::ActiveScope;
 pub(super) use group::NativeMember;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
-use policy_local_attest::{Binding, BindingValues, Contextual};
+use policy_local_attest::{
+    deserialize_local_bindings, Binding, BindingValues, Contextual, LocalBindings,
+};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
     ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, VersionV1,
@@ -40,6 +42,8 @@ pub(super) struct NativePolicy {
     artifact_key: Option<SensorId>,
     pub requirements: RequirementsV1,
     bindings: RequiredSet<Binding>,
+    #[serde(default, deserialize_with = "deserialize_local_bindings")]
+    local_bindings: Option<RequiredSet<Binding>>,
     #[serde(default)]
     reports: Vec<ReportSelection>,
     #[serde(default)]
@@ -70,13 +74,13 @@ impl NativePolicy {
         self.artifact_key.as_ref().unwrap_or(check)
     }
 
-    pub fn bindings(&self) -> &[Binding] {
-        self.bindings.as_slice()
+    pub fn bindings_for_local(&self) -> LocalBindings<'_> {
+        LocalBindings::new(self.bindings.as_slice(), self.local_bindings.as_ref())
     }
 
-    pub fn contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {
-        self.bindings
-            .as_slice()
+    pub fn local_contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {
+        self.bindings_for_local()
+            .selected()
             .iter()
             .filter_map(|binding| match binding {
                 Binding::Fixed(_) => None,
@@ -84,9 +88,9 @@ impl NativePolicy {
             })
     }
 
-    pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
-        self.bindings
-            .as_slice()
+    pub fn local_fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
+        self.bindings_for_local()
+            .selected()
             .iter()
             .filter_map(|binding| match binding {
                 Binding::Fixed(binding) => Some(binding),

@@ -61,6 +61,15 @@ struct Contextual {
 impl Contextual {
     /// A repository whose base commit holds a policy with one contextual binding.
     fn new(expected: &Value, approved: &str, seed: &str) -> Self {
+        Self::with_policy(expected, approved, seed, |_| {})
+    }
+
+    fn with_policy(
+        expected: &Value,
+        approved: &str,
+        seed: &str,
+        customize: impl FnOnce(&mut Value),
+    ) -> Self {
         let fixture = Fixture::new("pass");
         let repo = fixture.args().repo;
         let older = commit_files(&repo, &[("source", seed.as_bytes())]);
@@ -69,6 +78,7 @@ impl Contextual {
         policy["checks"][0]["source"]["bindings"] = json!([template(parser)]);
         policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
             json!([approved]);
+        customize(&mut policy);
         let policy = serde_json::to_vec(&policy).unwrap();
         let base = commit_files(&repo, &[("gate.json", &policy)]);
         let head = commit_files(&repo, &[("source", format!("{seed} changed").as_bytes())]);
@@ -195,6 +205,21 @@ fn expected_scope_from_another_base_or_tree_is_refused_before_the_runner() {
     let mut args = context.args();
     args.base.clone_from(head);
     context.refuse(args, binding);
+}
+
+#[test]
+fn local_override_refuses_a_ci_binding_before_the_runner() {
+    let expected = read(&Fixture::new("pass").args().expected);
+    let context = Contextual::with_policy(&expected, RUN_TEMPLATE, "source", |policy| {
+        let source = &mut policy["checks"][0]["source"];
+        let mut local = source["bindings"][0].clone();
+        local["configuration"]["environment"] = json!({"LOCAL":"dedicated"});
+        source["local_bindings"] = json!([local]);
+    });
+    context.refuse(
+        context.args(),
+        "expected scope binding unit does not match the base policy at this base and head",
+    );
 }
 
 #[test]

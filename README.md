@@ -233,7 +233,9 @@ registry must parse. An invalid entry yields `unknown` with its line number.
 The signed scope must cover each locally routed check's
 native rules and bindings under the same approved requirements file. Approval
 covers the named sources in contextual bindings, and the gate checks the signed
-values against the current PR. Use the same verifier version to sign and
+values against the current PR. A locally listed native check can set
+`source.local_bindings` for its signed local scope while CI uses `source.bindings`.
+Use the same verifier version to sign and
 evaluate the run. Sign again after upgrading. The gate prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.

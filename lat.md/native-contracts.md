@@ -285,22 +285,27 @@ and the [gate signing guide](../docs/integrations/local-runner-signing.md).
 
 ### Template check before the run
 
-When a locally listed check in the base gate policy has a contextual binding, gate mode checks the expected scope against that policy before starting the runner and shows the approved template digest.
+Gate mode checks the expected scope before starting the runner when the base policy declares local contextual bindings or a local override. The signing screen shows the approved template digest.
 
 [[crates/policy-local-attest/src/policy.rs#LocalTemplatePolicy]] reads only the
-policy parts that decide the template. [[crates/policy-local-attest/src/template.rs#ScopeTemplates]]
+policy parts that decide the template. [[crates/policy-local-attest/src/policy.rs#LocalBindings]]
+selects the local override or shared list for both the attester and the gate.
+[[crates/policy-local-attest/src/template.rs#ScopeTemplates]]
 holds the one template calculation, shared with [[ci-gate#Signed local evidence]].
 The attester fills it from the `--base` commit, the head and `git ls-tree`, and
 the gate from GitHub, whose values decide the verdict. The statement still
 records the filled scope digest. Only this check's refusals escape control characters, checked by
-[[crates/policy-local-attest/src/template_tests.rs#template_refusals_never_send_control_characters_to_the_terminal]]. Policies without a local contextual binding
-and controller mode keep their screen and signed bytes.
+[[crates/policy-local-attest/src/template_tests.rs#template_refusals_never_send_control_characters_to_the_terminal]].
+Policies whose local checks use neither contextual bindings nor `local_bindings`
+keep their screen and signed bytes. Controller mode also keeps its screen and signed bytes.
 
 [[crates/policy-local-attest/src/template_tests.rs#unapproved_template_runs_nothing_and_names_the_digest_the_gate_computes]]
 and [[crates/policy-local-attest/src/template_tests.rs#expected_scope_from_another_base_or_tree_is_refused_before_the_runner]]
 cover refusal before the runner, and
 [[crates/policy-local-attest/src/template_tests.rs#unparseable_gate_policy_is_refused_before_the_runner]]
 an unreadable policy.
+[[crates/policy-local-attest/src/template_tests.rs#local_override_refuses_a_ci_binding_before_the_runner]]
+covers a CI value refused before a local run starts.
 [[crates/policy-local-attest/src/template_tests.rs#signing_screen_shows_the_approved_template_digest]],
 [[crates/policy-local-attest/src/template_tests.rs#policy_without_local_contextual_bindings_keeps_its_screen]]
 and [[crates/policy-local-attest/src/template_tests.rs#controller_mode_keeps_its_screen_and_signed_bytes]]

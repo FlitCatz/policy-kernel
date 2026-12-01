@@ -53,6 +53,11 @@ impl LocalPolicy {
         {
             return Err("invalid local gate policy: configure a registry, native checks and distinct CI-only labels".into());
         }
+        for native in self.native_policies(checks) {
+            native
+                .bindings_for_local()
+                .validate_observation_rules(&native.requirements)?;
+        }
         self.templates(checks)?;
         Ok(())
     }
@@ -63,7 +68,7 @@ impl LocalPolicy {
     ) -> Result<ScopeTemplates<'a>> {
         ScopeTemplates::new(
             self.native_policies(checks)
-                .flat_map(NativePolicy::bindings),
+                .map(NativePolicy::bindings_for_local),
         )
     }
 
@@ -75,7 +80,7 @@ impl LocalPolicy {
             .iter()
             .filter_map(|id| match &checks[id].source {
                 Source::Native(native) => Some(native.as_ref()),
-                Source::Light => None,
+                Source::Light(_) => None,
             })
     }
 
@@ -243,7 +248,7 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
         ));
     }
     if let Some(binding) = native
-        .fixed_bindings()
+        .local_fixed_bindings()
         .find(|binding| !scope.bindings.observations.as_slice().contains(binding))
     {
         return Some(format!(
@@ -252,7 +257,7 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
         ));
     }
     // Approval already checked every contextual binding present in the scope.
-    if let Some(binding) = native.contextual_bindings().find(|binding| {
+    if let Some(binding) = native.local_contextual_bindings().find(|binding| {
         !scope
             .bindings
             .observations

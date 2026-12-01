@@ -304,8 +304,7 @@ fn printable(error: &str) -> String {
     text
 }
 
-/// Check the scope against the base policy's contextual bindings, as the gate will.
-/// A policy without any has no named template to check or show.
+/// Check the scope against the base policy's local templates and overrides.
 fn approved_template(
     repo: &Path,
     policy: &[u8],
