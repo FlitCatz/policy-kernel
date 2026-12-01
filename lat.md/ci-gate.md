@@ -93,8 +93,9 @@ incomplete or ambiguous tree responses and emits `git ls-tree -r -z` bytes.
 It refuses caret notation in paths because `gh` rewrites control characters to it,
 and the replacement character because it may stand for undecodable path bytes.
 [[crates/policy-cli/src/gate/native.rs#NativePolicy#expected]] checks the subject
-inventory digest when a binding uses that source. Only those checks need
-the recursive tree observation.
+inventory digest when a CI binding uses that source.
+[[ci-gate#Signed local evidence]] does so for signed local scopes. Other
+evaluations need no recursive tree observation.
 
 ## Fixture coverage
 

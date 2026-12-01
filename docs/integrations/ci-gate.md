@@ -150,7 +150,8 @@ the existing `scope_template` role. The gate takes the observations from the
 signed scope's binding list in order. For a contextual binding, it first
 checks that the signed binding equals a candidate rendered from the base
 policy, then hashes that policy binding document with its source names and
-choices. Fixed bindings are hashed as recorded, so a fixed-only scope keeps
+choices. Omitting `parser` and setting it to `null` render the same binding but
+give different approval digests. Fixed bindings are hashed as recorded, so a fixed-only scope keeps
 its existing digest. The signature still covers the scope with its filled-in
 bindings. The gate computes the approval digest only after the submitted
 documents match the signed run. If the template lacks approval, the refusal
