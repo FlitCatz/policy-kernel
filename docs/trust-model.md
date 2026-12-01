@@ -145,7 +145,8 @@ from and weaker than `ci_observed` and `trusted_runner_attested`:
 - A registered local runner signs a statement binding repository, head, tree, base,
   the filled scope and the run and result digests. The advisory PR gate checks
   contextual bindings against GitHub observations and checks approval using
-  the template with named sources. The attester runs
+  the template with named sources. In gate mode the attester applies the same
+  template check to the local Git state before it runs anything. It runs
   one explicit command in a clean worktree, checks the Git state and observation
   times, and verifies the raw evidence against the scope. When the scope is
   satisfied, it shows the owner a result summary and the SHA-256 of the exact

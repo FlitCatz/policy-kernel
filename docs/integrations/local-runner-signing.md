@@ -34,10 +34,13 @@ against `ssh-keygen -lf ~/.ssh/policy-kernel-runner.pub` on the owner's
 machine. Put the same ID in `policy.local_runner_evidence.allowed_runner_ids`.
 Supply the approved combined scope template hash in
 `approved_scope_template_digests`. For contextual bindings, approve the
-policy document with the named sources and allowed choices. The gate
-recomputes this hash and reports it if approval is missing. Compare it against
-the reviewed [template projection](ci-gate.md#signed-local-runs) before adding
-it to the policy. Configure the runner, check tooling, CI
+policy document with the named sources and allowed choices. The attester
+computes this hash before it starts the runner and reports it if approval is
+missing. The gate recomputes the same hash from the signed documents. It does
+not depend on the base or head, so the reported hash is also how you obtain the
+first approval. Compare it against the reviewed
+[template projection](ci-gate.md#signed-local-runs) before adding it to the
+policy. Configure the runner, check tooling, CI
 policy and toolchain pins in `ci_required_when`, and configure the labels that
 require hosted CI in `local_attestation.ci_required_labels`. See the
 [gate configuration](ci-gate.md#signed-local-runs).
@@ -79,13 +82,27 @@ policy-local-attest \
   -- /owner/bin/local-check /work/run/run.json /work/run/reports
 ```
 
+If a check listed in the base policy's `local_attestation.checks` has a
+contextual binding, the attester checks the expected scope before it starts the
+runner. It reads the policy from `--base`, fills the bindings with the `--base`
+commit, `HEAD` and, if used, the SHA-256 of `git ls-tree -r -z HEAD`, and
+applies the gate's template rules. It runs nothing and exits with an error when
+the expected scope was prepared for a different base, head or inventory, or the
+template is not approved. An unapproved template's error ends with the computed
+digest. A base policy the attester cannot parse is also refused before the run. The gate still decides the verdict. It
+alone checks the PR and base tip on GitHub, the registry, and whether the scope
+covers each required check.
+
 The attester verifies the run and displays the repository, PR, head and tree,
 base, policy and scope-template hashes, runner and scope, and the SHA-256 of
 the statement it will sign. For a fixed-only scope, you can compare the
-displayed template digest to the reviewed expected scope for initial approval
-and decline signing. With contextual bindings the preview shows the
-filled-in scope digest. Base-policy approval uses the digest with named
-sources.
+displayed scope template digest to the reviewed expected scope for initial
+approval and decline signing. When the policy has local contextual bindings,
+the preview also shows `Approved template SHA-256`. Compare that digest to
+`approved_scope_template_digests`. The `Scope template SHA-256` line shows the
+filled-in scope digest that the statement records, which changes with the base
+and head. With a policy that has no local contextual bindings, the attester
+leaves the template approval check to the gate.
 When signing, compare the preview to the intended PR and result, type `yes` in
 the terminal, then touch the key when OpenSSH prompts. One confirmation and one
 signature cover the combined run for that PR snapshot. If the head, base or

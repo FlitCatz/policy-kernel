@@ -1,19 +1,17 @@
 //! Qualify a single signed run for the base policy's locally eligible checks.
 use super::{
-    bindings::{BindingValues, Contextual},
     github::{GitHub, Pull},
     native::{safe_path, NativePolicy},
     Check, Evidence, Result, Source,
 };
 use policy_contracts::{CommitSha, PolicySnapshot, SensorId};
 use policy_core::requires_ci_for_local_evidence;
-use policy_local_attest::{GateAttestation, GateStatement};
+use policy_local_attest::{GateAttestation, GateStatement, ScopeTemplates, Snapshot};
 use policy_native_contracts::{
-    canonical_local_digest, ExpectedScopeV1, LocalDigest, LocalDigestRole, ScopeStatus,
+    canonical_local_digest, ExpectedScopeV1, LocalDigestRole, ScopeStatus,
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 use serde::{de::DeserializeOwned, Deserialize};
-use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
@@ -55,20 +53,18 @@ impl LocalPolicy {
         {
             return Err("invalid local gate policy: configure a registry, native checks and distinct CI-only labels".into());
         }
-        let mut contextual = BTreeSet::new();
-        let mut fixed = BTreeSet::new();
-        for native in self.native_policies(checks) {
-            for binding in native.contextual_bindings() {
-                if !contextual.insert(&binding.id) {
-                    return Err(ambiguous_binding(&binding.id));
-                }
-            }
-            fixed.extend(native.fixed_bindings().map(|binding| &binding.id));
-        }
-        if let Some(id) = contextual.intersection(&fixed).next() {
-            return Err(ambiguous_binding(id));
-        }
+        self.templates(checks)?;
         Ok(())
+    }
+
+    fn templates<'a>(
+        &'a self,
+        checks: &'a BTreeMap<&SensorId, &Check>,
+    ) -> Result<ScopeTemplates<'a>> {
+        ScopeTemplates::new(
+            self.native_policies(checks)
+                .flat_map(NativePolicy::bindings),
+        )
     }
 
     fn native_policies<'a>(
@@ -165,22 +161,15 @@ impl LocalPolicy {
                 "local attestation does not match the submitted native run and scope".into(),
             );
         }
-        let templates = self
-            .native_policies(checks)
-            .flat_map(NativePolicy::contextual_bindings)
-            .map(|binding| (&binding.id, binding))
-            .collect();
-        let approved = approval_digest(api, request, &templates, &expected)?;
-        if !policy
-            .approved_scope_template_digests
-            .contains(&approved.sha256)
-        {
-            return Err(format!(
-                "local scope template is not approved by the base policy: {}",
-                approved.sha256
-            )
-            .into());
-        }
+        self.templates(checks)?.approve(
+            &policy.approved_scope_template_digests,
+            &expected,
+            &Snapshot {
+                base: request.base_tip,
+                head: &pull.head.sha,
+            },
+            || api.source_inventory(&pull.head.sha).cloned(),
+        )?;
         let maximum_age = Duration::from_secs(
             policy
                 .maximum_age_seconds
@@ -219,57 +208,6 @@ impl LocalPolicy {
         }
         Ok((signed.statement, expected))
     }
-}
-
-fn ambiguous_binding(id: &SensorId) -> Box<dyn std::error::Error> {
-    format!("invalid local gate policy: ambiguous contextual binding {id}").into()
-}
-
-fn approval_digest(
-    api: &GitHub<'_>,
-    request: &LocalRequest<'_>,
-    templates: &BTreeMap<&SensorId, &Contextual>,
-    expected: &ExpectedScopeV1,
-) -> Result<LocalDigest> {
-    let bindings = expected.bindings.observations.as_slice();
-    let pull = request.pull;
-    let inventory = if bindings
-        .iter()
-        .filter_map(|binding| templates.get(&binding.id))
-        .any(|template| template.uses_inventory())
-    {
-        let inventory = api.source_inventory(&pull.head.sha)?;
-        if inventory != &expected.subject.source_inventory_digest {
-            return Err(
-                "local subject source inventory digest does not match the PR head tree".into(),
-            );
-        }
-        Some(inventory)
-    } else {
-        None
-    };
-    let values = BindingValues {
-        base: request.base_tip.as_str(),
-        head: pull.head.sha.as_str(),
-        inventory,
-    };
-    let observations = bindings
-        .iter()
-        .map(|binding| {
-            let Some(template) = templates.get(&binding.id) else {
-                return Ok(serde_json::to_value(binding)?);
-            };
-            if !template.matches(&values, binding)? {
-                return Err(format!(
-                    "signed local binding {} does not match the base policy in this PR context",
-                    binding.id
-                )
-                .into());
-            }
-            Ok(template.document().clone())
-        })
-        .collect::<Result<Vec<Value>>>()?;
-    Ok(expected.template_digest_with(&observations)?)
 }
 
 /// Name the first part of `check` that the signed scope does not cover.
@@ -320,11 +258,11 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
             .observations
             .as_slice()
             .iter()
-            .any(|signed| signed.id == binding.id)
+            .any(|signed| &signed.id == binding.id())
     }) {
         return Some(format!(
             "signed local scope does not cover binding {}",
-            binding.id
+            binding.id()
         ));
     }
     requirements

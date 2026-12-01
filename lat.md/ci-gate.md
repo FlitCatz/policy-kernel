@@ -85,7 +85,7 @@ describes the policy and report fields.
 
 CI and signed local evidence can match commands and configuration rendered from the base SHA, head SHA, and recomputed head tree inventory. Fixed bindings use the existing native v1 digests.
 
-[[crates/policy-cli/src/gate/bindings.rs#Binding]] accepts fixed digests or
+[[crates/policy-local-attest/src/template.rs#Binding]] accepts fixed digests or
 whole-value JSON operators. The gate derives at most 16 candidate pairs per
 binding and compares the observed digests with those candidates.
 The [[crates/policy-cli/src/gate/github.rs#GitTree]] reader refuses
@@ -178,7 +178,7 @@ CI-only labels, policy or registry edits force CI.
 [[crates/policy-cli/src/gate/local.rs#uncovered]] keeps a listed check unknown
 unless the signed scope matches the approved file digest, includes the check's
 native requirements, observation rules and bindings, and applies only declared
-exemptions to those requirements or observations. [[crates/policy-cli/src/gate/local.rs#approval_digest]]
+exemptions to those requirements or observations. [[crates/policy-local-attest/src/template.rs#ScopeTemplates]]
 matches each signed contextual binding against the base policy rendered with
 the current base tip, PR head and, when used, verified subject inventory. The
 approval digest uses the named-source policy document for each contextual
@@ -188,7 +188,8 @@ digest still covers the filled scope. [[crates/policy-cli/src/gate/local.rs#Loca
 matches the submitted documents to the signed run before that digest is computed or any
 tree is read. A contextual ID is declared once across
 all locally listed checks, even when a second template would be identical, and
-cannot also name a fixed binding.
+cannot also name a fixed binding. [[native-contracts#Local attester#Template check before the run]]
+uses the same calculation.
 The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
@@ -235,3 +236,5 @@ checks that documents outside the signature yield no digest or tree read.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#each_approved_field_changes_the_local_approval_digest]]
 and [[crates/policy-cli/src/gate/tests/local_contextual.rs#a_signed_parser_must_match_the_template_parser]]
 cover approval sensitivity and the signed parser.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#the_attester_computes_the_same_approval_as_the_gate]]
+checks that the attester's approval and refusals equal the gate's for the same documents.

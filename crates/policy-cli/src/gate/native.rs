@@ -2,7 +2,6 @@
 mod group;
 
 use super::{
-    bindings::{Binding, BindingValues, Contextual},
     github::{Artifact, GitHub, Job, Pull, Run},
     CheckEvidence, Result, Verdict,
 };
@@ -10,6 +9,7 @@ use flate2::bufread::DeflateDecoder;
 use group::ActiveScope;
 pub(super) use group::NativeMember;
 use policy_contracts::{ExecutionId, SensorId, UtcTimestamp};
+use policy_local_attest::{Binding, BindingValues, Contextual};
 use policy_native_contracts::{
     ArtifactRole, BindingsV1, ExpectedScopeV1, LocalMode, LocalScopeResultV1, NativeRunV1,
     ObservationBindingV1, RecordId, RequiredSet, RequirementsV1, ScopeStatus, VersionV1,
@@ -68,6 +68,10 @@ pub(super) struct JobContext<'a> {
 impl NativePolicy {
     pub fn artifact_key<'a>(&'a self, check: &'a SensorId) -> &'a SensorId {
         self.artifact_key.as_ref().unwrap_or(check)
+    }
+
+    pub fn bindings(&self) -> &[Binding] {
+        self.bindings.as_slice()
     }
 
     pub fn contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {

@@ -283,6 +283,26 @@ touch flag and the absolute signer path before execution and issues an SSHSIG in
 atomically. See the [controller CLI reference](../action/controller.md#issuing-a-local-attestation)
 and the [gate signing guide](../docs/integrations/local-runner-signing.md).
 
+### Template check before the run
+
+When a locally listed check in the base gate policy has a contextual binding, gate mode checks the expected scope against that policy before starting the runner and shows the approved template digest.
+
+[[crates/policy-local-attest/src/policy.rs#LocalTemplatePolicy]] reads only the
+policy parts that decide the template. [[crates/policy-local-attest/src/template.rs#ScopeTemplates]]
+holds the one template calculation, shared with [[ci-gate#Signed local evidence]].
+The attester fills it from the `--base` commit, the head and `git ls-tree`, and
+the gate from GitHub, whose values decide the verdict. The statement still
+records the filled scope digest. Policies without a local contextual binding
+and controller mode keep their screen and signed bytes.
+
+[[crates/policy-local-attest/src/template_tests.rs#unapproved_template_runs_nothing_and_names_the_digest_the_gate_computes]]
+and [[crates/policy-local-attest/src/template_tests.rs#expected_scope_from_another_base_or_tree_is_refused_before_the_runner]]
+cover refusal before the runner.
+[[crates/policy-local-attest/src/template_tests.rs#signing_screen_shows_the_approved_template_digest]],
+[[crates/policy-local-attest/src/template_tests.rs#policy_without_local_contextual_bindings_keeps_its_screen]]
+and [[crates/policy-local-attest/src/template_tests.rs#controller_mode_keeps_its_screen_and_signed_bytes]]
+cover the screen and the signed bytes.
+
 ### Attester rejection tests
 
 Attester tests exercise Git and native artifact checks, owner rejection and signer failure, including preservation of existing output.

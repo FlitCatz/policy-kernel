@@ -1,7 +1,10 @@
 use clap::{ArgGroup, Parser};
-use policy_contracts::{CommitSha, ExecutionId, UtcTimestamp};
+use policy_contracts::{CommitSha, ExecutionId, Sha256Digest, UtcTimestamp};
 use policy_core::canonical_json;
-use policy_local_attest::{GateAttestation, GateStatement, SigningKey, DEFAULT_SSH_KEYGEN};
+use policy_local_attest::{
+    GateAttestation, GateStatement, LocalTemplatePolicy, SigningKey, Snapshot, TemplateError,
+    DEFAULT_SSH_KEYGEN,
+};
 use policy_native_importer::{import_run, raw_digest, ExpectedIdentity};
 use policy_native_verifier::{contracts::*, evaluate_scope};
 use rustix::termios::{tcflush, QueueSelector};
@@ -143,12 +146,18 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
                 &["cat-file", "blob", &format!("{base}:{policy}")],
             )?;
             let pr = args.pr.ok_or("gate mode requires the PR number")?;
-            Ok::<_, Box<dyn Error>>((key, pr, raw_digest(&policy_bytes).sha256))
+            Ok::<_, Box<dyn Error>>((key, pr, policy_bytes))
         })
         .transpose()?;
     if before.head != expected.subject.head {
         return Err("expected scope head does not match the Git worktree".into());
     }
+    let gate = gate
+        .map(|(key, pr, policy)| {
+            let template = approved_template(&args.repo, &policy, &expected, &base)?;
+            Ok::<_, Box<dyn Error>>((key, pr, raw_digest(&policy).sha256, template))
+        })
+        .transpose()?;
 
     let started_at = now();
     let status = Command::new(&args.runner[0])
@@ -227,7 +236,7 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
     };
     statement.validate()?;
     match gate {
-        Some((key, pr, policy_sha256)) => {
+        Some((key, pr, policy_sha256, template)) => {
             let statement = GateStatement {
                 pr,
                 policy_sha256,
@@ -240,10 +249,13 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
                 .unwrap_or_else(|| Path::new(DEFAULT_SSH_KEYGEN));
             let mut command = key.command(executable, &mut handle)?;
             let payload = canonical_json(&statement)?;
-            let context = format!(
+            let mut context = format!(
                 "PR {}, base policy SHA-256 {}\n",
                 statement.pr, statement.policy_sha256
             );
+            if let Some(template) = template {
+                context.push_str(&format!("Approved template SHA-256 {template}\n"));
+            }
             let summary = signing_summary(&statement.run, &context, &payload);
             let Some(signature) = sign(&statement.run, &mut command, &payload, &summary, confirm)?
             else {
@@ -275,6 +287,37 @@ fn attest(args: Args, confirm: impl FnOnce(&str) -> bool) -> Result<Outcome> {
             signed.validate()?;
             publish(&args.output, ENVELOPE, &signed)
         }
+    }
+}
+
+/// Check the scope against the base policy's contextual bindings, as the gate will.
+/// A policy without any has no named template to check or show.
+fn approved_template(
+    repo: &Path,
+    policy: &[u8],
+    expected: &ExpectedScopeV1,
+    base: &CommitSha,
+) -> Result<Option<Sha256Digest>> {
+    let Some(policy) = LocalTemplatePolicy::read(policy)? else {
+        return Ok(None);
+    };
+    let head = &expected.subject.head;
+    let snapshot = Snapshot { base, head };
+    let inventory = || {
+        let tree = git(repo, &["ls-tree", "-r", "-z", head.as_str()])?;
+        Ok(raw_digest(&tree))
+    };
+    match policy.approve(expected, &snapshot, inventory) {
+        Ok(digest) => Ok(Some(digest)),
+        // Nothing is signed yet, so name the prepared scope rather than a signed run.
+        Err(TemplateError::Inventory) => {
+            Err("expected scope source inventory digest does not match the Git tree at HEAD".into())
+        }
+        Err(TemplateError::Binding(id)) => Err(format!(
+            "expected scope binding {id} does not match the base policy at this base and head"
+        )
+        .into()),
+        Err(error) => Err(error.into()),
     }
 }
 

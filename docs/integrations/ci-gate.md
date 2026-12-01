@@ -155,7 +155,11 @@ give different approval digests. Fixed bindings are hashed as recorded, so a fix
 its existing digest. The signature still covers the scope with its filled-in
 bindings. The gate computes the approval digest only after the submitted
 documents match the signed run. If the template lacks approval, the refusal
-includes the computed digest.
+includes the computed digest. In gate mode, the
+[attester](local-runner-signing.md#sign-the-current-pr-run) applies the same
+template rules before it starts the runner when a locally listed check has a
+contextual binding. It refuses an unapproved template with the same digest and
+shows the approved digest for signing.
 
 Declare each contextual binding ID once across all checks listed in
 `local_attestation.checks`, including checks outside the current PR's scope.
