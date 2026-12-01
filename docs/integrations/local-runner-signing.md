@@ -63,7 +63,10 @@ the result. Run and sign again after upgrading.
 
 Fetch the target branch, check out the exact PR head in a clean worktree, and
 prepare an independent `ExpectedScopeV1` for the approved checks with at least
-one test suite. Fill contextual bindings with the fetched base branch tip
+one test suite. Use each check's `source.local_bindings` when declared and
+`source.bindings` otherwise. Use that same local binding list for the scope's
+approval digest. See [local binding overrides](ci-gate.md#local-binding-overrides).
+Fill contextual bindings with the fetched base branch tip
 used for `--base`, the exact PR head, and, if used, the source inventory of
 that head. Use the inventory digest in the signed scope's subject as well.
 The runner writes a fresh `NativeRunV1` manifest and raw reports. Keep the expected scope,

@@ -905,6 +905,95 @@ fn native_policy() -> Value {
     })
 }
 
+#[test]
+fn ci_artifacts_use_the_ci_binding_even_with_a_local_override() {
+    let local = LocalFixture::new();
+    let mut ci = Fixture::new();
+    let report = |ci: &mut Fixture, configuration: &str| {
+        let mut run = native_manifest("verify", VERIFY, 0, HEAD);
+        let configuration_digest =
+            canonical_digest(DigestRole::Configuration, &configuration).unwrap();
+        run["observations"][0]["configuration_digest"] = json!(configuration_digest);
+        ci.ci().artifacts.clear();
+        ci.native_job("verify", native_archive(&run, b"ran verify"), VERIFY);
+        let policy = ci.policy.as_mut().unwrap();
+        policy["local_attestation"] = local.material["policy"]["local_attestation"].clone();
+        policy["local_attestation"]["checks"] = json!(["verify"]);
+        policy["local_attestation"]["ci_required_labels"] = json!(["ci-only"]);
+        policy["policy"]["local_runner_evidence"] =
+            local.material["policy"]["policy"]["local_runner_evidence"].clone();
+        let source = &mut policy["checks"][0]["source"];
+        let mut local_bindings = source["bindings"].clone();
+        local_bindings[0]["configuration_digest"] =
+            json!(canonical_digest(DigestRole::Configuration, &"local").unwrap());
+        source["local_bindings"] = local_bindings;
+        ci.pull["labels"] = json!([{"name":"ci-only"}]);
+        ci.ci().run["pull_requests"][0] = ci.pull.clone();
+        ci.evaluate()
+    };
+
+    let valid = report(&mut ci, "v1");
+    assert_eq!(valid.verdict, Verdict::Ready, "{valid:?}");
+    assert_eq!(
+        valid.evidence_classes,
+        [policy_contracts::TrustClass::CiObserved]
+    );
+
+    contextual::require_native_reason(report(&mut ci, "local"), "BINDING_MISMATCH");
+}
+
+#[test]
+fn local_bindings_require_a_listed_native_check() {
+    let mut native = native_policy();
+    native["local_bindings"] = native["bindings"].clone();
+
+    let mut no_local_policy = Fixture::new();
+    no_local_policy.policy.as_mut().unwrap()["checks"][0]["source"] = native.clone();
+    let report = no_local_policy.evaluate();
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(
+        report
+            .reason
+            .contains("local_bindings requires a local check: verify"),
+        "{report:?}"
+    );
+
+    let mut unlisted = LocalFixture::new();
+    unlisted.github.policy.as_mut().unwrap()["checks"][2]["source"] = native.clone();
+    unlisted.require_unknown("local_bindings requires a local check: docs");
+
+    let mut light = Fixture::new();
+    light.policy.as_mut().unwrap()["checks"][0]["source"]["local_bindings"] =
+        native["local_bindings"].clone();
+    let report = light.evaluate();
+    assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+    assert!(
+        report.reason.contains("invalid gate policy at base tip"),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn local_bindings_must_cover_the_native_observation_rules() {
+    for (replacement, reason) in [
+        (Value::Null, "invalid gate policy at base tip"),
+        (json!([]), "required set is empty or duplicated"),
+        (
+            json!([{
+                "id":"different-observation",
+                "command":{"argv":["native-test"],"cwd":"."},
+                "configuration":{},
+            }]),
+            "local_bindings contains a duplicate or undeclared observation ID: different-observation",
+        ),
+    ] {
+        let mut fixture = LocalFixture::new();
+        fixture.github.policy.as_mut().unwrap()["checks"][0]["source"]["local_bindings"] =
+            replacement;
+        fixture.require_unknown(reason);
+    }
+}
+
 #[derive(Clone, Copy)]
 struct NativeJob {
     workflow: &'static str,

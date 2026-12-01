@@ -58,12 +58,13 @@ impl LocalPolicy {
         let mut contextual = BTreeSet::new();
         let mut fixed = BTreeSet::new();
         for native in self.native_policies(checks) {
-            for binding in native.contextual_bindings() {
+            native.validate_local_bindings()?;
+            for binding in native.local_contextual_bindings() {
                 if !contextual.insert(&binding.id) {
                     return Err(ambiguous_binding(&binding.id));
                 }
             }
-            fixed.extend(native.fixed_bindings().map(|binding| &binding.id));
+            fixed.extend(native.local_fixed_bindings().map(|binding| &binding.id));
         }
         if let Some(id) = contextual.intersection(&fixed).next() {
             return Err(ambiguous_binding(id));
@@ -79,7 +80,7 @@ impl LocalPolicy {
             .iter()
             .filter_map(|id| match &checks[id].source {
                 Source::Native(native) => Some(native.as_ref()),
-                Source::Light => None,
+                Source::Light(_) => None,
             })
     }
 
@@ -167,7 +168,7 @@ impl LocalPolicy {
         }
         let templates = self
             .native_policies(checks)
-            .flat_map(NativePolicy::contextual_bindings)
+            .flat_map(NativePolicy::local_contextual_bindings)
             .map(|binding| (&binding.id, binding))
             .collect();
         let approved = approval_digest(api, request, &templates, &expected)?;
@@ -305,7 +306,7 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
         ));
     }
     if let Some(binding) = native
-        .fixed_bindings()
+        .local_fixed_bindings()
         .find(|binding| !scope.bindings.observations.as_slice().contains(binding))
     {
         return Some(format!(
@@ -314,7 +315,7 @@ pub(super) fn uncovered(scope: &ExpectedScopeV1, check: &Check) -> Option<String
         ));
     }
     // Approval already checked every contextual binding present in the scope.
-    if let Some(binding) = native.contextual_bindings().find(|binding| {
+    if let Some(binding) = native.local_contextual_bindings().find(|binding| {
         !scope
             .bindings
             .observations

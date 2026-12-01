@@ -20,7 +20,7 @@ use policy_native_importer::{
 };
 use policy_native_verifier::evaluate_scope;
 use rawzip::{CompressionMethod, ZipArchive};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{
     collections::BTreeSet,
     fs::{self, File},
@@ -40,10 +40,18 @@ pub(super) struct NativePolicy {
     artifact_key: Option<SensorId>,
     pub requirements: RequirementsV1,
     bindings: RequiredSet<Binding>,
+    #[serde(default, deserialize_with = "deserialize_local_bindings")]
+    pub(super) local_bindings: Option<RequiredSet<Binding>>,
     #[serde(default)]
     reports: Vec<ReportSelection>,
     #[serde(default)]
     mappings: Vec<MappingSelection>,
+}
+
+fn deserialize_local_bindings<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<RequiredSet<Binding>>, D::Error> {
+    RequiredSet::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Serialize)]
@@ -70,9 +78,44 @@ impl NativePolicy {
         self.artifact_key.as_ref().unwrap_or(check)
     }
 
-    pub fn contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {
-        self.bindings
+    fn bindings_for_local(&self) -> &[Binding] {
+        self.local_bindings
+            .as_ref()
+            .unwrap_or(&self.bindings)
             .as_slice()
+    }
+
+    pub fn validate_local_bindings(&self) -> Result<()> {
+        let Some(bindings) = &self.local_bindings else {
+            return Ok(());
+        };
+        let mut remaining: BTreeSet<_> = self
+            .requirements
+            .observations
+            .as_slice()
+            .iter()
+            .map(|rule| &rule.id)
+            .collect();
+        for binding in bindings.as_slice() {
+            let id = match binding {
+                Binding::Fixed(binding) => &binding.id,
+                Binding::Contextual(binding) => &binding.id,
+            };
+            if !remaining.remove(id) {
+                return Err(format!(
+                    "local_bindings contains a duplicate or undeclared observation ID: {id}"
+                )
+                .into());
+            }
+        }
+        if let Some(id) = remaining.first() {
+            return Err(format!("local_bindings is missing required observation {id}").into());
+        }
+        Ok(())
+    }
+
+    pub fn local_contextual_bindings(&self) -> impl Iterator<Item = &Contextual> {
+        self.bindings_for_local()
             .iter()
             .filter_map(|binding| match binding {
                 Binding::Fixed(_) => None,
@@ -80,9 +123,8 @@ impl NativePolicy {
             })
     }
 
-    pub fn fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
-        self.bindings
-            .as_slice()
+    pub fn local_fixed_bindings(&self) -> impl Iterator<Item = &ObservationBindingV1> {
+        self.bindings_for_local()
             .iter()
             .filter_map(|binding| match binding {
                 Binding::Fixed(binding) => Some(binding),

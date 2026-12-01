@@ -63,8 +63,25 @@ struct Check {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Source {
-    Light,
+    Light(LightPolicy),
     Native(Box<NativePolicy>),
+}
+
+#[derive(Debug, Deserialize)]
+struct LightPolicy {
+    // Light sources historically ignore extra fields. Reject this field explicitly.
+    #[serde(
+        default,
+        rename = "local_bindings",
+        deserialize_with = "reject_light_local_bindings"
+    )]
+    _local_bindings: (),
+}
+
+fn reject_light_local_bindings<'de, D: Deserializer<'de>>(
+    _: D,
+) -> std::result::Result<(), D::Error> {
+    Err(de::Error::custom("local_bindings requires a native check"))
 }
 
 type ChecksByJob<'a> = BTreeMap<&'a str, Vec<&'a Check>>;
@@ -484,7 +501,7 @@ impl Evidence<'_> {
                 workflow: workflow.path.to_owned(),
                 job_name: check.job.clone(),
                 kind: match check.source {
-                    Source::Light => "light",
+                    Source::Light(_) => "light",
                     Source::Native(_) => "native_run_v1",
                 },
                 job: None,
@@ -514,7 +531,7 @@ impl Evidence<'_> {
                 let native_members = members
                     .iter()
                     .filter_map(|member| match &member.source {
-                        Source::Light => None,
+                        Source::Light(_) => None,
                         Source::Native(policy) => Some(NativeMember {
                             id: &member.id,
                             policy,
@@ -676,6 +693,16 @@ impl GatePolicy {
             }
             members.push(check);
             if let Source::Native(native) = &check.source {
+                if native.local_bindings.is_some()
+                    && !self
+                        .local_attestation
+                        .as_ref()
+                        .is_some_and(|local| local.checks.contains(&check.id))
+                {
+                    return Err(
+                        format!("local_bindings requires a local check: {}", check.id).into(),
+                    );
+                }
                 let key = native.artifact_key(&check.id);
                 if !valid_key(key)
                     || native_artifacts
@@ -692,7 +719,7 @@ impl GatePolicy {
             if members.len() > 1 {
                 NativePolicy::validate_group(members.iter().filter_map(
                     |check| match &check.source {
-                        Source::Light => None,
+                        Source::Light(_) => None,
                         Source::Native(policy) => Some(policy.as_ref()),
                     },
                 ))?;
@@ -769,7 +796,7 @@ fn evaluate_job(
         _ => return Err(concluded().into()),
     }
     match &check.source {
-        Source::Light => Ok((
+        Source::Light(_) => Ok((
             Verdict::Ready,
             "named CI job succeeded (light evidence)".into(),
         )),

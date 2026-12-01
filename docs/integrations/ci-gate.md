@@ -190,6 +190,7 @@ and `bindings`. Each binding is a fixed `ObservationBindingV1` or a
 [contextual binding](#contextual-bindings) rendered by the gate. Every selected
 native check requires its declared native scope. The artifact, importer and
 verifier use the [native v1 contract](native-contracts-v1.md).
+See the [native source schema](../../crates/policy-cli/schemas/native-source.schema.json).
 
 - Upload `native-run-<key>` from the job. The optional `artifact_key` in the
   base policy defaults to the check ID. An artifact key can identify only one
@@ -222,6 +223,21 @@ Evidence from multiple jobs is evaluated together under distinct check IDs.
 An observation named `unit` in two different jobs remains two observations.
 Duplicate observed job, artifact, or observation identities within their
 namespace withhold readiness.
+
+### Local binding overrides
+
+A native check listed in `local_attestation.checks` may declare
+`source.local_bindings` for signed local evidence. Use the same fixed or
+contextual binding format as `source.bindings` and supply exactly one binding
+per observation in `source.requirements.observations`. The local list replaces
+the entire binding list for signed local scope coverage and template approval.
+When the field is omitted, signed local evidence uses `source.bindings`.
+Declaring `local_bindings` on any other check is a gate policy error.
+
+CI continues to use `source.bindings`, including when a CI-only condition
+routes a local check to hosted CI. Put path-specific commands or configurations
+in the list for that path. A CI artifact that only matches a local binding or
+a signed local run that only matches a CI binding yields `unknown`.
 
 ### Native checks that share a job
 

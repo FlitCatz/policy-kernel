@@ -7,6 +7,8 @@ use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 // Canonical scope-template digest of the document below and the existing
 // fixture's requirements, 3600-second maximum age, and local_advisory mode.
 const APPROVED: &str = "e468cba5135e75418819eef4052a1f649af6d386f4fc8d2e9f0d708a77e33483";
+// The same canonical envelope with the local-only environment in place of $one_of.
+const LOCAL_APPROVED: &str = "6ffc47516c8e36038e435260c4d7ffd38c1c194715a0f0cd4991c46351386a7d";
 // Digest of the same scope with its bindings filled in, which approves nothing.
 const FILLED: &str = "1ff83dda087d95bfc65e5a114ecc9f0adee06b2e0975ade3080447b1a44c2d32";
 const BLOB: &str = "3333333333333333333333333333333333333333";
@@ -87,6 +89,19 @@ impl Run {
         case: &str,
         customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
     ) -> LocalFixture {
+        self.signed_with_fixture(
+            case,
+            customize,
+            include_str!("../../../tests/fixtures/gate-local-contextual-signatures.json"),
+        )
+    }
+
+    fn signed_with_fixture(
+        self,
+        case: &str,
+        customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
+        signatures: &str,
+    ) -> LocalFixture {
         let context = self.context;
         let mut fixture = LocalFixture::new();
         fixture.github.pull["base"]["sha"] = json!(context.base);
@@ -150,10 +165,7 @@ impl Run {
         run["completed_at"] = json!(self.completed);
         run["attested_at"] = json!(self.completed);
         // Recorded software FIDO fixture signatures exercise verification without a device.
-        let recorded: Value = serde_json::from_str(include_str!(
-            "../../../tests/fixtures/gate-local-contextual-signatures.json"
-        ))
-        .unwrap();
+        let recorded: Value = serde_json::from_str(signatures).unwrap();
         let signature = recorded["signatures"][case].as_str().unwrap();
         fixture.github.signers = Some(recorded["signers"].as_str().unwrap().into());
         fixture.write("expected.json", &expected);
@@ -216,6 +228,65 @@ fn one_approved_template_accepts_two_signed_pr_contexts() {
         filled.push(report.local_attestation.unwrap().run.scope_template_digest);
     }
     assert_ne!(filled[0], filled[1]);
+}
+
+const SPLIT_BINDINGS_SIGNATURES: &str =
+    include_str!("../../../tests/fixtures/gate-local-bindings-signatures.json");
+
+#[test]
+fn signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split() {
+    let [legacy_ci, split_ci, split_local] = [
+        ("legacy-ci", true, false),
+        ("split-ci", true, true),
+        ("split-local", false, true),
+    ]
+    .map(|(case, uses_ci, split)| {
+        let mut run = Run::new(FIRST);
+        if uses_ci {
+            run.configuration["environment"] = json!({"CI":"true","EVENT_ACTION":"opened"});
+        }
+        run.signed_with_fixture(
+            case,
+            |policy, _, _| {
+                if split {
+                    let mut local = template();
+                    local["configuration"]["environment"] = json!({"LOCAL":"true"});
+                    policy["checks"][0]["source"]["local_bindings"] = json!([local]);
+                    // Keep the legacy approval to show that it cannot approve the wrong path.
+                    policy["policy"]["local_runner_evidence"]["approved_scope_template_digests"] =
+                        json!([APPROVED, LOCAL_APPROVED]);
+                }
+            },
+            SPLIT_BINDINGS_SIGNATURES,
+        )
+    });
+
+    let (legacy, _, _) = evaluate_tree(&legacy_ci, &tree_response(FIRST));
+    assert_eq!(legacy.verdict, Verdict::Ready, "{legacy:?}");
+    assert_unknown_context(&split_ci, FIRST, BINDING_MISMATCH);
+    let (local, _, _) = evaluate_tree(&split_local, &tree_response(FIRST));
+    assert_eq!(local.verdict, Verdict::Ready, "{local:?}");
+    assert_eq!(
+        local.evidence_classes,
+        [policy_contracts::TrustClass::LocalRunnerAttested]
+    );
+}
+
+#[test]
+fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
+    let mut run = Run::new(FIRST);
+    run.approved = FILLED;
+    let fixture = run.signed_with_fixture(
+        "split-fixed-local",
+        |policy, expected, _| {
+            policy["checks"][0]["source"]["local_bindings"] =
+                expected["bindings"]["observations"].clone();
+        },
+        SPLIT_BINDINGS_SIGNATURES,
+    );
+    let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
+    assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+    assert_eq!(trees, 0);
 }
 
 #[test]

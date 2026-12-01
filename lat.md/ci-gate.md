@@ -189,6 +189,14 @@ matches the submitted documents to the signed run before that digest is computed
 tree is read. A contextual ID is declared once across
 all locally listed checks, even when a second template would be identical, and
 cannot also name a fixed binding.
+
+For a listed native check, `source.local_bindings` replaces `source.bindings`
+as a whole for local coverage and template approval. The local list covers
+the same observation rules. Omitting it uses the existing bindings for both
+paths. CI evaluation always uses `source.bindings`. The
+[native source schema](../crates/policy-cli/schemas/native-source.schema.json)
+defines the shared binding shape.
+
 The advisory verdict names
 the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
 describes the handoff from [[native-contracts#Local attester]].
@@ -226,6 +234,16 @@ and [[crates/policy-cli/src/gate/tests.rs#native_documents_must_match_the_signed
 cover the PR snapshot and document bindings.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#one_approved_template_accepts_two_signed_pr_contexts]]
 checks approval across different signed base, head and tree values.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split]]
+checks that local scope approval uses the local list, including when a CI
+alternative would pass with the legacy shared list.
+[[crates/policy-cli/src/gate/tests/local_contextual.rs#fixed_local_bindings_skip_inventory_needed_by_the_ci_template]]
+checks that a fixed local override does not require the CI template's tree read.
+[[crates/policy-cli/src/gate/tests.rs#ci_artifacts_use_the_ci_binding_even_with_a_local_override]]
+checks that CI rejects a claim that only matches the local list.
+[[crates/policy-cli/src/gate/tests.rs#local_bindings_require_a_listed_native_check]]
+and [[crates/policy-cli/src/gate/tests.rs#local_bindings_must_cover_the_native_observation_rules]]
+cover policy errors for unsupported checks and malformed local lists.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#signed_local_context_uses_the_base_tip_when_the_pr_api_base_is_stale]]
 checks that a stale PR API base cannot substitute for the tip.
 [[crates/policy-cli/src/gate/tests/local_contextual.rs#local_context_requires_a_complete_tree_only_for_inventory_sources]]
