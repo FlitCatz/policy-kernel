@@ -20,6 +20,7 @@ pub(super) struct GitHub<'a> {
     repository: &'a str,
     prefix: String,
     number: u64,
+    head_commit: OnceCell<Result<GitCommit>>,
     inventory: OnceCell<Result<RawByteDigest>>,
 }
 
@@ -216,6 +217,7 @@ impl<'a> GitHub<'a> {
             repository,
             prefix: format!("/repos/{owner}/{name}"),
             number,
+            head_commit: OnceCell::new(),
             inventory: OnceCell::new(),
         })
     }
@@ -371,19 +373,23 @@ impl<'a> GitHub<'a> {
         Ok(STANDARD.decode(encoded)?)
     }
 
-    pub fn head_tree(&self, head: &CommitSha) -> Result<CommitSha> {
-        let commit: GitCommit = self.json(&format!("/git/commits/{head}"))?;
+    pub fn head_tree(&self, head: &CommitSha) -> Result<&CommitSha> {
+        let commit = self
+            .head_commit
+            .get_or_init(|| self.json(&format!("/git/commits/{head}")))
+            .as_ref()
+            .map_err(|error| error.to_string())?;
         if &commit.sha != head {
             return Err("GitHub commit response does not match the PR head".into());
         }
-        Ok(commit.tree.sha)
+        Ok(&commit.tree.sha)
     }
 
     pub fn source_inventory(&self, head: &CommitSha) -> Result<&RawByteDigest> {
         self.inventory
             .get_or_init(|| {
                 let tree = self.head_tree(head)?;
-                Ok(raw_digest(&self.tree_inventory(&tree)?))
+                Ok(raw_digest(&self.tree_inventory(tree)?))
             })
             .as_ref()
             .map_err(|error| error.to_string().into())

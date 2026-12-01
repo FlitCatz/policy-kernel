@@ -143,7 +143,9 @@ The design adds a trust class, `local_runner_attested`, that is distinct
 from and weaker than `ci_observed` and `trusted_runner_attested`:
 
 - A registered local runner signs a statement binding repository, head, tree, base,
-  an approved scope template and the run and result digests. The attester runs
+  the filled scope and the run and result digests. The advisory PR gate checks
+  contextual bindings against GitHub observations and checks approval using
+  the template with named sources. The attester runs
   one explicit command in a clean worktree, checks the Git state and observation
   times, and verifies the raw evidence against the scope. When the scope is
   satisfied, it shows the owner a result summary and the SHA-256 of the exact
@@ -213,8 +215,10 @@ The authenticated path enforces the following boundaries:
 
 Residual risks accepted by the decision include environment divergence between
 the local and hosted platforms, ignored build output, selective submission of
-passing runs and a PR manipulating its own tests. The scheduled hosted check of
-the main branch is the compensating control. The owner chose explicit approval
+passing runs and a PR manipulating its own tests. A valid signature can
+authenticate a fabricated record whose values and results satisfy the policy.
+The scheduled hosted check of the main branch is the compensating control.
+The owner chose explicit approval
 of the displayed summary and statement hash on 2026-11-13. This binds the approval
 to the bytes prepared by the trusted attester. The hardware touch itself proves
 presence, and software running under the owner's account can still impersonate

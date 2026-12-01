@@ -385,7 +385,7 @@ impl Evidence<'_> {
                 gate: self,
                 directory: local,
             };
-            let scope = match config.evaluate(api, &settings.policy, &request) {
+            let scope = match config.evaluate(api, &settings.policy, &request, &checks.by_id) {
                 Ok((statement, scope)) => {
                     self.local_attestation = Some(statement);
                     Ok(scope)

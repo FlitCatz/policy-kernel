@@ -33,7 +33,11 @@ policy at the base branch. Independently compare the public key fingerprint
 against `ssh-keygen -lf ~/.ssh/policy-kernel-runner.pub` on the owner's
 machine. Put the same ID in `policy.local_runner_evidence.allowed_runner_ids`.
 Supply the approved combined scope template hash in
-`approved_scope_template_digests`. Configure the runner, check tooling, CI
+`approved_scope_template_digests`. For contextual bindings, approve the
+policy document with the named sources and allowed choices. The gate
+recomputes this hash and reports it if approval is missing. Compare it against
+the reviewed [template projection](ci-gate.md#signed-local-runs) before adding
+it to the policy. Configure the runner, check tooling, CI
 policy and toolchain pins in `ci_required_when`, and configure the labels that
 require hosted CI in `local_attestation.ci_required_labels`. See the
 [gate configuration](ci-gate.md#signed-local-runs).
@@ -59,8 +63,10 @@ the result. Run and sign again after upgrading.
 
 Fetch the target branch, check out the exact PR head in a clean worktree, and
 prepare an independent `ExpectedScopeV1` for the approved checks with at least
-one test suite. The runner
-writes a fresh `NativeRunV1` manifest and raw reports. Keep the expected scope,
+one test suite. Fill contextual bindings with the fetched base branch tip
+used for `--base`, the exact PR head, and, if used, the source inventory of
+that head. Use the inventory digest in the signed scope's subject as well.
+The runner writes a fresh `NativeRunV1` manifest and raw reports. Keep the expected scope,
 runner artifacts, and attestation directory outside the checkout.
 
 ```console
@@ -75,8 +81,11 @@ policy-local-attest \
 
 The attester verifies the run and displays the repository, PR, head and tree,
 base, policy and scope-template hashes, runner and scope, and the SHA-256 of
-the statement it will sign. For initial template approval, compare the
-displayed template digest to the reviewed expected scope and decline signing.
+the statement it will sign. For a fixed-only scope, you can compare the
+displayed template digest to the reviewed expected scope for initial approval
+and decline signing. With contextual bindings the preview shows the
+filled-in scope digest. Base-policy approval uses the digest with named
+sources.
 When signing, compare the preview to the intended PR and result, type `yes` in
 the terminal, then touch the key when OpenSSH prompts. One confirmation and one
 signature cover the combined run for that PR snapshot. If the head, base or
