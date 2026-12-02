@@ -13,7 +13,7 @@ continue to apply to their respective schemas.
 
 For schema-3 user profiles, use custom-only release 1.2.0 as documented in
 [explicit consumer composition](consumer-schema3.md). Presets and schema-2 custom
-profiles retain their semantics; new preset installations select 1.1.1 below.
+profiles retain their semantics. New preset installations select 1.1.2 below.
 
 Task 13 adds the separate Rust `policy-bootstrap` workspace package under
 `bootstrap/`. Task 14 has compiled and run the Rust regressions and exercises this
@@ -39,8 +39,8 @@ The following examples select the current supported template release explicitly;
 they are usage commands, not evidence that Task 13 executed them:
 
 ```console
-rtk cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api
-rtk cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
+rtk cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api
+rtk cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
 rtk cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-plan.json
 ```
 
@@ -55,7 +55,7 @@ use `.`; fullstack defaults are `frontend`, `backend`, and shared `.`. Repeat
 application roots, reserved paths and template file/directory collisions are
 rejected. Fullstack shared may be the target root or a disjoint component.
 `--release` is required. Embedded preset releases `1.0.0`, `1.0.1`, `1.0.2`,
-`1.1.0` and `1.1.1` are recognized; there is no implicit latest release. Use `1.1.1` for a new
+`1.1.0`–`1.1.2` are recognized. Select `1.1.2` for a new
 installation unless an explicitly reviewed compatibility requirement selects a
 historical release. No release lookup, download, or package restore occurs.
 
@@ -74,7 +74,7 @@ plan or transaction failure. None is a policy authorization decision.
 | Receipt | `.policy/bootstrap-manifest.json` |
 
 The receipt records selection, release, project-profile schema (1 for frozen old
-releases, 2 for 1.1.0/1.1.1), sensor-profile schema 2, evidence schema 1, and SHA-256 of each managed file's exact UTF-8 bytes.
+releases, 2 for 1.1.0–1.1.2), sensor-profile schema 2, evidence schema 1, and SHA-256 of each managed file's exact UTF-8 bytes.
 Its own bytes are bound by the saved plan, avoiding a circular self-digest.
 Receipt claims must match the known template inventory; editing the receipt
 cannot claim arbitrary files for replacement or uninstall.
@@ -82,12 +82,12 @@ cannot claim arbitrary files for replacement or uninstall.
 Release resources, including profiles and Task 10 action copies, live under
 `bootstrap/templates/1.0.0/`, `bootstrap/templates/1.0.1/` and
 `bootstrap/templates/1.0.2/`, `bootstrap/templates/1.1.0/` and
-`bootstrap/templates/1.1.1/`. Historical bytes remain unchanged for receipt
+`bootstrap/templates/1.1.1/` and `bootstrap/templates/1.1.2/`. Historical bytes remain unchanged for receipt
 validation and recovery. Version 1.0.2 retains the 1.0.1 pins (Vite 7.3.6,
 Vitest 4.1.11, and Playwright 1.55.1) and adds the required
 `shared:dependencies` sensor, so its fullstack profile has 15 sensors and audits
 the shared npm graph as well as the frontend graph. Versions 1.0.0 and 1.0.1
-retain 14 sensors and do not perform that shared audit. Select `--release 1.1.1`
+retain 14 sensors and do not perform that shared audit. Select `--release 1.1.2`
 explicitly after reviewing and updating the consumer manifests/lockfiles.
 Cross-version tests cover upgrade, downgrade, repeated installation, uninstall
 and preservation of local edits, including frozen receipts from the old runner.
@@ -100,8 +100,9 @@ Upgrade the consumer-owned manifests and locks separately before planning an
 upgrade; bootstrap neither installs packages nor generates npm overrides. The
 [fixture audit record](native-fixture-audit.md) documents the scoped overrides
 and the historical Jest deepmerge failure; managed Jest execution has since ended.
-Selecting 1.1.1 alone is not a clean-audit
-claim, and this change creates no tag or production promotion.
+
+Preset 1.1.2 keeps 1.1.1's direct pins and audit commands. Its usage guide
+documents the React fixture's scoped minimatch overrides and ws lock refresh.
 
 The plan reports `add`, `unchanged`, `update`, `remove`, or `conflict` for each
 file. `before_digest`/`after_digest` bind bytes; `previous`/`content` expose old
@@ -121,7 +122,7 @@ merely to silence the installer. There is no automatic merge or takeover flag.
 ## User profiles and release 1.1.0
 
 Release `1.1.0` introduces schema 2 project profiles with explicit tool selections;
-`1.1.1` also accepts schema-2 custom profiles with the same ownership rules.
+`1.1.1` and `1.1.2` also accept schema-2 custom profiles with the same ownership rules.
 The built-in presets keep their reviewed runtime/package choices and add the
 selected dependency graph contract. Releases `1.0.0`–`1.0.2` retain their original
 profile and receipt semantics; upgrades and downgrades validate their exact assets.
@@ -149,7 +150,7 @@ The complete managed inventory is reconstructed from frozen integration assets,
 independently of mutable profile input. Even an identical unowned integration file
 conflicts. A forged receipt cannot claim arbitrary source content or destinations.
 
-The `1.1.0`/`1.1.1` receipts use schema 2; older releases retain receipt schema 1. Source
+The `1.1.0`–`1.1.2` receipts use schema 2. Older releases retain receipt schema 1. Source
 changes require a new plan and fresh policy preparation, but do not prevent recovery
 or removal of unchanged integration assets. Uninstall matches the receipt's original
 profile path and selection even if the source is edited, invalid, or missing:
@@ -179,7 +180,7 @@ release records. Actual runs are recorded separately; the table is a selection i
 The bootstrap profile selects `eslint.config.mjs` explicitly and includes these
 dependencies.
 
-| Tool | 1.0.0 | 1.0.1 / 1.0.2 / 1.1.0 | 1.1.1 |
+| Tool | 1.0.0 | 1.0.1 / 1.0.2 / 1.1.0 | 1.1.1 / 1.1.2 |
 | --- | --- | --- | --- |
 | Node / npm | 22.18.0 / 10.9.3 | 22.18.0 / 10.9.3 | 22.18.0 / 10.9.3 |
 | TypeScript / ESLint | 5.9.2 / 9.34.0 | 5.9.2 / 9.34.0 | 5.9.2 / 9.34.0 |
@@ -249,10 +250,10 @@ access.
 
 Uninstall uses the same saved-plan mechanism. Read the
 `.policy/bootstrap-manifest.json` receipt and pass exactly its recorded profile,
-release, and component mapping; the example matches the 1.1.1 installation above:
+release, and component mapping. The example matches the 1.1.2 installation above:
 
 ```console
-rtk cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api --uninstall > /absolute/bootstrap-uninstall.json
+rtk cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api --uninstall > /absolute/bootstrap-uninstall.json
 rtk cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-uninstall.json
 ```
 

@@ -115,7 +115,7 @@ range does not prove who ran a tool, and all direct collection stays LocalUntrus
 
 Intervals define accepted adapter contracts; this table does not claim that every
 intermediate release was executed. Presets retain their exact reviewed package
-selections: frozen preset 1.1.0 keeps Vitest 4.1.11, while 1.1.1 uses 4.1.12.
+selections: frozen preset 1.1.0 keeps Vitest 4.1.11, while 1.1.1 and 1.1.2 use 4.1.12.
 The alternate Vitest fixture exercises React server rendering with
 Node 22.19.0/npm 10.9.4 and a `web/` component. Its retry-zero configuration does
 not recover missing Vitest JSON retry history or provide Jest success-after-retry

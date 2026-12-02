@@ -31,7 +31,7 @@ mark the report unsuccessful. See [native contracts](native-contracts-v1.md).
 Producer versions identify exercised combinations, not claims that untrusted input proves
 which executable produced it. Schema 2 separates adapter intervals from actual
 observations; see the [selection contract](tool-selection.md). Frozen preset 1.1.0
-retains Vitest 4.1.11; preset 1.1.1 and the alternate fixture use 4.1.12. Earlier fixtures in
+retains Vitest 4.1.11; presets 1.1.1 and 1.1.2 and the alternate fixture use 4.1.12. Earlier fixtures in
 `crates/policy-report-adapters/tests/fixtures/project-reports/` are hand-authored minimal examples. `jest.json`
 was captured from the former native Jest fixture, with path and timestamp normalized for
 deterministic parsing tests; raw native runs retain the original reports.

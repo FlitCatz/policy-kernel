@@ -334,12 +334,22 @@ requires adopting real requirements and collecting matching evidence.
 This change is local advisory work, not consumer adoption or promotion to Trusted.
 No production promotion or authoritative CI decision is established by local tests.
 
+## React fixture dependency refresh
+
+Native acceptance and CI runtime selection use bootstrap preset 1.1.2. It
+keeps the direct tool pins and audit commands from 1.1.1. Earlier template
+assets remain available for receipt reconstruction, recovery and uninstall.
+The React example and the staged fullstack frontend use the same scoped
+minimatch 11.0.8 overrides and ws 8.23.1 lock. The selected Node 22.18.0 and
+npm 10.9.3 audit reported seven vulnerable package entries on the previous
+React lock and zero on the refreshed lock. This records a local audit result.
+
 ## Native fixture dependency refresh
 
 Bootstrap preset 1.1.1 selects Vite 7.3.7 / Vitest 4.1.12; every 1.1.0 asset
 remains unchanged for receipt reconstruction and recovery. Native acceptance and
-CI runtime selection use 1.1.1. React/TypeScript retains parser 8.42.0 and its
-parser-scoped `typescript-estree` 8.48.0 override, with minimatch 11.0.4 beneath
+CI runtime selection used 1.1.1 for that refresh. React/TypeScript retained parser
+8.42.0 and its parser-scoped `typescript-estree` 8.48.0 override, with minimatch 11.0.4 beneath
 that chain and ESLint. The project-owned frontend uses Vite 6.4.5 / Vitest 4.1.12;
 fullstack also refreshes the Vitest-owned Vite resolution within its existing range.
 

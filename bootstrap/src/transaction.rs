@@ -467,7 +467,7 @@ mod tests {
     // Catches forgetting durable rollback state after partial publication.
     #[test]
     fn interrupted_apply_is_recoverable_and_blocks_new_plans() {
-        for release in ["1.0.0", "1.1.0", "1.1.1"] {
+        for release in ["1.0.0", "1.1.0", "1.1.1", "1.1.2"] {
             let (_temp, root, plan) = fixture_release(release);
             let journal = journal(&root, &plan).unwrap();
             interrupt(&root, &journal);
@@ -480,7 +480,7 @@ mod tests {
     // Catches recovery overwriting a user edit or restoring arbitrary journal paths.
     #[test]
     fn recovery_edits_and_forged_paths_are_rejected_without_partial_rollback() {
-        for release in ["1.0.0", "1.1.0", "1.1.1"] {
+        for release in ["1.0.0", "1.1.0", "1.1.1", "1.1.2"] {
             let (_temp, root, plan) = fixture_release(release);
             let mut journal = journal(&root, &plan).unwrap();
             interrupt(&root, &journal);
@@ -518,7 +518,7 @@ mod tests {
     // Catches interrupted removal losing original content and the ownership receipt.
     #[test]
     fn interrupted_uninstall_restores_original_managed_files() {
-        for release in ["1.0.0", "1.1.0", "1.1.1"] {
+        for release in ["1.0.0", "1.1.0", "1.1.1", "1.1.2"] {
             let (_temp, root, mut saved) = fixture_release(release);
             apply(&saved).unwrap();
             let original = root.read(MANIFEST).unwrap();
