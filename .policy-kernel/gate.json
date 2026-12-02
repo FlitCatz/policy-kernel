@@ -46,6 +46,10 @@
     "**/Cargo.toml",
     "**/clippy.toml",
     "**/.clippy.toml",
+    "**/rustfmt.toml",
+    "**/.rustfmt.toml",
+    ".gitignore",
+    "schemas/**/.gitignore",
     ".deny.toml",
     "rust-toolchain.toml",
     "rust-toolchain"

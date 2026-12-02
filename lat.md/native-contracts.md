@@ -18,7 +18,8 @@ checks consistency, not authenticity. Results remain local-untrusted with unmet 
 Suite rules [[crates/policy-native-contracts/src/types.rs#TestRuleV1]] optionally
 name exact raw identities for skipped tests; any other skip fails. Omitted
 lists keep their canonical digest and, like empty lists, permit no skips.
-An explicit empty list has a different expected-scope digest. The
+An explicit empty list has a different expected-scope digest, and v0.1.1
+consumers reject any expected scope that sets the field. The
 [v0.1.2 release notes](../docs/integrations/native-contracts-v1.md#v012-release-notes)
 describe the unexpected-skip code and location field that v0.1.1 consumers reject.
 The sibling [[native-contracts#Local-runner attestations]] preserves these records

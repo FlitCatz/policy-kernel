@@ -532,7 +532,9 @@ publisher. Binary distribution does not promote observations or grant readiness.
   `UNEXPECTED_SKIPPED_TEST` or `location.test_identity`. Results containing
   neither the code nor the field retain the previous wire representation. Omitting
   `allowed_skipped_tests` and setting it to `[]` both disallow skips. The two
-  representations produce different expected-scope digests.
+  representations produce different expected-scope digests. v0.1.1 consumers
+  reject expected scopes that set `allowed_skipped_tests`, including `[]`;
+  omitting the field keeps v0.1.1 compatibility.
 
 ### v0.1.1 release notes
 

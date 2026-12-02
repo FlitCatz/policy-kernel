@@ -98,9 +98,10 @@ pattern yields `unknown` with a policy error.
 
 This repository's [gate policy](../../.policy-kernel/gate.json) lists known
 inputs to the `verify` job, including the verifier source, workspace and member
-manifests, the lockfile, toolchain selection, and Cargo, Clippy, dependency policy,
-and audit configuration. A match makes the whole gate `unknown`, even when
-`run-ci` also requires the `lat.md knowledge graph` check. Cargo dependency-update
+manifests, the lockfile, toolchain selection, the ignore files that the schema
+check reads, and Cargo, Clippy, rustfmt, dependency policy, and audit
+configuration. A match makes the whole gate `unknown`, even when `run-ci` also
+requires the `lat.md knowledge graph` check. Cargo dependency-update
 PRs from Dependabot get `unknown` because they change a protected manifest or
 lockfile.
 
