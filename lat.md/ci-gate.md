@@ -35,8 +35,8 @@ The producer rule reuses the ASCII glob syntax in
 their case-sensitive matching. A supplied list must be nonempty and every pattern
 must be valid. The gate does not discover indirect inputs such as configuration,
 lock files, and scripts the producer loads, so the policy author lists them.
-See the [repository example](../docs/integrations/ci-gate.md#base-policy-and-check-sources)
-for producer and configuration paths used by the `verify` job.
+This repository's gate policy protects the producer and configuration paths of
+its `verify` job; see the [repository example](../docs/integrations/ci-gate.md#base-policy-and-check-sources).
 
 [[crates/policy-cli/src/gate/tests.rs#protected_producer_paths_ignore_case]] and
 [[crates/policy-cli/src/gate/tests.rs#workflow_and_action_change_guards_ignore_case]]
