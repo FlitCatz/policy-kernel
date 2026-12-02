@@ -237,6 +237,9 @@ attached to the terminal and type `yes` at the prompt to authorize signing.
 The signer reads the exact statement from stdin and emits an
 armored SSHSIG to stdout. Use an owner-controlled signer and the registered
 hardware security key. Key material is handled by the signer.
+The attester gives the signer time to wait for a hardware-key touch without
+imposing a timeout. If the signer stalls, press Ctrl+C in the terminal to
+cancel. The attester publishes an envelope only after signing succeeds.
 
 Exit 0 means `attestation.json` was published. Exit 3 means the confirmation was
 declined or the terminal was unavailable. Exit 2 covers invalid input, runner or

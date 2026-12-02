@@ -121,8 +121,8 @@ digest-bound PR scope rules. Complete changed paths select all matching rule
 requirements, plus the path fallback when the change is empty or any changed
 path matches no path rule. Label rules declare ASCII names and match them
 case-insensitively against the complete PR label list. Both lists carry the
-trust of their caller. A signed context binds the supplied values. The planned `gate` command
-will read both lists directly from GitHub. Scope errors withhold readiness.
+trust of their caller. A signed context binds the supplied values. The `gate` command
+reads both lists directly from GitHub. Scope errors withhold readiness.
 
 A blocked review whose Medium, High
 and Critical findings are all validly waived does not conflict with an approving

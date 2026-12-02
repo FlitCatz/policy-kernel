@@ -55,9 +55,12 @@ Policy v5 computes required sensor IDs from changed paths, a fallback for any pa
 profile validation and the existing glob matcher. Legacy policies still use
 caller risk and retain their bytes and verdicts. Both paths and labels carry
 the caller's trust. The controller authenticates the submitted context, and
-the planned `gate` command will read both lists directly from GitHub. Label
+the `gate` command reads both lists directly from GitHub. Label
 rules require nonblank ASCII names without NUL and match them case-insensitively
 while preserving the supplied and declared spelling.
+A path-only exemption in the bound profile must cover every changed path.
+It allows evidence to mark a sensor required by a label rule as
+`not_applicable` when the evidence names the exemption and records a nonblank reason.
 The [[crates/policy-contracts/src/decision.rs#PreMergeEvaluationInput]] decoder
 and schema require `risk` in a supplied v1–v4 context. See the
 [wire and evaluation contract](../docs/integrations/policy-scope-v5.md).

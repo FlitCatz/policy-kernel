@@ -35,5 +35,23 @@
       "job": "lat.md knowledge graph",
       "source": {"kind": "light"}
     }
+  ],
+  "protected_producer_paths": [
+    "xtask/**",
+    "Cargo.toml",
+    "deny.toml",
+    "Cargo.lock",
+    "clippy.toml",
+    ".cargo/**",
+    "**/Cargo.toml",
+    "**/clippy.toml",
+    "**/.clippy.toml",
+    "**/rustfmt.toml",
+    "**/.rustfmt.toml",
+    ".gitignore",
+    "schemas/**/.gitignore",
+    ".deny.toml",
+    "rust-toolchain.toml",
+    "rust-toolchain"
   ]
 }

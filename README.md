@@ -240,7 +240,8 @@ evaluate the run. Sign again after upgrading. The gate prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.
 Use `protected_producer_paths` in the base gate policy to make changes to
-matching evidence producer paths yield `unknown`. Matching ignores case.
+matching evidence producer paths yield `unknown` for the whole gate. Matching
+ignores case.
 Include indirect inputs such as configuration, lock files, and loaded scripts.
 [Gate policy and artifact contract](docs/integrations/ci-gate.md)
 

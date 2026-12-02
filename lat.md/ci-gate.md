@@ -35,6 +35,11 @@ The producer rule reuses the ASCII glob syntax in
 their case-sensitive matching. A supplied list must be nonempty and every pattern
 must be valid. The gate does not discover indirect inputs such as configuration,
 lock files, and scripts the producer loads, so the policy author lists them.
+This repository's gate policy lists known inputs to the `verify` job. A match
+makes the whole gate `unknown`, including when the `lat.md knowledge graph`
+check is required. Cargo dependency-update PRs from Dependabot match protected
+manifests or the lockfile. See the
+[repository example](../docs/integrations/ci-gate.md#base-policy-and-check-sources).
 
 [[crates/policy-cli/src/gate/tests.rs#protected_producer_paths_ignore_case]] and
 [[crates/policy-cli/src/gate/tests.rs#workflow_and_action_change_guards_ignore_case]]
@@ -45,6 +50,8 @@ covers protected directories, and
 covers near misses and wildcard-first patterns.
 [[crates/policy-cli/src/gate/tests.rs#a_pr_cannot_replace_the_base_producer_path_list]]
 checks that changing the list in the PR leaves the base policy in effect.
+[[crates/policy-cli/src/gate/tests.rs#own_gate_policy_withholds_readiness_for_producer_inputs]]
+checks the repository's policy with the `run-ci` label and each kind of protected input.
 
 ## Light and native checks
 
