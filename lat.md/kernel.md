@@ -58,8 +58,9 @@ the caller's trust. The controller authenticates the submitted context, and
 the `gate` command reads both lists directly from GitHub. Label
 rules require nonblank ASCII names without NUL and match them case-insensitively
 while preserving the supplied and declared spelling.
-A matching path-only exemption in the profile can mark a label-required sensor
-as not applicable when the evidence names the condition and gives a reason.
+A path-only exemption in the bound profile must cover every changed path.
+It allows evidence to mark a sensor required by a label rule as
+`not_applicable` when the evidence names the exemption and records a nonblank reason.
 The [[crates/policy-contracts/src/decision.rs#PreMergeEvaluationInput]] decoder
 and schema require `risk` in a supplied v1–v4 context. See the
 [wire and evaluation contract](../docs/integrations/policy-scope-v5.md).

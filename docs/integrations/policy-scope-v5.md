@@ -54,13 +54,13 @@ V5 can omit the caller's `risk`. If supplied, risk has no effect on the
 requirements or verdict status.
 An inherited risk-conditioned sensor or knowledge requirement can still apply
 when its path condition matches. A risk-conditioned sensor exemption cannot
-apply without trusted risk. Existing path-only exemptions still require
-coverage of every changed path. A path-only exemption in the bound profile
-allows evidence to mark a sensor required by a label rule as `not_applicable`
-when the evidence names the matching exemption and records a nonblank reason.
+apply without trusted risk. A path-only exemption in the bound profile must
+cover every changed path. It allows evidence to mark a sensor required by a
+label rule as `not_applicable` when the evidence names the exemption and
+records a nonblank reason.
 All other pre-merge gates, including test adequacy, provenance, and authorized
-agent readiness, still apply. V5 can
-declare the optional `local_runner_evidence` block with the same validation and
+agent readiness, still apply. V5 can declare the optional
+`local_runner_evidence` block with the same validation and
 acceptance rules as v4. It also accepts the optional
 [`owner_with_independent_agent_review`](owner-review-policy-v4.md) block.
 Because v5 ignores caller risk, a risk-restricted

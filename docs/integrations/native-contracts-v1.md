@@ -527,9 +527,10 @@ publisher. Binary distribution does not promote observations or grant readiness.
   [Timestamp dependency update](https://github.com/FlitCatz/policy-kernel/pull/63)
 - Accept skipped tests when the native suite scope lists them by name.
   [Native importer update](https://github.com/FlitCatz/policy-kernel/pull/64)
+
   v0.1.1 consumers reject `LocalScopeResultV1` documents containing
-  `UNEXPECTED_SKIPPED_TEST` or `location.test_identity`. Results without that
-  diagnostic retain the previous wire representation. Omitting
+  `UNEXPECTED_SKIPPED_TEST` or `location.test_identity`. Results containing
+  neither the code nor the field retain the previous wire representation. Omitting
   `allowed_skipped_tests` and setting it to `[]` both disallow skips. The two
   representations produce different expected-scope digests.
 

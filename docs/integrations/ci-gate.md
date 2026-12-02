@@ -96,12 +96,13 @@ tool configuration, dependency lock files, and scripts that the producer loads.
 Omit the field to leave producer paths unconfigured. An empty array or invalid
 pattern yields `unknown` with a policy error.
 
-This repository's [gate policy](../../.policy-kernel/gate.json) protects
-`xtask/**`, `Cargo.toml`, `deny.toml`, `Cargo.lock`, and `clippy.toml` for its
-`verify` job. The job runs `xtask check-residue`, `cargo deny check`,
-`cargo audit`, and strict Clippy, whose behavior depends on the verifier source,
-the workspace manifest, the dependency policy, the lock file, and the lint
-configuration.
+This repository's [gate policy](../../.policy-kernel/gate.json) lists known
+inputs to the `verify` job, including the verifier source, workspace and member
+manifests, the lockfile, toolchain selection, and Cargo, Clippy, dependency policy,
+and audit configuration. A match makes the whole gate `unknown`, even when
+`run-ci` also requires the `lat.md knowledge graph` check. Cargo dependency-update
+PRs from Dependabot get `unknown` because they change a protected manifest or
+lockfile.
 
 The gate uses the list at the tip of the PR's base branch. An addition,
 modification, deletion, or rename with either path matching the list or naming

@@ -2387,3 +2387,39 @@ fn own_gate_policy_scopes_jobs_present_in_pull_request_workflows() {
         );
     }
 }
+
+#[test]
+fn own_gate_policy_withholds_readiness_for_producer_inputs() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let policy: Value = serde_json::from_slice(&fs::read(root.join(PATH)).unwrap()).unwrap();
+
+    for path in [
+        ".cargo/config.toml",
+        ".cargo/config",
+        ".cargo/audit.toml",
+        ".cargo/deny.toml",
+        ".clippy.toml",
+        ".deny.toml",
+        "crates/policy-core/Cargo.toml",
+        "crates/policy-core/clippy.toml",
+        "crates/policy-core/.clippy.toml",
+        "rust-toolchain.toml",
+        "rust-toolchain",
+        "Cargo.lock",
+        "xtask/src/main.rs",
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.policy = Some(policy.clone());
+        fixture.pull["changed_files"] = json!(1);
+        fixture.pull["labels"] = json!([{"name":"run-ci"}]);
+        fixture.files = json!([{"filename":path,"status":"modified"}]);
+
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{path}");
+        assert_eq!(
+            report.reason,
+            format!("PR modifies a protected evidence producer path: {path}")
+        );
+        assert_eq!(fixture.run_reads.get(), 0, "{path}");
+    }
+}
