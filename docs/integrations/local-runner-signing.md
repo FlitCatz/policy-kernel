@@ -118,6 +118,8 @@ When signing, compare the preview to the intended PR and result, type `yes` in
 the terminal, then touch the key when OpenSSH prompts. One confirmation and one
 signature cover the combined run for that PR snapshot. If the head, base or
 policy moves, run the checks and confirm again for the new snapshot.
+Signing has no attester-imposed timeout so OpenSSH can wait for the key touch.
+If signing stalls, press Ctrl+C in the terminal before retrying.
 
 Forward `gate-attestation.json`, `expected.json`, and `observations.json` to the
 gate evaluator through your project's evidence channel. Keep the PR head

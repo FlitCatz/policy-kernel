@@ -18,6 +18,9 @@ checks consistency, not authenticity. Results remain local-untrusted with unmet 
 Suite rules [[crates/policy-native-contracts/src/types.rs#TestRuleV1]] optionally
 name exact raw identities for skipped tests; any other skip fails. Omitted
 lists keep their canonical digest and, like empty lists, permit no skips.
+An explicit empty list has a different expected-scope digest. The
+[v0.1.2 release notes](../docs/integrations/native-contracts-v1.md#v012-release-notes)
+describe which unexpected-skip diagnostics older consumers reject.
 The sibling [[native-contracts#Local-runner attestations]] preserves these records
 and supports issuance and opt-in verification through
 [[trust-boundaries#Local-runner attestation]].
@@ -276,6 +279,7 @@ config and excludes cannot weaken the clean-tree check. It binds
 the scope to the actual head and preserves the scope with the completion clock.
 [[crates/policy-local-attest/src/attest.rs#sign]] presents the hash of the
 canonical signing bytes and calls the signer only after explicit confirmation.
+The signing step has no deadline so a hardware signer can wait for user presence.
 Gate mode binds the PR number and base policy hash with
 [[crates/policy-local-attest/src/gate.rs#GateStatement]]. It checks the handle's
 touch flag and the absolute signer path before execution and issues an SSHSIG in the gate namespace.
