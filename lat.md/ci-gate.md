@@ -202,9 +202,21 @@ as a whole for local coverage and template approval. The local list covers
 the same observation rules. Omitting it uses the existing bindings for both
 paths. CI evaluation always uses `source.bindings`.
 
-The advisory verdict names
-the classes used. The [gate guide](../docs/integrations/ci-gate.md#signed-local-runs)
-describes the handoff from [[native-contracts#Local attester]].
+The advisory verdict names the classes used. The
+[gate guide](../docs/integrations/ci-gate.md#signed-local-runs) describes how the
+gate reads the three files produced by [[native-contracts#Local attester]].
+
+### Evidence branch handoff
+
+An owner-restricted orphan branch delivers signed bundles to a manual verdict workflow on the default branch. The dispatch logs the verdict and uploads the JSON report.
+
+The [signing guide](../docs/integrations/local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)
+and [reference workflow](../docs/integrations/policy-kernel-local-verdict.yml)
+use `pr-<number>/<head>-<base>/` on `policy-kernel-evidence` in the base
+repository. The workflow extracts that bundle into a temporary directory.
+The gate independently verifies the signed evidence against current GitHub
+observations. Missing or invalid evidence yields unknown for checks routed to
+local runs. The workflow does not publish a PR status, check run, or comment.
 
 ### Local gate fixtures
 

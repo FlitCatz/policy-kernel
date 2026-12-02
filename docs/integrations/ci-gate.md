@@ -145,6 +145,9 @@ tree, base and policy-file hash, and recomputes the scope result. A missing,
 stale, unregistered, mismatched or unverifiable local run withholds readiness
 for checks routed to local evidence. See the
 [registry rules](local-runner-signing.md#create-and-register-the-key).
+For hosted evaluation, the [evidence branch and dispatch workflow](local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)
+deliver those files and retain the advisory verdict in the dispatch job's log
+and JSON artifact.
 
 The base policy approves the combined scope template under
 `policy.local_runner_evidence.approved_scope_template_digests`. The approval
@@ -186,6 +189,10 @@ when every required check would use local evidence. Configure the
 repository's checking tools, runner and toolchain pins as CI-only paths, and
 route security and dependency updates, static-analysis policy transitions,
 hosted-review exceptions and scheduled main checks to hosted CI.
+Route Dependabot PRs to hosted CI as well. Add dependency lockfile paths to
+`ci_required_when` so the rule also works when labels change or are absent.
+Dependabot's [default label](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/customizing-dependabot-prs#labeling-pull-requests-with-custom-labels)
+is `dependencies`. Include it if you also route those PRs by label.
 
 The one-line verdict and the JSON report identify `local_runner_attested` and
 `ci_observed` when a verdict uses each class. The report includes the verified

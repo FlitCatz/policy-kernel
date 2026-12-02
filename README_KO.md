@@ -245,6 +245,8 @@ CI는 `source.bindings`를 사용합니다.
 버전을 올리면 다시 서명하세요.
 `ready`(0), `not ready`(2), `unknown`(3) 판정에 사용한
 근거 등급을 표시하고 상세 JSON을 기록합니다. 리뷰는 참고 정보로 표시합니다.
+[증거 브랜치와 수동 실행 워크플로](docs/integrations/local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)를
+사용해 서명된 실행을 전달하고 GitHub Actions에서 자문 판정을 확인할 수 있습니다.
 대상 브랜치의 gate 정책에 `protected_producer_paths`를 설정하면 해당 패턴과
 일치하는 증거 생성 경로가 변경된 PR은 `unknown`으로 판정합니다. 경로를 비교할 때
 대소문자를 구분하지 않습니다. 설정 파일, 의존성 잠금 파일, 불러오는 스크립트 등
