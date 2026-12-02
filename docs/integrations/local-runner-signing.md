@@ -121,20 +121,98 @@ policy moves, run the checks and confirm again for the new snapshot.
 Signing has no attester-imposed timeout so OpenSSH can wait for the key touch.
 If signing stalls, press Ctrl+C in the terminal before retrying.
 
-Forward `gate-attestation.json`, `expected.json`, and `observations.json` to the
-gate evaluator through your project's evidence channel. Keep the PR head
-unchanged when transferring them. The [gate command](ci-gate.md#signed-local-runs)
-reads the three files from one directory. Policy-kernel does not yet ship a
-hosted transport for them. Until the consuming project supplies the signed
-files to its hosted job, an opted-in hosted gate returns `unknown` for a PR that
-requires local evidence. Use the evaluator in the lightweight
-hosted PR job for independently observed PR and base metadata. Keep that job
-and its policy inputs under owner control. The advisory gate report does not
-publish a check or establish shipping evidence.
-
 The wire format uses a [canonical run statement](native-contracts-v1.md#local-runner-attestation-contracts)
 inside the gate statement along with the PR number and SHA-256 of the exact
 policy file bytes at the base. The [OpenSSH security-key protocol](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.u2f)
 defines key flags and signature presence. Confirmation shows what will be signed.
 Code running under the owner's account can still imitate that prompt, so use the
 released attester and a reviewed runner.
+
+## Deliver the signed run through an evidence branch
+
+The reference transport uses `policy-kernel-evidence` in the PR's base
+repository. Keep it as an orphan branch containing only evidence. Each snapshot
+has its own directory, `pr-<number>/<head>-<base>/`, using full commit SHAs. Here
+`base` is the signed tip of the PR target branch. Keep these files off the PR
+branch because committing them there changes the signed head and tree.
+
+### Set up the branch and verdict workflow
+
+1. Create an active [branch ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+   targeting exactly `policy-kernel-evidence`. Enable **Restrict creations**,
+   **Restrict updates**, and **Restrict deletions**. Grant the owner bypass for
+   direct pushes, using a role or team limited to the owner. Other writers
+   should have no bypass. Private repositories need GitHub Pro, Team, or
+   Enterprise Cloud for branch rulesets.
+2. In a dedicated clone of the base repository, create and push the orphan
+   branch. Use the clone for evidence commits.
+
+   ```sh
+   git switch --orphan policy-kernel-evidence
+   git commit --allow-empty -m 'Initialize policy evidence branch'
+   git push --set-upstream origin policy-kernel-evidence
+   ```
+
+3. Review and install the [reference workflow](policy-kernel-local-verdict.yml)
+   as `.github/workflows/policy-kernel-local-verdict.yml` on the default branch
+   of the base repository. Review the release tag and checksum when changing
+   the binary pin, and sign with the same release on the local runner. The
+   workflow uses the default gate policy path, `.policy-kernel/gate.json`.
+   The `v0.1.7` pin supports fixed bindings for local runs. For contextual
+   bindings in a local run or `source.local_bindings`, use a release that
+   supports those features in both commands.
+
+Keep `.github/workflows` off the evidence branch. GitHub reads `push` workflow
+definitions from the pushed ref. Check `on: push` branch filters at setup and
+whenever workflows change. An unfiltered `push` workflow placed on the evidence
+branch can run on evidence pushes. In a public repository, assume committed
+evidence and its history are public, including test IDs and source paths.
+Configure the [gate's CI-only rules](ci-gate.md#signed-local-runs) to route
+Dependabot PRs to hosted CI using dependency lockfile paths. This also covers
+updates where Dependabot's default `dependencies` label is absent.
+
+### Publish a bundle and run the verdict
+
+After pushing the PR head and signing that snapshot, run these commands in the
+evidence clone. Set `bundle` to the attester's output directory. The branch
+and verdict workflow must already be set up in `owner/repo`. Replace `main`
+with that repository's default branch if it differs.
+
+```sh
+set -eu
+bundle=/work/attested
+pr=$(jq -er '.statement.pr' "$bundle/gate-attestation.json")
+head=$(jq -er '.statement.run.subject.head' "$bundle/gate-attestation.json")
+base=$(jq -er '.statement.run.base' "$bundle/gate-attestation.json")
+git switch policy-kernel-evidence
+git pull --ff-only origin policy-kernel-evidence
+destination="pr-$pr/$head-$base"
+mkdir -p "$destination"
+for file in gate-attestation.json expected.json observations.json; do
+  cp "$bundle/$file" "$destination/$file"
+  git add -- "$destination/$file"
+done
+git commit -m "Record local evidence for PR $pr"
+git push origin policy-kernel-evidence
+gh workflow run policy-kernel-local-verdict.yml --repo owner/repo --ref main -f pr="$pr"
+```
+
+You can also dispatch **Advisory local-run verdict** from the Actions tab.
+Select the default branch and enter the PR number. Dispatch again after
+publishing fresh evidence for a changed head, base, policy, or expired run.
+If the same bundle is already on the branch, dispatch it directly.
+
+The workflow reads the PR head and resolves its target branch tip through
+GitHub. It fetches the evidence branch and extracts the three files for that
+snapshot into a temporary directory as data. The released `policy-cli gate
+--local-attestation DIR` independently reads GitHub and verifies the signature,
+the approved key and scope, and the current PR, head, tree, base and policy.
+The branch and its ruleset control delivery. The signed contents and independent
+observations determine the verdict. If a complete bundle cannot be read or
+verified, the gate returns `unknown` for checks that require local evidence.
+
+Read `ready`, `not ready`, or `unknown` in the job log and download
+`gate-evidence-<run-id>-<attempt>` for the `gate-evidence.json` report. The job
+can succeed for any of those three verdicts. The workflow runs on the default
+branch, with no PR commit status, check run, or comment published by the gate
+or by the workflow. Keep the dispatch job advisory and out of required PR checks.

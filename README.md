@@ -239,6 +239,8 @@ Use the same verifier version to sign and
 evaluate the run. Sign again after upgrading. The gate prints `ready` (0),
 `not ready` (2), or `unknown` (3) and writes a detailed JSON report. The verdict
 identifies evidence classes and the report records advisory reviews.
+Use the [evidence branch and dispatch workflow](docs/integrations/local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)
+to deliver the signed run and read the advisory verdict in GitHub Actions.
 Use `protected_producer_paths` in the base gate policy to make changes to
 matching evidence producer paths yield `unknown` for the whole gate. Matching
 ignores case.

@@ -1,0 +1,91 @@
+name: Advisory local-run verdict
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number in this repository
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+jobs:
+  verdict:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install the pinned gate
+        working-directory: ${{ runner.temp }}
+        run: |
+          asset=policy-cli-x86_64-unknown-linux-gnu
+          curl --fail --silent --show-error --location --output "$asset" \
+            "https://github.com/FlitCatz/policy-kernel/releases/download/v0.1.7/$asset"
+          printf '%s  %s\n' 5dc590a2cb25c5a49eeb834e825b46176c709e0b7b874f37648bbcf8756bdbb4 "$asset" \
+            | sha256sum --check --strict
+          install -m 755 "$asset" policy-cli
+
+      - name: Read the evidence bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Enter a positive pull request number.' >&2
+            exit 1
+          fi
+
+          read_bundle() {
+            local snapshot head base_ref base path scratch file
+            snapshot=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+              --jq '[.head.sha, (.base.ref | split("/") | map(@uri) | join("/"))] | @tsv') || return 1
+            IFS=$'\t' read -r head base_ref <<< "$snapshot"
+            base=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$base_ref" --jq '.object.sha') || return 1
+            [[ "$head" =~ ^[0-9a-f]{40}$ && "$base" =~ ^[0-9a-f]{40}$ ]] || return 1
+            path="pr-$PR_NUMBER/$head-$base"
+
+            scratch=$(mktemp -d "$RUNNER_TEMP/evidence.XXXXXX") || return 1
+            git init --bare --quiet "$scratch/git" || return 1
+            git -C "$scratch/git" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+              fetch --quiet --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY.git" \
+              refs/heads/policy-kernel-evidence || return 1
+            mkdir "$scratch/bundle" || return 1
+            for file in gate-attestation.json expected.json observations.json; do
+              git -C "$scratch/git" cat-file blob "FETCH_HEAD:$path/$file" \
+                > "$scratch/bundle/$file" || return 1
+            done
+            mv "$scratch/bundle" "$RUNNER_TEMP/local-attestation"
+          }
+
+          if ! read_bundle; then
+            echo 'Could not read a complete bundle for the current PR snapshot.' >&2
+          fi
+
+      - name: Evaluate the current PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr }}
+        run: |
+          status=0
+          "$RUNNER_TEMP/policy-cli" gate --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER" \
+            --policy .policy-kernel/gate.json --local-attestation "$RUNNER_TEMP/local-attestation" \
+            --output "$RUNNER_TEMP/gate-evidence.json" || status=$?
+          # The gate prints its verdict. Only CLI errors fail this advisory job.
+          case "$status" in
+            0|2|3) ;;
+            *) exit "$status" ;;
+          esac
+
+      - name: Upload the verdict evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gate-evidence.json
+          if-no-files-found: error
