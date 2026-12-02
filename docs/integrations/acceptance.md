@@ -36,7 +36,7 @@ the broader negative cases. Keep the exact profile, lockfile and reports. These
 LocalUntrusted observations do not replace
 authenticated hosted checks, independent review or production promotion.
 
-The current harness exercises installed 1.1.2 profiles against actual example
+The current harness exercises installed 1.1.0 profiles against actual example
 applications. `policy-acceptance` is Rust; the user-approved language exception
 is limited to native app and test sources under `examples/`. The existing Rust
 release workflow and consumer native checks remain required. These examples do
@@ -54,8 +54,8 @@ lock entries or silently updates the profile pins to make a check green.
 The 1.0.1 release pins Vite 7.3.6, Vitest 4.1.11 and Playwright 1.55.1.
 Release 1.0.2 retains those pins and adds the required `shared:dependencies`
 audit for fullstack's separate root npm graph. Both frontend and shared graphs
-must pass. Frozen fullstack 1.0.2 has 15 required sensors. Release 1.1.0 adds
-separate Unit/Integration NuGet audits, bringing the total to 17 through 1.1.2.
+must pass; frozen fullstack 1.0.2 has 15 required sensors. Current 1.1.0 adds
+separate Unit/Integration NuGet audits and has 17.
 The previous 1.0.0 template bytes remain available for existing receipts.
 The npm lockfiles were regenerated in clean temporary directories using npm
 11.6.2 because npm 10.9.3 crashes while resolving Vitest 4 peer dependencies.
@@ -85,9 +85,8 @@ rtk cargo run --locked -p policy-acceptance -- stage --profile fullstack --outpu
 
 Staging composes `examples/react-typescript` and `examples/dotnet` into fullstack
 `frontend/` and `backend/`, adds `examples/fullstack` shared tests, and calls the
-real bootstrap plan/apply library. Both React and fullstack frontend stages use
-the same React example manifest and lockfile bytes. The installer takes managed
-configs from the versioned release inventory. An existing destination, an output inside the fixture tree,
+real bootstrap plan/apply library. Managed configs are installed from the frozen
+release inventory. An existing destination, an output inside the fixture tree,
 or a symlink/special file in fixture content is refused. Partial failed staging
 is preserved for inspection; reruns require another new destination.
 

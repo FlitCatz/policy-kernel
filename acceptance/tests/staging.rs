@@ -2,38 +2,6 @@ use policy_acceptance::stage;
 use std::fs;
 
 #[test]
-fn stages_current_preset_with_consumer_owned_npm_inputs() {
-    let temp = tempfile::tempdir().unwrap();
-    let root = temp.path().canonicalize().unwrap();
-    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples");
-    for (profile, graphs) in [
-        ("react-typescript", &[("react-typescript", ".")][..]),
-        ("dotnet", &[]),
-        (
-            "fullstack",
-            &[("react-typescript", "frontend"), ("fullstack", ".")],
-        ),
-    ] {
-        let target = root.join(profile);
-        stage(&examples, profile, &target).unwrap();
-        let installed = project_verification::parse_profile(
-            &fs::read_to_string(target.join(".policy/project-profile.json")).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(installed.version, "1.1.2", "{profile}");
-        for (fixture, destination) in graphs {
-            for file in ["package.json", "package-lock.json"] {
-                assert_eq!(
-                    fs::read(target.join(destination).join(file)).unwrap(),
-                    fs::read(examples.join(fixture).join(file)).unwrap(),
-                    "{profile} {destination}/{file}"
-                );
-            }
-        }
-    }
-}
-
-#[test]
 fn each_dependency_graph_failure_or_missing_audit_blocks_fullstack_acceptance() {
     use policy_contracts::{Risk, SensorEvidence};
     use policy_core::{evaluate_sensor_evidence_for_change, SensorEvaluationStatus};

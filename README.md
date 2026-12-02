@@ -49,13 +49,12 @@ Its frontend pins Vite 6.4.5 / Vitest 4.1.12 with source-map-js 1.2.2;
 the [audit record](docs/integrations/native-fixture-audit.md#split-consumer-follow-up)
 documents the split-consumer lock refresh.
 
-Native preset acceptance selects bootstrap 1.1.2 with Vite 7.3.7 / Vitest 4.1.12.
-The React fixture scopes minimatch 11.0.8 to ESLint and typescript-estree and
-locks ws 8.23.1. Earlier releases keep their frozen assets for receipt
-validation and recovery. The Rust JSON reader and wire enums still support
-historical Jest evidence.
-See [the dependency refresh](docs/status.md#react-fixture-dependency-refresh)
-and [the Jest transition](docs/status.md#jest-transition-managed-execution-ended).
+Native preset acceptance selects bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
+all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.4 and glob 14.0.3
+overrides to their affected dependency chains. Managed Jest runner/CI guarantees
+have ended; its Rust JSON reader and wire enums remain for compatibility. Frozen
+bootstrap bytes and receipt recovery/uninstall are preserved; no schema changes.
+See [current status](docs/status.md#jest-transition-managed-execution-ended).
 
 The [alternate Vitest fixture](examples/react-vitest/project-profile.json) adds
 Node 22.19.0/npm 10.9.4, React SSR under `web/`, producer skip and nested
@@ -343,7 +342,7 @@ Native acceptance also checks empty and missing Vitest, TRX and Playwright repor
 with successful producer exits, corrections and rejection of earlier-head results.
 
 ```console
-cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.2/profiles/fullstack/profile.json
+cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.1/profiles/fullstack/profile.json
 cargo run --locked -p project-verification -- schema
 cargo run --locked -p project-verification -- prepare --input request.json
 cargo run --locked -p project-verification -- run --input request.json
@@ -351,7 +350,7 @@ cargo run --locked -p project-verification -- run --input request.json
 
 The repository-root `profiles/fullstack/profile.json` is a retained 1.0.0 asset
 with 14 sensors. Frozen release 1.0.2 has 15 required sensors including
-`shared:dependencies`; current preset release 1.1.2 uses profile schema 2 and has 17,
+`shared:dependencies`; current preset release 1.1.1 uses profile schema 2 and has 17,
 adding separate Unit and Integration NuGet audits. After bootstrap installation,
 validate the selected copy at `.policy/project-profile.json`. See the
 [profile asset guide](profiles/README.md) for the historical/current distinction.
@@ -361,8 +360,8 @@ consumer directory. Inspect and save a plan before applying it; `apply`
 revalidates the plan before it changes files.
 
 ```console
-cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api
-cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
+cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api
+cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
 cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-plan.json
 ```
 

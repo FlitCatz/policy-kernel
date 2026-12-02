@@ -42,8 +42,6 @@ fn user_profile_is_bound_but_never_owned_and_removal_survives_source_edits() {
         ("1.1.0", true),
         ("1.1.1", false),
         ("1.1.1", true),
-        ("1.1.2", false),
-        ("1.1.2", true),
     ] {
         let temp = tempfile::tempdir().unwrap();
         let mut req = user_request(temp.path());
@@ -179,14 +177,14 @@ fn installed_files_follow_umask_and_replacements_keep_their_mode() {
 #[test]
 fn selected_release_upgrades_and_downgrades_all_frozen_releases() {
     for family in ["react-typescript", "dotnet", "fullstack"] {
-        for release in ["1.0.0", "1.0.1", "1.0.2", "1.1.0", "1.1.1"] {
+        for release in ["1.0.0", "1.0.1", "1.0.2", "1.1.0"] {
             let temp = tempfile::tempdir().unwrap();
             let mut req = request(temp.path(), family);
             req.installation.release = release.into();
             apply(&plan(req.clone()).unwrap()).unwrap();
             let receipt_path = temp.path().join(".policy/bootstrap-manifest.json");
             let old_receipt = fs::read(&receipt_path).unwrap();
-            req.installation.release = "1.1.2".into();
+            req.installation.release = "1.1.1".into();
             let upgrade = plan(req.clone()).unwrap();
             assert!(upgrade.conflicts.is_empty(), "{:?}", upgrade.conflicts);
             apply(&upgrade).unwrap();
@@ -650,7 +648,7 @@ fn existing_dotnet_requires_an_unambiguous_compatible_runtime() {
 
 #[test]
 fn selected_release_checks_existing_projects_without_their_lockfiles() {
-    for release in ["1.0.2", "1.1.0", "1.1.1", "1.1.2"] {
+    for release in ["1.0.2", "1.1.0", "1.1.1"] {
         let temp = tempfile::tempdir().unwrap();
         let mut req = request(temp.path(), "dotnet");
         req.installation.release = release.into();

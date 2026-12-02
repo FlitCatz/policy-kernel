@@ -70,12 +70,12 @@ Frontend는 Vite 6.4.5 / Vitest 4.1.12와 source-map-js 1.2.2를 고정합니다
 Split-consumer lock 갱신 내용은
 [감사 기록](docs/integrations/native-fixture-audit.md#split-consumer-follow-up)에 정리했습니다.
 
-네이티브 프리셋 acceptance는 Vite 7.3.7 / Vitest 4.1.12를 고정한 bootstrap 1.1.2를 선택합니다.
-React fixture는 ESLint와 typescript-estree 경로에만 minimatch 11.0.8 override를 적용하고
-ws 8.23.1을 lockfile에 고정합니다. 이전 버전의 asset은 receipt 검증과 복구를
-위해 보존합니다. Rust JSON reader와 wire enum은 기존 Jest 증거를 계속 지원합니다.
-[의존성 갱신](docs/status.md#react-fixture-dependency-refresh)과
-[Jest 전환](docs/status.md#jest-transition-managed-execution-ended)를 참고하세요.
+네이티브 프리셋 acceptance는 Vite 7.3.7 / Vitest 4.1.12를 고정한 bootstrap 1.1.1을 선택하며,
+1.1.0 asset의 바이트는 그대로 유지합니다. Fixture는 영향을 받는 의존성 경로에만
+minimatch 11.0.4 및 glob 14.0.3 override를 적용합니다. 관리 Jest runner·CI 보증은
+종료했으며 Rust JSON reader와 wire enum은 호환용으로 유지합니다. 동결 bootstrap
+바이트와 receipt 복구·제거를 보존하며 schema는 바꾸지 않습니다.
+[현재 상태](docs/status.md#jest-transition-managed-execution-ended)를 참고하세요.
 
 [대체 Vitest fixture](examples/react-vitest/project-profile.json)는 Node 22.19.0/npm 10.9.4,
 `web/` 아래 React SSR, 실제 skip 및 중첩 `omit=dev` 감사 회귀를 추가합니다.
@@ -320,7 +320,7 @@ dev·optional·peer 의존성을 명시적으로 포함하여 npm 설정으로 �
 보고서를 거부하고, 수정 후 새 head 검증과 이전 head 결과 거부를 확인합니다.
 
 ```console
-cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.2/profiles/fullstack/profile.json
+cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.1/profiles/fullstack/profile.json
 cargo run --locked -p project-verification -- schema
 cargo run --locked -p project-verification -- prepare --input request.json
 cargo run --locked -p project-verification -- run --input request.json
@@ -328,7 +328,7 @@ cargo run --locked -p project-verification -- run --input request.json
 
 저장소 루트의 `profiles/fullstack/profile.json`은 센서 14개인 1.0.0 과거
 자산으로 유지됩니다. 동결된 릴리스 1.0.2에는 `shared:dependencies`를 포함한
-필수 센서 15개가 있습니다. 현재 프리셋 1.1.2는 프로필 schema 2를 사용하며 Unit·Integration
+필수 센서 15개가 있습니다. 현재 프리셋 1.1.1은 프로필 schema 2를 사용하며 Unit·Integration
 NuGet 감사를 각각 추가해 필수 센서가 17개입니다. Bootstrap 설치
 후에는 선택된 `.policy/project-profile.json`을 검증하세요. 과거 자산과
 현재 자산의 구분은 [프로필 자산 안내](profiles/README.md)를 참고하세요.
@@ -337,8 +337,8 @@ NuGet 감사를 각각 추가해 필수 센서가 17개입니다. Bootstrap 설�
 계획을 검사하고 저장하세요. `apply`는 파일을 변경하기 전에 계획을 다시 검증합니다.
 
 ```console
-cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api
-cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.2 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
+cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api
+cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
 cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-plan.json
 ```
 

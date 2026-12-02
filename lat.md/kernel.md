@@ -303,12 +303,10 @@ Bootstrap publishes managed files transactionally with a private journal; new fi
 
 Planning [[bootstrap/src/plan.rs#plan]]; application [[bootstrap/src/transaction.rs#apply]] and [[bootstrap/src/transaction.rs#recover]]; publication [[bootstrap/src/fs.rs#Root#publish]].
 
-Preset 1.1.2 retains the Vite/Vitest pins from 1.1.1 and documents the React audit refresh.
+Preset 1.1.1 patches Vite/Vitest while retaining the exact earlier release assets.
 Receipt schema 2 and inventory reconstruction [[bootstrap/src/plan.rs#owned]]
 remain release-specific. Native staging [[acceptance/src/staging.rs#stage]]
-and runtime selection [[acceptance/src/staging.rs#builtin_profile]] use 1.1.2.
-Staging coverage [[acceptance/tests/staging.rs#stages_current_preset_with_consumer_owned_npm_inputs]]
-checks that the React and fullstack stages preserve the example's npm input bytes.
+and runtime selection [[acceptance/src/staging.rs#builtin_profile]] use 1.1.1.
 Installer coverage [[bootstrap/tests/installer.rs#patched_release_installs_repeats_and_uninstalls_schema_two_presets]],
 [[bootstrap/tests/installer.rs#selected_release_upgrades_and_downgrades_all_frozen_releases]]
 and [[bootstrap/tests/installer.rs#patched_release_rejects_old_installed_pins_and_preserves_edited_managed_files]]

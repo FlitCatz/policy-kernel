@@ -100,9 +100,11 @@ P3 makes empty adequacy an explained non-pass, rejects empty schema 3/4 consumer
 policies and requires negative cases to map to executed tests. Frozen parsing
 is preserved; local tests do not establish adoption or promotion. See [[kernel#Test adequacy]].
 
-Native presets select bootstrap 1.1.2 with Vite 7.3.7 / Vitest 4.1.12.
-The React and fullstack frontend fixtures use scoped minimatch 11.0.8
-overrides and lock ws 8.23.1. See [[kernel#Bootstrap installer]] and the current-status authority.
+Native presets select bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
+1.1.0 bytes remain frozen. Fixture-scoped minimatch/glob overrides remain;
+the React and fullstack frontend fixtures now override minimatch 11.0.8 and lock ws 8.23.1;
+the historical Jest deepmerge failures preceded managed execution retirement. See [[kernel#Bootstrap installer]]
+and the current-status authority; no promotion is established.
 
 The split-consumer frontend separately selects Vite 6.4.5 / Vitest 4.1.12
 and locks source-map-js 1.2.2. Its selected npm 10.9.3 audit reports zero
