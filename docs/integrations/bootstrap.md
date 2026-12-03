@@ -98,8 +98,9 @@ rewritten. The updated CLI reconstructs each receipt and recovery journal using
 its recorded release, including upgrade/downgrade back to the original bytes.
 Upgrade the consumer-owned manifests and locks separately before planning an
 upgrade; bootstrap neither installs packages nor generates npm overrides. The
-[fixture audit record](native-fixture-audit.md) documents the scoped overrides
-and the historical Jest deepmerge failure; managed Jest execution has since ended.
+[current status](../status.md#react-fixture-advisory-refresh) documents the
+scoped overrides; the [fixture audit record](native-fixture-audit.md) keeps the
+historical Jest deepmerge failure; managed Jest execution has since ended.
 Selecting 1.1.1 alone is not a clean-audit
 claim, and this change creates no tag or production promotion.
 

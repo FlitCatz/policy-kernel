@@ -334,11 +334,27 @@ requires adopting real requirements and collecting matching evidence.
 This change is local advisory work, not consumer adoption or promotion to Trusted.
 No production promotion or authoritative CI decision is established by local tests.
 
+## React fixture advisory refresh
+
+The React example, which acceptance also stages as the fullstack frontend, moves
+its scoped minimatch overrides from 11.0.4 to 11.0.8. Its lock resolves
+minimatch 11.0.4 → 11.0.8, `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.0 and
+ws 8.21.3 → 8.23.1; licences are unchanged (BlueOak-1.0.0, BlueOak-1.0.0, MIT).
+This fixes minimatch 7.4.0–11.0.7
+[GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
+[GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75), and ws
+8.0.0–8.22.2 [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
+A local npm 10.9.3 `npm audit --package-lock-only --include=dev` reported seven
+high entries on the previous lock and zero on the refreshed lock. Bootstrap
+preset 1.1.1 and its audit commands are unchanged; no audit exception is added.
+This is a local audit result, not hosted success or promotion.
+
 ## Native fixture dependency refresh
 
 Bootstrap preset 1.1.1 selects Vite 7.3.7 / Vitest 4.1.12; every 1.1.0 asset
 remains unchanged for receipt reconstruction and recovery. Native acceptance and
-CI runtime selection use 1.1.1. React/TypeScript retains parser 8.42.0 and its
+CI runtime selection use 1.1.1. React/TypeScript retained parser 8.42.0 and its
 parser-scoped `typescript-estree` 8.48.0 override, with minimatch 11.0.4 beneath
 that chain and ESLint. The project-owned frontend uses Vite 6.4.5 / Vitest 4.1.12;
 fullstack also refreshes the Vitest-owned Vite resolution within its existing range.
