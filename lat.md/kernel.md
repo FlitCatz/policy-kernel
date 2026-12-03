@@ -146,6 +146,9 @@ Pre-merge sensor and execution acceptance additionally uses
 Required knowledge delegates glob validation to
 [[crates/policy-core/src/sensors.rs#path_glob]], which rejects blank and
 NUL-containing patterns as well as unsupported glob syntax.
+Policy v5 ignores caller-supplied risk when a knowledge requirement matches
+the changed paths. Missing evidence for that requirement withholds readiness
+[[crates/policy-core/tests/knowledge.rs#v5_caller_risk_cannot_waive_path_matched_knowledge]].
 
 ## Single-owner review policy
 

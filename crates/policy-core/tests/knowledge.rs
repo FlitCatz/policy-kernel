@@ -265,6 +265,24 @@ fn knowledge_conditions_use_current_paths_and_risk() {
 }
 
 #[test]
+fn v5_caller_risk_cannot_waive_path_matched_knowledge() {
+    let mut value = required();
+    value["policy"]["schema_version"] = json!(5);
+    value["policy"]["scope_rules"] =
+        json!({"default_required_sensor_ids": ["compile", "tests"], "rules": []});
+    value["policy"]["required_knowledge"][0]["required_when"] =
+        json!([{"risks": ["high"], "path_globs": ["src/**"]}]);
+    value["context"]["labels"] = json!([]);
+    value["context"]["changed_paths"] = json!(["src/lib.rs"]);
+    value["context"]["risk"] = json!("low");
+    seal_policy(&mut value);
+    assert_ready(value.clone());
+
+    value["evidence"]["knowledge"] = json!([]);
+    assert_reason(value, "PK-KNOWLEDGE-MISSING");
+}
+
+#[test]
 fn invalid_conditions_and_ambiguous_evidence_fail_closed() {
     let mut value = required();
     value["policy"]["required_knowledge"][0]["required_when"] =
