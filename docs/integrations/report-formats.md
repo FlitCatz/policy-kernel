@@ -2,6 +2,8 @@
 
 The shared TRX, Vitest and Playwright readers in `crates/policy-report-adapters`
 normalize raw test reports for [Native Contracts v1](native-contracts-v1.md).
+The native parsing entry point also returns raw identity components and attempt
+counts alongside the normalized tests.
 The importer retains explicit skips for the verifier, which applies the
 approved suite's count and identity rules. Producer-level errors keep the
 report unsuccessful, and empty or skipped-only reports cannot satisfy test

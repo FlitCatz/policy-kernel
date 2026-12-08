@@ -779,6 +779,49 @@ fn wrong_subject_identity_stale_future_and_replayed_raw_are_rejected() {
 }
 
 #[test]
+fn report_start_allows_up_to_one_millisecond_of_truncation() {
+    for (start, end, accepted) in [
+        (
+            "2025-09-01T00:00:00.000999999Z",
+            "2025-09-01T00:00:10Z",
+            true,
+        ),
+        ("2025-09-01T00:00:00.001Z", "2025-09-01T00:00:10Z", true),
+        (
+            "2025-09-01T00:00:00.001000001Z",
+            "2025-09-01T00:00:10Z",
+            false,
+        ),
+        (
+            "2025-08-31T23:59:59.999Z",
+            "2025-08-31T23:59:59.9995Z",
+            false,
+        ),
+    ] {
+        let mut f = Fixture::new(ReportFormat::VitestJson);
+        // The fixture's report start is exactly 2025-09-01T00:00:00Z.
+        let observation = &mut f.run.observations[0];
+        observation.started_at = UtcTimestamp::parse(start).unwrap();
+        observation.completed_at = UtcTimestamp::parse(end).unwrap();
+
+        let result = f.import();
+        assert_eq!(
+            result.verified_observations().is_some(),
+            accepted,
+            "{start} to {end}: {:?}",
+            result.issues
+        );
+        if !accepted {
+            assert_eq!(result.issues.len(), 1);
+            assert!(matches!(result.issues[0].code, IssueCode::Time));
+            assert!(result.issues[0]
+                .detail
+                .contains("outside observation interval"));
+        }
+    }
+}
+
+#[test]
 fn missing_hash_malformed_mismatched_outcome_retry_duplicate_and_summary_fail_closed() {
     for case in 0..9 {
         let mut f = Fixture::new(if case == 4 {

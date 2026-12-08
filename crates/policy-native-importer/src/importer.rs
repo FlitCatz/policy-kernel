@@ -9,6 +9,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     io,
     path::Path,
+    time::Duration,
 };
 
 /// Independently supplied replay expectations; v1 ExpectedScope has no run/scope IDs.
@@ -318,9 +319,12 @@ fn verify(
         ) {
             Err(error) => record.issue(IssueCode::Report, claim.observation_id.as_str(), error),
             Ok((parsed, recomputed)) => {
-                if parsed.started_at < observation.started_at
-                    || parsed.started_at > observation.completed_at
-                {
+                // Millisecond reporters can truncate a higher-precision start time.
+                let too_early = observation
+                    .started_at
+                    .duration_since(&parsed.started_at)
+                    .is_some_and(|lead| lead > Duration::from_millis(1));
+                if too_early || parsed.started_at > observation.completed_at {
                     record.issue(
                         IssueCode::Time,
                         claim.observation_id.as_str(),

@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-//! Strict report readers shared by native consumers and the compatibility runner.
+//! Strict report readers for TRX, Playwright JSON and Vitest JSON.
 
 mod reports;
 

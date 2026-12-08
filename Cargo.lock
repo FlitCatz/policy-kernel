@@ -886,7 +886,6 @@ dependencies = [
  "policy-native-contracts",
  "policy-native-verifier",
  "policy-report-adapters",
- "roxmltree",
  "rustix",
  "serde",
  "serde_json",

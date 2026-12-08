@@ -284,7 +284,9 @@ The entire source subject (repository/head/source-set/source-inventory/scope-def
 digests) must match, as must independent run/scope IDs and every observation's
 subject. Ordered timestamps must not be in the future or older than maximum age,
 measured from observation start against the supplied evaluation time, including
-subsecond precision. The raw report start must fall within its observation interval.
+subsecond precision. To allow for timestamp truncation, the raw report start may
+precede the observation start by up to 1 ms. It must be at or before the
+observation completion time.
 Source digests are compared, not recomputed from a checkout or authenticated.
 
 The importer accepts parser IDs `vitest_json`, `playwright_json` and `trx`. Versions must
@@ -292,9 +294,9 @@ exactly equal the corresponding shared `ReportFormat::parser_version()` and the
 expected suite parser binding. The namespace is the observation ID. The shared
 parser enforces a 16 MiB limit on test reports used in claims and remains
 authoritative for report validity, normalized IDs, outcomes, counts and
-diagnostic messages. The importer supplements it with a projection of raw
-identities and attempts. It uses the shared reader's native scope mode, which
-leaves skip acceptance to the verifier.
+diagnostic messages. Its native scope mode returns the raw identity components
+and attempt count for each test from the same parse. Skip acceptance belongs
+to the verifier.
 
 For these adapters, `TestV1.raw_identity` is a compact JSON string encoding the
 original two identity components, retaining any absolute producer path:

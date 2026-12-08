@@ -74,10 +74,11 @@ The Unix adapter verifies raw artifacts and subject/time consistency, recomputes
 Entry [[crates/policy-native-importer/src/importer.rs#import_run]] requires
 independent run/scope IDs alongside ExpectedScopeV1. Verification
 [[crates/policy-native-importer/src/importer.rs#verify]] compares subject, age,
-raw report timing and claimed observations. Parser outcomes come from shared
-readers. [[crates/policy-native-importer/src/reports.rs#recompute]] adds
-raw identity pairs and attempts to the parsed outcomes.
-TRX identity and outcome lookups use unqualified attributes, as in the shared reader.
+raw report timing and claimed observations. The report may start up to 1 ms
+before the observation starts and must start by its completion.
+[[crates/policy-native-importer/src/reports.rs#recompute]] turns the shared
+reader's normalized tests, raw identity pairs and attempts into native claims.
+TRX identity and outcome lookups use unqualified attributes.
 Empty and retried reports fail import verification. Explicit skips survive
 recomputation and export so the verifier can apply the suite rule.
 
@@ -94,6 +95,7 @@ in claims at 16 MiB per report.
 
 Conformance [[crates/policy-native-importer/tests/import.rs#shared_corpus_imports_all_formats_and_preserves_exact_bytes]],
 replay [[crates/policy-native-importer/tests/import.rs#wrong_subject_identity_stale_future_and_replayed_raw_are_rejected]],
+truncation [[crates/policy-native-importer/tests/import.rs#report_start_allows_up_to_one_millisecond_of_truncation]],
 reports [[crates/policy-native-importer/tests/import.rs#missing_hash_malformed_mismatched_outcome_retry_duplicate_and_summary_fail_closed]],
 skip export [[crates/policy-native-importer/tests/import.rs#native_import_exports_trx_skips_for_scope_evaluation]],
 claims [[crates/policy-native-importer/tests/import.rs#forged_tests_identities_counts_attempts_and_parser_bindings_are_rejected]],
