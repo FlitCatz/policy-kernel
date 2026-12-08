@@ -50,7 +50,7 @@ the [audit record](docs/integrations/native-fixture-audit.md#split-consumer-foll
 documents the split-consumer lock refresh.
 
 Native preset acceptance selects bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
-all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.8
+all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.10
 overrides to their affected dependency chains. Managed Jest runner/CI guarantees
 have ended; its Rust JSON reader and wire enums remain for compatibility. Frozen
 bootstrap bytes and receipt recovery/uninstall are preserved; no schema changes.

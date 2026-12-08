@@ -106,7 +106,7 @@ is preserved; local tests do not establish adoption or promotion. See [[kernel#T
 
 Native presets select bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
 1.1.0 bytes remain frozen. The React and fullstack frontend fixtures scope
-minimatch 11.0.8 overrides and lock ws 8.23.1;
+minimatch 11.0.10 overrides and lock ws 8.23.1;
 the historical Jest deepmerge failures preceded managed execution retirement. See [[kernel#Bootstrap installer]]
 and the current-status authority; no promotion is established.
 

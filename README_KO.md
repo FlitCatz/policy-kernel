@@ -72,7 +72,7 @@ Split-consumer lock 갱신 내용은
 
 네이티브 프리셋 acceptance는 Vite 7.3.7 / Vitest 4.1.12를 고정한 bootstrap 1.1.1을 선택하며,
 1.1.0 asset의 바이트는 그대로 유지합니다. Fixture는 영향을 받는 의존성 경로에만
-minimatch 11.0.8 override를 적용합니다. 관리 Jest runner·CI 보증은
+minimatch 11.0.10 override를 적용합니다. 관리 Jest runner·CI 보증은
 종료했으며 Rust JSON reader와 wire enum은 호환용으로 유지합니다. 동결 bootstrap
 바이트와 receipt 복구·제거를 보존하며 schema는 바꾸지 않습니다.
 [현재 상태](docs/status.md#jest-transition-managed-execution-ended)를 참고하세요.
