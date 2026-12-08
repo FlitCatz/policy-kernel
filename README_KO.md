@@ -192,6 +192,7 @@ CI는 `source.bindings`를 사용합니다.
 | `evidence-collector` | 명시된 argv 실행을 제한하고 아티팩트 digest를 수집 |
 | `github-adapter` | 자문 gate와 CI 통합에 사용하는 GitHub 관측 및 프로세스 어댑터 |
 | `policy-native-importer` | Unix adapter 라이브러리와 명령: 원본·subject 검증, 공용 parser 재계산과 실패 자료 보존; scope 판정 없음 |
+| `policy-record` | 승인된 검사 명령을 실행하고 Native Contracts v1 원본 실행 기록을 만드는 Unix 도구 |
 | `policy-sshsig` | controller와 gate가 함께 쓰는 등록된 하드웨어 키 및 SSH 서명 검증 규칙 |
 | `policy-report-adapters` | 공용 TRX·Vitest·Playwright 리포트 리더 |
 | `policy-acceptance` | SvelteKit 네이티브 인수 검증의 fixture 준비 및 실행 출처 기록 |
@@ -352,6 +353,11 @@ CI급 증거가 필요하며 로컬 실행기 증거는 리뷰를 충족하지 �
 - [저장소 CI workflow](.github/workflows/)
 
 ## Native 로컬 scope
+
+[실행 기록 도구 가이드](docs/integrations/native-recorder.md)에서 scope를 미리
+승인하고 npm, pnpm, Yarn Classic, Yarn Berry, Bun, .NET 검사를 실행하는 방법을
+확인할 수 있습니다. 프런트엔드, .NET 백엔드, 풀스택 예제와 Next.js용 검사
+명령을 제공합니다.
 
 독립적으로 승인한 scope와 run/scope ID를 사용하여 쓰기가 끝난 artifact 전용
 디렉터리를 import한 뒤, 내보낸 관찰을 평가합니다.

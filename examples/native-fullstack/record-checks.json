@@ -1,0 +1,168 @@
+{
+  "configuration_files": [
+    "examples/svelte-kit/package.json",
+    "examples/svelte-kit/package-lock.json",
+    "examples/svelte-kit/tsconfig.json",
+    "examples/svelte-kit/vite.config.ts",
+    "examples/svelte-kit/vitest.config.ts",
+    "examples/svelte-kit/playwright.config.ts",
+    "examples/native-dotnet/global.json",
+    "examples/native-dotnet/Directory.Build.props",
+    "examples/native-dotnet/NuGet.Config",
+    "examples/native-dotnet/src/Api/Api.csproj",
+    "examples/native-dotnet/src/Api/packages.lock.json",
+    "examples/native-dotnet/tests/Api.Tests/Api.Tests.csproj",
+    "examples/native-dotnet/tests/Api.Tests/packages.lock.json"
+  ],
+  "observations": [
+    {
+      "id": "frontend-install",
+      "command": {
+        "argv": [
+          "npm",
+          "ci",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--include=dev"
+        ],
+        "cwd": "examples/svelte-kit"
+      }
+    },
+    {
+      "id": "frontend-sync",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/@sveltejs/kit/svelte-kit.js",
+          "sync"
+        ],
+        "cwd": "examples/svelte-kit"
+      }
+    },
+    {
+      "id": "frontend-typecheck",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/svelte-check/bin/svelte-check",
+          "--tsconfig",
+          "./tsconfig.json"
+        ],
+        "cwd": "examples/svelte-kit"
+      }
+    },
+    {
+      "id": "frontend-build",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/vite/bin/vite.js",
+          "build"
+        ],
+        "cwd": "examples/svelte-kit"
+      }
+    },
+    {
+      "id": "frontend-unit",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "--retry=0",
+          "--reporter=json",
+          "--outputFile=.policy-reports/unit.json"
+        ],
+        "cwd": "examples/svelte-kit"
+      },
+      "report": "examples/svelte-kit/.policy-reports/unit.json"
+    },
+    {
+      "id": "frontend-e2e",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          "--config=playwright.config.ts"
+        ],
+        "cwd": "examples/svelte-kit"
+      },
+      "report": "examples/svelte-kit/.policy-reports/e2e.json"
+    },
+    {
+      "id": "frontend-audit",
+      "command": {
+        "argv": [
+          "npm",
+          "audit",
+          "--audit-level=low",
+          "--include=dev",
+          "--include=optional",
+          "--include=peer"
+        ],
+        "cwd": "examples/svelte-kit"
+      }
+    },
+    {
+      "id": "backend-restore",
+      "command": {
+        "argv": [
+          "dotnet",
+          "restore",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--locked-mode",
+          "--force"
+        ],
+        "cwd": "examples/native-dotnet"
+      }
+    },
+    {
+      "id": "backend-build",
+      "command": {
+        "argv": [
+          "dotnet",
+          "build",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-restore"
+        ],
+        "cwd": "examples/native-dotnet"
+      }
+    },
+    {
+      "id": "backend-test",
+      "command": {
+        "argv": [
+          "dotnet",
+          "test",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-build",
+          "--no-restore",
+          "--results-directory",
+          ".policy-reports",
+          "--logger",
+          "trx;LogFileName=api.trx"
+        ],
+        "cwd": "examples/native-dotnet"
+      },
+      "report": "examples/native-dotnet/.policy-reports/api.trx"
+    },
+    {
+      "id": "backend-audit",
+      "command": {
+        "argv": [
+          "dotnet",
+          "package",
+          "list",
+          "--project",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-restore",
+          "--vulnerable",
+          "--include-transitive"
+        ],
+        "cwd": "examples/native-dotnet"
+      }
+    }
+  ]
+}

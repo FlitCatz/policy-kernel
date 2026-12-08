@@ -11,6 +11,7 @@ members = [
     "crates/github-adapter",
     "crates/policy-report-adapters",
     "crates/policy-native-importer",
+    "crates/policy-record",
     "crates/policy-local-attest",
     "crates/policy-sshsig",
     "acceptance",

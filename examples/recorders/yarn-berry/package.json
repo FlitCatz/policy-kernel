@@ -1,0 +1,12 @@
+{
+  "name": "policy-record-yarn-berry",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "yarn@4.19.0",
+  "scripts": {
+    "test": "node --test number.test.ts"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  }
+}

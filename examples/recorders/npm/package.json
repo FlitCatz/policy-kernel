@@ -1,0 +1,12 @@
+{
+  "name": "policy-record-npm",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "npm@12.1.0",
+  "scripts": {
+    "test": "node --test number.test.ts"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  }
+}

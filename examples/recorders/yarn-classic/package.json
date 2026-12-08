@@ -1,0 +1,12 @@
+{
+  "name": "policy-record-yarn-classic",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "yarn@1.22.22",
+  "scripts": {
+    "test": "node --test number.test.ts"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  }
+}

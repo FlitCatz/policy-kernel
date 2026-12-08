@@ -211,6 +211,7 @@ Include indirect inputs such as configuration, lock files, and loaded scripts.
 | `evidence-collector` | Bounded explicit-argv execution with artifact digests. |
 | `github-adapter` | GitHub observation and process adapter used by the gate and CI integration. |
 | `policy-native-importer` | Unix adapter library and command: raw artifact/subject verification, shared-parser recomputation and failure retention; no scope decision. |
+| `policy-record` | Unix producer command for approved checks and raw Native Contracts v1 runs. |
 | `policy-sshsig` | Registered hardware key and SSH signature rule shared by the controller and the gate. |
 | `policy-report-adapters` | Shared TRX, Vitest and Playwright readers. |
 | `policy-acceptance` | Fixture and provenance helpers for SvelteKit native acceptance. |
@@ -379,6 +380,11 @@ The reference controller's review floor and deployed integration are unchanged.
 - [Repository CI workflows](.github/workflows/)
 
 ## Native local scope
+
+Use the [recorder guide](docs/integrations/native-recorder.md) to prepare an
+approved scope and run project-owned checks with npm, pnpm, Yarn Classic,
+Yarn Berry, Bun or .NET. It links frontend, .NET backend, and fullstack starters,
+including Next.js command variants.
 
 Import a quiescent artifact-only run directory with independently approved scope
 and run/scope IDs, then evaluate the exported observations:

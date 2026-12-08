@@ -10,6 +10,7 @@ network. It does not construct core evidence or evaluate policy. Existing core
 contracts, approved digests, five root schemas and TJERP execution are unchanged.
 
 A worked Svelte consumer is in the [Svelte adoption guide](svelte.md).
+Projects can produce a run with the standalone [project-owned recorder](native-recorder.md).
 
 ## Local-runner attestation
 
