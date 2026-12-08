@@ -72,6 +72,10 @@ The [TRX reader](report-formats.md#trx) lets a run stay clean if a warning
 is exactly one xUnit skip notice for one of the report's NotExecuted tests. The
 approved suite rule evaluates those skips.
 
+The native importer accepts [VSTest TRX from .NET 10 and .NET 11 GA](report-formats.md#trx).
+Use `dotnet test --logger trx` with VSTest and bind `trx` to
+`vstest-trx-17.14.1/v1`.
+
 ### Process-check requirements
 
 A requirement can explicitly reference a nonempty, unique set of process

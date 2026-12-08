@@ -143,7 +143,7 @@ Svelte·SvelteKit 프로젝트용 preset은 없습니다. [Svelte 도입 안내]
 native 계약 또는 프로젝트 소유 schema 4 프로필이라는 두 지원 경로를 설명하며,
 [예제 소비 프로젝트](examples/svelte-kit/README.md)가 두 경로를 모두 실행합니다.
 
-명시적 [schema 3 소비 프로필](docs/integrations/consumer-schema3.md)은 선택된
+호환성 실행기의 [schema 3 소비 프로필](docs/integrations/consumer-schema3.md)은 선택된
 .NET 11 RC1/VSTest 17.14.1 및 Playwright 1.63.0 조합, 프레임워크 설정 상속,
 통합 테스트 프로젝트를 지원합니다. Schema 3에는 사용자 프로필 전용 bootstrap
 1.2.0을 사용하며 기존 1.1.0 프리셋은 유지합니다. 로컬 검증 근거와 남은 적용 조건은
@@ -502,6 +502,9 @@ xUnit TRX 실행 경고의 내용이 건너뛰기 알림 하나뿐이고 그 알
 `NotExecuted`로 기록된 테스트의 `testName`과 정확히 일치하면 해당 경고는
 실행 성공 여부에 영향을 주지 않습니다.
 그 외 실행 경고가 있는 suite는 non-pass로 유지합니다.
+
+Native Contracts는 [.NET 10 및 .NET 11 정식 SDK가 생성한 VSTest TRX 보고서](docs/integrations/report-formats.md#trx)를
+지원합니다. 두 SDK에서 생성한 xUnit 보고서로 테스트 통과, 실패, 명시적 건너뛰기를 검증합니다.
 
 종료 코드는 **0** 충족, **2** 유효한 non-pass, **64** 잘못되거나 불완전한
 입력입니다. 파일 하나만 `-`로 지정하여 stdin을 사용할 수 있습니다.

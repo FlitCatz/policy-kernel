@@ -106,6 +106,8 @@ clean only for xUnit warnings whose trimmed Text is exactly one skip notice
 naming a NotExecuted result. Coverage is in
 [[crates/policy-report-adapters/tests/reports.rs#trx_accepts_xunit_warnings_for_recorded_skips]]
 and [[crates/policy-report-adapters/tests/reports.rs#trx_keeps_other_run_diagnostics_unclean]].
+[[crates/policy-report-adapters/tests/reports.rs#trx_reads_xunit_reports_from_dotnet_10_and_11_ga]]
+checks real VSTest logger captures from both GA SDKs against the existing parser.
 Fixed pre-extraction bytes are checked by
 [[crates/policy-report-adapters/tests/corpus.rs#corpus_serialization_matches_pre_extraction_bytes]];
 legacy API compatibility by

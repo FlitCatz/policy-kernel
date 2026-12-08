@@ -134,7 +134,7 @@ Svelte and SvelteKit projects have no preset. The
 paths, native contracts or a project-owned schema 4 profile, with an
 [example consumer](examples/svelte-kit/README.md) exercising both.
 
-Explicit [schema-3 consumer profiles](docs/integrations/consumer-schema3.md) now
+The compatibility runner's [schema-3 consumer profiles](docs/integrations/consumer-schema3.md)
 support the selected .NET 11 RC1/VSTest 17.14.1 and Playwright 1.63.0 combination,
 inherited framework configuration and combined test projects. Use custom bootstrap
 release 1.2.0 for schema 3; existing 1.1.0 presets remain unchanged. See
@@ -532,6 +532,9 @@ the list fails, so omitting the list or using `[]` disallows all skips.
 An xUnit TRX run warning preserves a clean run only when its text is exactly
 one skip notice naming a `testName` recorded as `NotExecuted` in the same report. Other
 run warnings keep the suite non-pass.
+
+Native Contracts supports [VSTest TRX reports from .NET 10 and .NET 11 GA](docs/integrations/report-formats.md#trx).
+Regression fixtures cover xUnit passes, failures, and explicit skips from both SDKs.
 
 Exit codes are **0** satisfied, **2** valid non-pass, **64** invalid or incomplete
 input. Either file may be `-` for stdin, but not both. Output is `LocalScopeResultV1`;

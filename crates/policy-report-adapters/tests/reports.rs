@@ -5,6 +5,74 @@ const VITEST: &[u8] = include_bytes!("fixtures/project-reports/vitest.json");
 const PLAYWRIGHT: &[u8] = include_bytes!("fixtures/project-reports/playwright.json");
 const TRX: &str = include_str!("fixtures/project-reports/vstest.trx");
 const TRX_XUNIT_SKIP: &str = include_str!("fixtures/project-reports/vstest-xunit-skip.trx");
+
+#[test]
+fn trx_reads_xunit_reports_from_dotnet_10_and_11_ga() {
+    // Counts and outcomes come from the test projects and the VSTest console summaries.
+    for (case, raw, failed) in [
+        (
+            ".NET 10 mixed",
+            include_bytes!("fixtures/project-reports/dotnet-ga/dotnet-10-mixed.trx").as_slice(),
+            1,
+        ),
+        (
+            ".NET 10 clean",
+            include_bytes!("fixtures/project-reports/dotnet-ga/dotnet-10-clean.trx").as_slice(),
+            0,
+        ),
+        (
+            ".NET 11 mixed",
+            include_bytes!("fixtures/project-reports/dotnet-ga/dotnet-11-mixed.trx").as_slice(),
+            1,
+        ),
+        (
+            ".NET 11 clean",
+            include_bytes!("fixtures/project-reports/dotnet-ga/dotnet-11-clean.trx").as_slice(),
+            0,
+        ),
+    ] {
+        let report = parse_report_with_skips(ReportFormat::Trx, "unit", raw)
+            .unwrap_or_else(|error| panic!("{case}: {error}"));
+        assert_eq!(
+            (
+                report.discovered,
+                report.executed,
+                report.passed,
+                report.failed,
+                report.skipped
+            ),
+            (2 + failed, 1 + failed, 1, failed, 1),
+            "{case}"
+        );
+        assert_eq!(report.successful, failed == 0, "{case}");
+        let skipped = report
+            .tests
+            .iter()
+            .find(|test| test.outcome == TestOutcome::Skipped)
+            .unwrap();
+        assert_eq!(skipped.messages, ["Intentional fixture skip"], "{case}");
+        if failed == 1 {
+            let failed = report
+                .tests
+                .iter()
+                .find(|test| test.outcome == TestOutcome::Failed)
+                .unwrap();
+            assert!(
+                failed
+                    .messages
+                    .iter()
+                    .any(|message| message.starts_with("Assert.Equal() Failure: Values differ")),
+                "{case}"
+            );
+        }
+        assert!(
+            !parse_report(ReportFormat::Trx, "unit", raw)
+                .unwrap()
+                .successful,
+            "{case}"
+        );
+    }
+}
 const XUNIT_SKIP_NOTICE: &str =
     "[xUnit.net 00:00:00.39]     Sample.Tests.BrowserTests.RequiresFlag [SKIP]";
 fn parse_json(

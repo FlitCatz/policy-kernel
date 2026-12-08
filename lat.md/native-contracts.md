@@ -109,6 +109,10 @@ artifact and a 64 MiB artifact.
 [[crates/policy-native-importer/tests/import.rs#rejects_artifact_one_byte_over_64_mib]]
 checks the diagnostic and source retention one byte over the limit.
 
+Captured VSTest TRX from .NET 10 and .NET 11 GA exercises pass, failure, and
+exact skip authorization through
+[[crates/policy-native-importer/tests/import.rs#native_import_judges_trx_from_dotnet_10_and_11_ga]].
+
 ## Native command distribution
 
 The Unix importer command delegates raw verification to the adapter library. An owner-created version tag packages it with the advisory CLI, SHA-256 checksums and the source commit.
