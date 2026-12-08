@@ -1,0 +1,42 @@
+{
+  "maximum_age_seconds": 1800,
+  "observations": [
+    {
+      "rule": {
+        "id": "install",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "audit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "test",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "package-verification",
+      "process_checks": [
+        "install",
+        "audit",
+        "test"
+      ]
+    }
+  ]
+}

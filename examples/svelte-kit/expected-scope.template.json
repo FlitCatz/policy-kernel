@@ -1,0 +1,133 @@
+{
+  "maximum_age_seconds": 1800,
+  "observations": [
+    {
+      "rule": {
+        "id": "frontend-install",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-sync",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-typecheck",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-build",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-unit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": {
+          "minimum_discovered": 1,
+          "minimum_executed": 1,
+          "minimum_passed": 1,
+          "maximum_failed": 0,
+          "maximum_skipped": 0,
+          "maximum_retries": 0
+        }
+      },
+      "parser": {
+        "id": "vitest_json",
+        "version": "vitest-json-3.2.4/v1"
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-e2e",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": {
+          "minimum_discovered": 1,
+          "minimum_executed": 1,
+          "minimum_passed": 1,
+          "maximum_failed": 0,
+          "maximum_skipped": 0,
+          "maximum_retries": 0
+        }
+      },
+      "parser": {
+        "id": "playwright_json",
+        "version": "playwright-json-1.55.0/v1"
+      }
+    },
+    {
+      "rule": {
+        "id": "frontend-audit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "frontend-dependencies",
+      "process_checks": [
+        "frontend-install"
+      ]
+    },
+    {
+      "id": "frontend-types",
+      "process_checks": [
+        "frontend-sync",
+        "frontend-typecheck"
+      ]
+    },
+    {
+      "id": "frontend-production",
+      "process_checks": [
+        "frontend-build"
+      ]
+    },
+    {
+      "id": "frontend-dependency-audit",
+      "process_checks": [
+        "frontend-audit"
+      ]
+    },
+    {
+      "id": "frontend-unit-behavior",
+      "kind": "changed_behavior",
+      "minimum_executed_tests": 1,
+      "suites": [
+        "frontend-unit"
+      ]
+    },
+    {
+      "id": "frontend-browser-behavior",
+      "kind": "acceptance_criterion",
+      "minimum_executed_tests": 1,
+      "suites": [
+        "frontend-e2e"
+      ]
+    }
+  ]
+}

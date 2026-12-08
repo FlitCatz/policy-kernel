@@ -1,0 +1,76 @@
+{
+  "maximum_age_seconds": 1800,
+  "observations": [
+    {
+      "rule": {
+        "id": "backend-restore",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "backend-build",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    },
+    {
+      "rule": {
+        "id": "backend-test",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": {
+          "minimum_discovered": 1,
+          "minimum_executed": 1,
+          "minimum_passed": 1,
+          "maximum_failed": 0,
+          "maximum_skipped": 0,
+          "maximum_retries": 0
+        }
+      },
+      "parser": {
+        "id": "trx",
+        "version": "vstest-trx-17.14.1/v1"
+      }
+    },
+    {
+      "rule": {
+        "id": "backend-audit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "id": "backend-compiles",
+      "process_checks": [
+        "backend-restore",
+        "backend-build"
+      ]
+    },
+    {
+      "id": "backend-dependency-audit",
+      "process_checks": [
+        "backend-restore",
+        "backend-audit"
+      ]
+    },
+    {
+      "id": "backend-greeting",
+      "kind": "changed_behavior",
+      "minimum_executed_tests": 1,
+      "suites": [
+        "backend-test"
+      ]
+    }
+  ]
+}

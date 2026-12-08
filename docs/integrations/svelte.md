@@ -1,7 +1,8 @@
 # Adopting policy-kernel in a Svelte project
 
-A Svelte or SvelteKit project runs its own checks and uses Native Contracts v1
-to evaluate recorded results against an approved scope. The
+A Svelte or SvelteKit project runs its own checks, optionally with
+`policy-record`, and uses Native Contracts v1 to evaluate recorded results
+against an approved scope. The
 [SvelteKit example](../../examples/svelte-kit/README.md) exercises this flow
 with local-untrusted evidence and unmet review.
 
@@ -40,43 +41,20 @@ Your project runs every check; policy-kernel imports the raw reports and process
 results and evaluates them against a scope you approved beforehand. Read the
 [native contract](native-contracts-v1.md) for the document formats.
 
-1. Keep your check list in the repository: each observation ID with its command,
-   accepted exit codes, test bounds and parser, and each requirement. The
-   example's [`native-checks.json`](../../examples/svelte-kit/native-checks.json)
-   is one layout. Its file format belongs to the example, not to policy-kernel;
-   the rules, commands, parser bindings and requirements inside it are the
-   contract's own records.
-2. Use [process-check requirements](native-contracts-v1.md#process-check-requirements)
-   for `sync`, `check`, `build` and `audit`, and suite requirements for the
-   Vitest and Playwright observations. The parser bindings are
-   `vitest_json` / `vitest-json-3.2.4/v1` and
-   `playwright_json` / `playwright-json-1.55.0/v1`. Those version strings name
-   the report reader, not the tool version you must install.
-3. Before running the checks, build `ExpectedScopeV1` from the approved check
-   list and the commit under test: source digests, command digests,
-   configuration digests over the files you choose, run and scope IDs.
-4. Run each check. Record its start and completion times and exit code as a
-   `NativeRunV1` observation, and copy the raw reports (and any logs) into a new
-   directory that holds only the declared artifacts. Leave `test_observations`
-   and `mappings` empty so the importer derives them.
-5. Import and evaluate:
+Copy the [recorder check list](../../examples/svelte-kit/record-checks.json)
+and [expected-scope template](../../examples/svelte-kit/expected-scope.template.json)
+to your project root. Commit them together with your pinned tool configuration
+and lockfile. The [recorder guide](native-recorder.md) shows how to prepare the
+scope before running the checks, record the run, import the raw Vitest and
+Playwright reports, and evaluate the scope. The example's frontend IDs and
+mapping flags match that guide.
 
-```sh
-policy-native-importer --run-directory native-artifacts --output imported-run \
-  --expected approved-scope.json --run native-run.json \
-  --run-id independently-expected-run --scope-id independently-expected-scope \
-  --report unit=unit.json --report e2e=e2e.json \
-  --map greeting-component=unit --map greeting-page=e2e
-policy-cli evaluate-scope --expected approved-scope.json \
-  --observations imported-run/observations.json
-```
+The approved template uses process-check requirements for frozen installation,
+sync, type checking, build and audit, and suite requirements for Vitest and
+Playwright. Its parser version strings identify the report readers. A
+[fullstack starter](../../examples/native-fullstack/README.md) adds .NET
+checks to the same scope.
 
-`unit.json` and `e2e.json` are the artifact IDs declared in `native-run.json`.
-The importer exits 0 for a verified import, even when tests failed;
-`evaluate-scope` decides, with 0 satisfied, 2 not satisfied and 64 invalid input.
-
-policy-kernel ships no recorder: steps 3 and 4 are your project's code. The
-[acceptance test](../../acceptance/tests/native_svelte.rs) shows them in Rust.
 To evaluate pull requests, put the same requirements and bindings in the base
 branch policy of the [advisory gate](ci-gate.md#native-job-artifacts) and upload
 the run from your CI job.

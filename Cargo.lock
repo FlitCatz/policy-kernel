@@ -961,6 +961,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "policy-record"
+version = "0.1.7"
+dependencies = [
+ "clap",
+ "policy-contracts",
+ "policy-native-contracts",
+ "policy-native-importer",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "policy-report-adapters"
 version = "0.1.7"
 dependencies = [

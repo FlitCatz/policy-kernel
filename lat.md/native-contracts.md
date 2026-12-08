@@ -168,6 +168,31 @@ preserves failed tests, parser failures and missing mappings as non-pass scope.
 The [consumer contract](../docs/integrations/native-contracts-v1.md#claim-preparation-from-raw-reports)
 defines selections and the one-report-per-observation rule.
 
+## Consumer-owned recorder
+
+The standalone recorder executes approved argv and writes raw artifacts and observations. Scope expectations come from committed project inputs before execution.
+
+[[crates/policy-record/src/inputs.rs#Inputs#prepare]] materializes an expected
+scope from the approved template and checkout.
+[[crates/policy-record/src/record.rs#run]] binds commands to that scope and
+captures raw reports. The observable run uses the existing [[native-contracts#Adapter importer]]
+with explicit report and mapping selections. Producer code depends on wire
+types and importer hashing. Kernel crates have no dependency on the recorder.
+
+[[crates/policy-record/tests/record.rs#importer_rejects_a_mixed_scope_with_a_missing_backend_report]]
+exercises a missing report with the existing importer.
+Inputs are compared with HEAD through Git's clean filter, so normalized line
+endings pass and edits hidden from `git status` fail
+([[crates/policy-record/tests/record.rs#accepts_clean_configuration_checked_out_with_crlf]],
+[[crates/policy-record/tests/record.rs#refuses_configuration_edits_hidden_from_git_status]]).
+The clean-checkout check also rejects assume-unchanged and skip-worktree index
+entries, so no tracked source edit is hidden from it
+([[crates/policy-record/tests/record.rs#refuses_source_edits_hidden_by_index_flags]]).
+Checks that finish after `evaluated_at` leave `run.json` unpublished
+([[crates/policy-record/tests/record.rs#refuses_to_publish_checks_that_finish_after_the_recording_window]]).
+The [recorder guide](../docs/integrations/native-recorder.md) links the frontend,
+backend and mixed-scope starters.
+
 ## SvelteKit consumer
 
 A synthetic SvelteKit project runs its own checks and evaluates the recorded results through Native Contracts v1.

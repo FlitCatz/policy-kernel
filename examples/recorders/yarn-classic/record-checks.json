@@ -1,0 +1,40 @@
+{
+  "configuration_files": [
+    "examples/recorders/yarn-classic/package.json",
+    "examples/recorders/yarn-classic/yarn.lock"
+  ],
+  "observations": [
+    {
+      "id": "install",
+      "command": {
+        "argv": [
+          "yarn",
+          "install",
+          "--frozen-lockfile",
+          "--ignore-scripts"
+        ],
+        "cwd": "examples/recorders/yarn-classic"
+      }
+    },
+    {
+      "id": "audit",
+      "command": {
+        "argv": [
+          "yarn",
+          "audit"
+        ],
+        "cwd": "examples/recorders/yarn-classic"
+      }
+    },
+    {
+      "id": "test",
+      "command": {
+        "argv": [
+          "yarn",
+          "test"
+        ],
+        "cwd": "examples/recorders/yarn-classic"
+      }
+    }
+  ]
+}
