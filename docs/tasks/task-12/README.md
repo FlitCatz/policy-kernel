@@ -1,5 +1,9 @@
 # Task 12 — Project profiles and report normalization
 
+The [managed verification retirement ADR](../../archive/specs/2026-12-08-managed-verification-retirement-adr.md)
+records the later removal of the managed profiles, installer and Jest reader.
+The evidence below describes the revisions tested at the time.
+
 ## Purpose
 
 Validate project profiles, prepare bound inputs, execute bounded checks, and normalize reports.
@@ -15,12 +19,8 @@ Later acceptance work added local evidence. Refer to the current status and Task
 ## Related implementation and references
 
 [Task 15](../task-15/README.md) adds schema 2 tool/path/graph selection, user profiles
-and the Jest adapter. See [tool selection](../../integrations/tool-selection.md).
+and the Jest adapter. See [tool selection](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/tool-selection.md).
 
 - [2026-09-09-task-12-project-profiles.md](../../archive/plans/2026-09-09-task-12-project-profiles.md)
 - [2026-09-09-task-12-project-profiles.md](../../archive/reviews/2026-09-09-task-12-project-profiles.md)
-- [project-verification.md](../../integrations/project-verification.md)
-
-Later support scope: [managed Jest execution ended](../../integrations/jest-transition.md);
-the reader/contracts remain compatible. The historical Task observations above
-retain their original scope and dates.
+- [project-verification.md](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/project-verification.md)

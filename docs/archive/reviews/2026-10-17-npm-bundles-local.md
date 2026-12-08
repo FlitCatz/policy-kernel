@@ -41,6 +41,6 @@ as policy evidence. SHA-256 identities from this execution are:
 
 The summary records **local scope satisfied**, `LocalUntrusted`, an absent
 platform parent, six bundle records and audit exit 0. The
-[contract](../../integrations/npm-workspaces.md#third-party-bundled-dependencies)
+[contract](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/npm-workspaces.md#third-party-bundled-dependencies)
 defines accepted parent identities and explicit `inBundle` limits. TJERP P8
 must adopt a reviewed merged revision and re-verify its own frontend `prepare`.

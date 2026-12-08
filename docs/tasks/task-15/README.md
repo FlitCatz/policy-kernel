@@ -1,5 +1,9 @@
 # Task 15 — Compatibility, runtime independence, and verification completion
 
+The [managed verification retirement ADR](../../archive/specs/2026-12-08-managed-verification-retirement-adr.md)
+records the later removal of the managed profiles, installer and Jest reader.
+The evidence below describes the revisions tested at the time.
+
 ## Current status
 
 Local implementation and verification for 15.01–15.10, and the 15.12 documentation
@@ -81,17 +85,13 @@ Local fixture signatures or a directory outside a checkout do not satisfy these.
 ## References
 
 - [Approved consolidated plan](../../archive/plans/2026-09-11-task-15-compatibility-and-verification.md)
-- [Common selection and support contract](../../integrations/tool-selection.md)
-- [Bootstrap and user-profile ownership](../../integrations/bootstrap.md)
+- [Common selection and support contract](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/tool-selection.md)
+- [Bootstrap and user-profile ownership](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/bootstrap.md)
 - [Report adapters](../../integrations/report-formats.md)
-- [Native acceptance](../../integrations/acceptance.md)
+- [Native acceptance](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/acceptance.md)
 - [Authenticated controller](../../../action/controller.md)
 - [Final codebase review](../../archive/reviews/2026-09-10-final-codebase-verification.md)
 - [Dependency optionality review](../../archive/reviews/2026-09-10-dependency-optionality-review.md)
 - [Current status](../../status.md)
 - [Trust model](../../trust-model.md)
 - [Promotion protocol](../../promotion.md)
-
-Later support scope: [managed Jest execution ended](../../integrations/jest-transition.md);
-the reader/contracts remain compatible. The historical Task observations above
-retain their original scope and dates.

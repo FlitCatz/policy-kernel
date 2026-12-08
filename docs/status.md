@@ -31,24 +31,26 @@ branch at `3c62b9e` owns
 `tools/policy-adoption`, pinned to policy-kernel `rev = 4df10fa` over public HTTPS.
 The pinned dependency and its approved binary hashes are preserved. The former
 product module, examples and catalog tests are
-removed here. The generic `examples/split-consumer` fixture and
-`native_split_consumer` tests retain report, audit and version regressions.
-This is implementation completion, not a claim that this PR has merged.
-Profile schemas 1–4, selection
-schemas 1–3, bootstrap releases and every existing required environment check
-are preserved. Adapter repository ownership/support and PR 14 compatibility
-end conditions remain open. No new native adoption, authoritative decision,
-protected merge or production promotion is established.
+removed here. This records the stage 1 implementation boundary.
+
+## Managed verification retirement
+
+The [retirement ADR](archive/specs/2026-12-08-managed-verification-retirement-adr.md)
+lifts the 2026-10-19 compatibility freeze for `project-verification`,
+`policy-bootstrap`, their profiles and templates, and the Jest report reader.
+The consumer usage review found no use of those paths. The maintained native
+path imports project-owned runs and evaluates them against approved scope.
+The TRX, Vitest and Playwright adapters and the advisory PR gate remain available.
+Earlier managed execution and compatibility results are recorded in the
+[pre-retirement status at `fe73ff6`](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/status.md).
+The retirement does not establish a new authoritative decision or production promotion.
 
 ## Svelte consumer coverage
 
-The [SvelteKit example](../examples/svelte-kit/README.md) exercises the schema 4
-profile with bootstrap 1.3.0 and the native contract path. The
-[Svelte guide](integrations/svelte.md) records the exercised versions and limits.
-No preset, schema or bootstrap release was added. Schema 4 / selection 3 and
-custom release 1.3.0 now also accept the profile name `frontend`; builds made
-before this change reject it. The example is synthetic: it establishes no
-consumer adoption, authoritative decision or promotion.
+The synthetic [SvelteKit example](../examples/svelte-kit/README.md) runs its own
+checks and exercises Native Contracts v1. The
+[Svelte guide](integrations/svelte.md) describes the tested versions and the
+success, failure and recovery cases.
 
 ## Native binary distribution
 
@@ -236,38 +238,10 @@ The [review contract](trust-model.md) binds approving-review quorum and allowed
 providers into policy schema v3. V1/v2 documents retain their digests but cannot
 authorize readiness or shipping until explicit v3 reapproval, reported as
 `PK-POLICY-V3-MIGRATION-REQUIRED`. Waivers do not supply approvals; the reference
-controller mirrors the policy quorum with a floor of two. Consumer project
-profiles are unchanged. This implementation does not establish consumer
-reapproval, an authoritative decision, a protected merge, or production promotion.
-
-## Third-party npm bundled inventory
-
-The [bundled-dependency contract](integrations/npm-workspaces.md#third-party-bundled-dependencies)
-accepts declared names only under a registry-tarball/sha512-pinned third-party
-lock parent. Evidence configurations label them `bundled, not individually audited`
-and retain optional platform parents absent on the host. Root/member bundles,
-undeclared names and conflicting entries fail closed. The
-[2026-10-17 native fixture](archive/reviews/2026-10-17-npm-bundles-local.md)
-confirmed npm 11.20.0/Node 26.12.0 oxide 4.3.3 lock shape and successful preparation.
-Local scope is satisfied; bundled names have no individual audit coverage.
-The consuming project's P8 adoption and frontend re-verification completed at
-`4cf51da`, as
-recorded in the P8/P9 status below. No authoritative
-decision, protected merge or production promotion is established here.
-
-## Reviewed npm root overrides
-
-The [workspace override extension](integrations/npm-workspaces.md#reviewed-root-overrides)
-binds a limited exact-version override set into the profile digest and checks
-all affected lock resolutions. Member declarations, contract targets, unsupported
-specs, dead overrides and drift fail closed. The
-[2026-10-17 native execution](archive/reviews/2026-10-17-npm-overrides-local.md)
-records Node 26.12.0/npm 11.20.0 root-audit failure for overridden vulnerable
-minimist 0.0.8 and clean success for scoped minimist 1.2.8. Local scope is
-satisfied; evidence remains LocalUntrusted. Frozen bootstrap assets are unchanged.
-The consuming project's P8 adopted reviewed revision `4df10fa` and re-verified
-frontend `prepare` at `4cf51da`, as recorded below. This local fixture alone
-establishes no consumer adoption, merge, authoritative decision or production promotion.
+controller mirrors the policy quorum with a floor of two. The v3 review change
+left its then-current consumer profiles intact. The implementation did not
+establish consumer reapproval, an authoritative decision, a protected merge, or
+production promotion.
 
 ## P7 consuming project split-profile harness
 
@@ -323,142 +297,12 @@ authorize readiness. The [trust model](trust-model.md#local-runner-attestation) 
 default-closed rules. The record supersedes the archived scope-reduction ADR's
 local-evidence guardrail only for the authenticated attestation path.
 
-## P2 bounded MSBuild generated output
-
-The [P2 contract](integrations/consumer-schema3.md#compiler-generated-files-p2)
-adds explicit reviewed NuGet graph opt-in for the exact `true` / `obj/generated`
-property pair. XML inheritance, actual command/environment and real output-path
-checks reject unsupported overrides. Rust negative fixtures preserve audit and
-lock protections. The offline native fixture requires actual Mapperly output
-read by an ArchitectureTests-style test, including an empty-output failure case.
-This is local advisory fixture coverage, not consumer adoption, authoritative CI,
-Trusted evidence or production promotion. Frozen bootstrap assets are unchanged.
-The [2026-10-16 execution record](archive/reviews/2026-10-16-msbuild-generated-output-local.md)
-records **local scope satisfied** using the installed RC1 SDK and cached packages,
-with a successful generated-source read and the required empty-output rejection.
-
 ## P3 explicit adequacy requirements
 
-The [adequacy contract](integrations/adequacy.md) makes empty core policies an
-explained non-pass and rejects all-empty consumer policies in schemas 3/4.
-Negative names require changed-behavior policy IDs and executed-test mappings.
-Legacy parsing and frozen bootstrap bytes remain unchanged; readiness now
-requires adopting real requirements and collecting matching evidence.
-This change is local advisory work, not consumer adoption or promotion to Trusted.
-No production promotion or authoritative CI decision is established by local tests.
-
-## React fixture advisory refresh
-
-The React example, which acceptance also stages as the fullstack frontend, moves
-its scoped minimatch overrides from 11.0.4 to 11.0.8. Its lock resolves
-minimatch 11.0.4 → 11.0.8, `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.0 and
-ws 8.21.3 → 8.23.1; licences are unchanged (BlueOak-1.0.0, BlueOak-1.0.0, MIT).
-This fixes minimatch 7.4.0–11.0.7
-[GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
-[GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4) and
-[GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75), and ws
-8.0.0–8.22.2 [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr).
-A local npm 10.9.3 `npm audit --package-lock-only --include=dev` reported seven
-high entries on the previous lock and zero on the refreshed lock. Bootstrap
-preset 1.1.1 and its audit commands are unchanged; no audit exception is added.
-This is a local audit result, not hosted success or promotion.
-
-On 2026-12-08 the same two overrides move from 11.0.8 to 11.0.10, and the lock
-changes only minimatch. This fixes minimatch 11.0.6–11.0.9
-[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (low),
-which also affects the lock on main before this change. A local npm 10.9.3
-`npm audit` including dev, optional and peer dependencies reported zero
-vulnerabilities on the new lock. Bootstrap assets and profiles are unchanged.
-
-## Native fixture dependency refresh
-
-Bootstrap preset 1.1.1 selects Vite 7.3.7 / Vitest 4.1.12; every 1.1.0 asset
-remains unchanged for receipt reconstruction and recovery. Native acceptance and
-CI runtime selection use 1.1.1. React/TypeScript retained parser 8.42.0 and its
-parser-scoped `typescript-estree` 8.48.0 override, with minimatch 11.0.4 beneath
-that chain and ESLint. The project-owned frontend uses Vite 6.4.5 / Vitest 4.1.12;
-fullstack also refreshes the Vitest-owned Vite resolution within its existing range.
-
-The refresh retained Jest 30.5.2 with scoped `js-yaml` 4, glob 14.0.3 and
-minimatch 11.0.4 overrides. Its alternate and project-owned Jest phases failed
-the required clean audit on unpatched deepmerge
-[GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4).
-No audit exceptions, tag or production promotion are introduced. The
-[fixture audit record](integrations/native-fixture-audit.md) records validation
-and dependency changes; local observations alone do not establish hosted success.
-
-The synthetic split-consumer frontend separately selects Vite 6.4.5 /
-Vitest 4.1.12 and locks source-map-js 1.2.2. Its Node 26.10.0/npm 10.9.3
-audit dropped from four vulnerable package entries to zero; generation used
-npm 11.20.0 followed by npm 10.9.3 normalization and installation. See the
-[follow-up record](integrations/native-fixture-audit.md#split-consumer-follow-up).
-That historical Jest deepmerge failure is preserved in the record; managed Jest
-execution has since ended as described below.
-
-## Jest transition: managed execution ended
-
-The two-PR transition ends managed Jest producer combinations, upgrades and CI
-guarantees. The alternate Jest job, `native_jest`, runtime fixture and final
-project-owned Jest phase are removed. The project-owned frontend job retains
-actual npm 10.9.3/12.1.0, all Vitest/Playwright sensors, low-level full-graph audit,
-service/advisory failures, report/head rejection and LocalUntrusted gates.
-Its final phase runs the schema-2 Vitest profile migrated to schema 4, with
-record acceptance and provisioning removed, and requires every sensor to pass.
-
-`examples/react-vitest` and `native_vitest` preserve exact Node 22.19.0/npm
-10.9.4, `web/` React SSR, actual producer skip, report/head regressions and nested
-dev-only `.npmrc omit=dev` audit failure/correction. General contract tests use
-Vitest; an inert legacy Jest profile and original report corpus retain decoding,
-wire enums and migration compatibility. The Rust Jest reader, `jest_json` native
-importer, frozen bootstrap bytes and receipt recovery/uninstall stay unchanged.
-No schema, verdict, audit threshold or generic profile-execution ban is added.
-
-Vitest JSON exposes no retry history. The fixture asserts runtime tokens and
-sets `retry: 0`; this does not provide Jest success-after-retry rejection parity
-or enforce arbitrary user-owned test settings. See the
-[support boundary and release note](integrations/jest-transition.md) and
-[native commands](integrations/acceptance.md#alternate-vitest-transition).
-The [replacement record](integrations/native-fixture-audit.md#alternate-vitest-replacement)
-records the corrected Node22/npm10.9.4 local proof and first-stage hosted job;
-[managed-execution removal](integrations/native-fixture-audit.md#managed-jest-execution-removal)
-records the project-owned replay. Hosted checks remain separate from local
-advisory evidence; no protected merge, authoritative decision or production
-promotion is established here.
-
-## P1 npm workspace shared lock
-
-The optional [P1 workspace extension](integrations/npm-workspaces.md) adds
-explicit npm members under one root graph in profile schema 4 / selection 3.
-Root declarations, actual manifests, lock members and installed workspace links
-must agree; each graph has one audit. Standalone npm and NuGet lock rules remain.
-
-The [2026-10-16 local execution](archive/reviews/2026-10-16-npm-workspace-local.md)
-records native conformance with the captain's revised Node 26.12.0 pin and
-npm 11.20.0: TS6/TS5 resolution, root/member-only vulnerability detection and
-clean recovery. Approved registry installations, cache and logs stayed inside
-temporary fixtures. Local evidence is labelled **local scope satisfied** and
-remains LocalUntrusted. This is PK fixture coverage, not consumer adoption,
-an authoritative CI decision, protected-branch merge or production promotion.
-
-## Task 17 project-owned frontend tool versions
-
-[Task 17](tasks/task-17/README.md) adds profile schema 4 / selection schema 3
-for frontend npm consumers, optional provisioning, explicit adapter contract IDs,
-schema-4 migration and custom bootstrap 1.3.0. The schema 2/3 .NET/fullstack
-paths and their version bounds remain separate. Local Rust regressions exercise
-reader/schema boundaries, legacy preservation, report contract selection,
-runtime/provisioning agreement, migration and receipt ownership. The ignored
-native matrix passed locally for the dirty candidate recorded in the
-[Task 17 local execution](archive/reviews/2026-09-29-project-owned-tool-versions-local.md):
-Node 26.10.0, npm 10.9.3/12.1.0, Vitest 4.1.11, Playwright 1.63.0 and Jest
-30.2.0. It includes actual report, retry, advisory and service-error negative
-cases. A [2026-09-30 follow-up](archive/reviews/2026-09-30-project-owned-tool-versions-follow-up.md)
-records a repeat matrix with retained raw reports and a successful supplied
-candidate fixture run. [Hosted PR #7 observations](archive/reviews/2026-09-30-project-owned-tool-versions-hosted.md)
-record successful Task 17 native acceptance and release verification for exact
-feature head `f75796a6a2bf26ca781df949aac7be03788e3567`. No authoritative
-required-check decision, protected-branch merge or production promotion is
-recorded here.
+The core explains empty adequacy with `PK-ADEQ-POLICY-EMPTY` and requires
+negative cases to map to executed tests. The
+[adequacy contract](integrations/adequacy.md) describes these rules and the
+legacy core evidence regression.
 
 ## 2026-09-30 codebase review remediation
 
@@ -483,35 +327,18 @@ adequacy evidence to the head, cross-check merge protection with GitHub's branch
 observation, and make `*` in path globs segment-local. They also record local
 checks only.
 
-## Task 16 consumer extension
-
-[Task 16](tasks/task-16/README.md) adds opt-in project schema 3/selection schema 2
-and custom bootstrap 1.2.0 for the split-profile consumer. Its exact toolchain and
-composition are covered by the local verification record linked from
-[Task 16](tasks/task-16/README.md).
-This does not establish consumer installation, new hosted CI evidence or production
-promotion. Existing Task 15 external conditions below remain applicable.
-
-This page is the canonical summary of the repository's current documentation
-state. It links to dated records for evidence and does not replace their
-contemporaneous statements.
-
 ## Implemented scope
 
-Tasks 1–14 provide implemented components in this workspace: typed policy contracts
-and core evaluation; advisory and GitHub Actions boundaries; bounded collection; release
-verification; project profiles; transactional bootstrap; and native consumer
-acceptance. The [Task index](tasks/README.md) describes each scope and its
-supporting records.
+The workspace provides typed policy and evidence contracts, deterministic core
+evaluation, Native Contracts v1 import and verification, advisory and GitHub
+Actions evaluation, bounded collection, and release verification. The
+[Task index](tasks/README.md) lists historical scopes and supporting records.
 
 ## Task 15 local implementation and external conditions
 
-[Task 15](tasks/task-15/README.md) now implements shared tool/version/path selection,
-schema 2 user profiles and safe 1.1.0 bootstrap receipts, Jest report support,
-complete selected dependency graph auditing, policy-declared required knowledge,
-and a cryptographically authenticated controller reference. Frozen 1.0.0–1.0.2
-assets and legacy policy/receipt semantics remain available. Current fullstack
-1.1.0 has 17 required sensors including separate .NET app, Unit and Integration audits.
+[Task 15](tasks/task-15/README.md) records the earlier verification work and
+the authenticated controller reference. The following results describe the
+candidates and environments tested at that time.
 
 Local native React, .NET, fullstack and alternate React/Jest runs passed on macOS
 ARM64. Rust 1.85.0 and 1.95.0 each passed 340 workspace tests; three ignored tests
@@ -570,11 +397,6 @@ authentication was restored, both classic protection and repository/parent rules
 returned the GitHub Pro/public-visibility requirement. A protection baseline remains
 unavailable. No billing, visibility, protection or promotion settings were changed.
 
-The three defects from the final codebase review were remediated in `5841d8b`,
-including the fullstack shared audit in bootstrap 1.0.2. Task 15 preserves those
-regressions; its first batch corrects current entry points without rewriting the
-historical root profile assets or earlier execution records.
-
 ## Mutation follow-up after candidate 751fa76
 
 Commit `470dcf6` parenthesizes the input-length cast in `controller::read_file`.
@@ -631,7 +453,6 @@ shadow window, independent-provider reviews, and a live rollback observation.
 - [Trust model](trust-model.md)
 - [Local-runner attestation decision](decisions/2026-11-12-local-runner-attestation-adr.md)
 - [Promotion and rollback protocol](promotion.md)
-- [Project verification integration](integrations/project-verification.md)
-- [Bootstrap integration](integrations/bootstrap.md)
-- [Consumer acceptance integration](integrations/acceptance.md)
+- [Native Contracts v1](integrations/native-contracts-v1.md)
+- [Report formats](integrations/report-formats.md)
 - [Svelte adoption](integrations/svelte.md)

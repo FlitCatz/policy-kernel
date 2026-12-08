@@ -9,12 +9,10 @@ members = [
     "crates/policy-ci",
     "crates/evidence-collector",
     "crates/github-adapter",
-    "crates/project-verification",
     "crates/policy-report-adapters",
     "crates/policy-native-importer",
     "crates/policy-local-attest",
     "crates/policy-sshsig",
-    "bootstrap",
     "acceptance",
     "xtask",
 ]

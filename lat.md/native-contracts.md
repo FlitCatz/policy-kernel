@@ -170,15 +170,13 @@ defines selections and the one-report-per-observation rule.
 
 ## SvelteKit consumer
 
-A synthetic SvelteKit consumer exercises both supported paths with its own check list and tool versions. There is no Svelte preset, and local results grant no trust.
+A synthetic SvelteKit project runs its own checks and evaluates the recorded results through Native Contracts v1.
 
-[[acceptance/tests/native_svelte.rs#native_svelte_consumer_on_both_paths]] is the
-opt-in native run: schema 4 execution, then recorded observations through claim
-preparation, import and [[crates/policy-cli/src/lib.rs#evaluate_scope_json]],
-with a type error and a changed component failing only their own checks.
-[[acceptance/tests/native_svelte.rs#svelte_profile_installs_and_uninstalls_with_release_1_3_0]]
-covers the installer by default. The
-[adoption guide](../docs/integrations/svelte.md) states the exercised limits.
+[[acceptance/tests/native_svelte.rs#native_svelte_consumer]] stages the fixture,
+records the observations, imports claims and calls
+[[crates/policy-cli/src/lib.rs#evaluate_scope_json]]. It checks the baseline, a
+type error, a changed greeting and recovery. The
+[adoption guide](../docs/integrations/svelte.md) records the exercised tools.
 
 ## Local scope verifier
 
@@ -206,7 +204,7 @@ xUnit skip warning import and scope evaluation [[crates/policy-native-importer/t
 exclusions [[crates/policy-native-verifier/tests/scope.rs#exclusions_never_waive_required_mappings_or_allow_unapproved_scope]];
 mapping limits [[crates/policy-native-verifier/tests/scope.rs#mapping_minimum_and_allowed_suite_are_independent_of_passing_counts]];
 command [[crates/policy-cli/tests/scope.rs#local_scope_command_exit_codes_and_input_boundaries]];
-comparison [[crates/policy-native-importer/tests/import.rs#importer_verifier_command_and_project_normalization_agree_on_failed_fixture]];
+comparison [[crates/policy-native-importer/tests/import.rs#importer_verifier_and_cli_agree_on_passing_and_failed_reports]];
 parser failure [[crates/policy-native-importer/tests/import.rs#parser_level_failure_survives_even_when_all_tests_pass]];
 failed imports [[crates/policy-native-importer/tests/import.rs#rejected_imports_never_export_verified_observations]].
 

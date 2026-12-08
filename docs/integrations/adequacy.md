@@ -5,12 +5,6 @@ requirements, and evidence maps those IDs to tests that actually executed.
 
 ## Empty policy and negative cases
 
-All three lists empty is invalid for consumer `ProjectProfile` schemas 3/4.
-Both `validate-profile` (exit 64 for invalid input) and typed deserialization
-reject it; the generated project schema also rejects the all-empty shape.
-There is no opt-out field or new adequacy schema. At least one list must contain
-a requirement; negative IDs additionally require matching changed-behavior IDs.
-
 Direct core evaluation reports `PK-ADEQ-POLICY-EMPTY`, regardless of whether
 evidence exists or reports positive counts. Missing evidence also reports
 `PK-ADEQ-MISSING`; the existing pre-merge missing-evidence guard is unchanged.
@@ -24,21 +18,12 @@ negative evidence list, mapping list and mapping's test list. Reusing a test for
 different requirements is permitted; repeating a test within one mapping is not.
 Counts must agree with unique executed IDs and remain nonzero.
 
-The collector's report adapters supply normalized test IDs, not bare method
-names. Resolve the original reporter's selectors to these IDs, retain the raw
-reports, and submit mappings for the execution being evaluated. `run` collects
-evidence; its successful exit does not establish business adequacy or readiness.
-Evaluate the returned bound sensor profile and evidence with the core.
+Report adapters supply normalized test IDs for requirement mappings. Retain
+the raw reports and submit mappings for the execution being evaluated. Native
+scope evaluation checks those mappings against the independently approved
+requirements. See [Native Contracts v1](native-contracts-v1.md).
 
-## Compatibility change on 2026-10-16
-
-Schemas 1/2 and frozen bootstrap profiles retain their bytes and parsing.
-An empty legacy profile now yields `PK-ADEQ-POLICY-EMPTY` instead of silently
-skipping adequacy. A previously parseable legacy profile can therefore cease to
-be ready under the new evaluator. Adopt a new consumer policy and collect fresh
-evidence; do not rewrite historical receipts or promote old evidence.
-Migrating an empty legacy profile to schema 4 also fails validation: author the
-requirements in a consumer-owned copy before requesting that migration.
+## Historical core regression
 
 The frozen `tests/fixtures/legacy/sensor-missing.json` still parses unchanged.
 Its historical `PK-SENSOR-001` expectation was Inconclusive for a missing sensor;
@@ -46,11 +31,6 @@ the new evaluator additionally blocks its unmapped negative name. The legacy
 regression explicitly checks this change without editing the historical matrix.
 Current synthetic pre-merge fixtures include negative mappings and refreshed
 bindings so their unrelated gates remain testable.
-
-The alternate Vitest SSR and synthetic split-consumer examples declare greeting
-requirements. Their request authors must map those requirements to actual
-report IDs; neither example is a product business-requirement catalog. Frozen
-empty templates are compatibility inputs, not runnable adequacy examples.
 
 ## Ownership and evidence limits
 

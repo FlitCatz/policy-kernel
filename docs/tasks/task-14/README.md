@@ -1,5 +1,9 @@
 # Task 14 — Consuming-project acceptance
 
+The [managed verification retirement ADR](../../archive/specs/2026-12-08-managed-verification-retirement-adr.md)
+records the later removal of the managed profiles, installer and Jest reader.
+The evidence below describes the revisions tested at the time.
+
 ## Purpose
 
 Stage and run native React/TypeScript, .NET, and full-stack consumer acceptance.
@@ -26,8 +30,4 @@ original report digests and exact harness/consumer head bindings.
 - [2026-09-09-task-14-consuming-acceptance.md](../../archive/reviews/2026-09-09-task-14-consuming-acceptance.md)
 - [2026-09-10-task14-remediation.md](../../archive/reviews/2026-09-10-task14-remediation.md)
 - [2026-09-10-final-codebase-verification.md](../../archive/reviews/2026-09-10-final-codebase-verification.md)
-- [acceptance.md](../../integrations/acceptance.md)
-
-Later support scope: [managed Jest execution ended](../../integrations/jest-transition.md);
-the reader/contracts remain compatible. The historical Task observations above
-retain their original scope and dates.
+- [acceptance.md](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/acceptance.md)

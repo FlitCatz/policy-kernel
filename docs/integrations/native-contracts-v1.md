@@ -286,10 +286,7 @@ measured from observation start against the supplied evaluation time, including
 subsecond precision. The raw report start must fall within its observation interval.
 Source digests are compared, not recomputed from a checkout or authenticated.
 
-`jest_json` / `jest-json/v1` remains supported by the Rust importer for historical
-raw evidence, independently of ended managed Jest runner/CI guarantees.
-
-Parser IDs are `vitest_json`, `jest_json`, `playwright_json` and `trx`; versions must
+The importer accepts parser IDs `vitest_json`, `playwright_json` and `trx`. Versions must
 exactly equal the corresponding shared `ReportFormat::parser_version()` and the
 expected suite parser binding. The namespace is the observation ID. The shared
 parser enforces a 16 MiB limit on test reports used in claims and remains
@@ -303,7 +300,7 @@ original two identity components, retaining any absolute producer path:
 
 | Parser | Components, in order |
 | --- | --- |
-| Vitest/Jest | suite `name`, assertion `fullName` |
+| Vitest | suite `name`, assertion `fullName` |
 | Playwright | spec `id`, test `projectId` |
 | TRX | result `testId`, result `testName` |
 
@@ -386,7 +383,7 @@ artifacts already declared, including their exact byte digests. Parser IDs and
 versions come from the independently approved expected-scope suite bindings.
 The command calls `populate_claims`, reusing the importer's `reports::recompute`
 and shared TRX, Vitest and Playwright parsers, then calls `import_run` on the
-populated run. Historical Jest parsing remains compatible with the same path.
+populated run.
 Consumers need neither Rust code nor duplicated report parsers.
 
 **One raw report per observation.** Multi-project `dotnet test` runs produce one
@@ -613,8 +610,7 @@ JSON has the same local-untrusted status: typed agreement cannot authenticate a
 claimed parser execution or independently approve consumer policy.
 
 Conformance runs with `cargo test --locked -p policy-native-verifier -p policy-cli
--p policy-native-importer`. Adapter-side tests pass fixture bytes through importer,
-verifier and the command function, and compare core failure reasons with the
-project-verification normalizer on the same bytes. Separate binary tests check
-CLI argument parsing, stdin and exits. These are synthetic conformance checks,
-not a new TJERP/native adoption or authoritative execution record.
+-p policy-native-importer`. Adapter-side tests check agreement between the
+importer, verifier and command function for passing and failing reports. The
+failing case checks the core sensor reason. Separate binary tests check CLI
+argument parsing, stdin and exits.

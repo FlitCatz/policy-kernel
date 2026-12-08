@@ -12,10 +12,8 @@ authority at explicit integration boundaries.
 - Versioned policy, evidence, identity, and decision contracts with JSON Schemas.
 - Deterministic pre-merge and post-merge policy evaluation in `policy-core`.
 - A local advisory CLI and an authoritative GitHub Actions `policy-ci` boundary.
-- Bounded evidence collection, project-profile validation, report normalization,
-  and a transactional bootstrap installer.
-- Rust-native consumer acceptance fixtures for React/TypeScript, .NET, and
-  full-stack applications.
+- Bounded evidence collection and shared TRX, Vitest and Playwright report readers.
+- Native Contracts v1 for importing project-owned runs and evaluating approved scope.
 
 `ReadyToMerge` is a decision over supplied evidence; it does not grant shipping
 permission. A release still needs authenticated CI observations, an exact-head
@@ -24,52 +22,27 @@ required check, protected-branch merge evidence, and owner approval. Read the
 
 ## Status and scope
 
-The [scope decision (Task 18)](docs/tasks/task-18/README.md) narrows the product
-to deterministic evidence, scope and release decisions. New exact native tool
-combinations and bootstrap presets have stopped. The [native contract](docs/integrations/native-contracts-v1.md)
-provides v1 types, an adapter-side artifact/subject importer and a kernel-owned local scope verifier. Existing profiles, CLI paths, bootstrap recovery and
-required environment checks are preserved. TJERP execution is unchanged.
+The [Task 18 scope decision](docs/tasks/task-18/README.md) defines the kernel's
+responsibility for deterministic evidence, scope and release decisions. The
+[retirement ADR](docs/archive/specs/2026-12-08-managed-verification-retirement-adr.md) lifts the compatibility freeze for the managed runner,
+bootstrap profiles and installer, and Jest report reader. Consumers run their
+own checks and can submit the results through [Native Contracts v1](docs/integrations/native-contracts-v1.md).
 
 The standalone [debt ratchet v1](docs/integrations/debt-ratchet-v1.md) compares
 approved and proposed allowances with observed counts. It rejects increases and
 context replacement; language analysis stays with the producer. It does not
 grant execution trust or satisfy a scope or merge gate.
 
-Stage-1 scope reduction is complete in implementation with plan PR 8: TJERP owns
-its harness at `tools/policy-adoption` on main `3c62b9e`, pinned over public HTTPS
-to policy-kernel `4df10fa`. This repository no longer ships its product module,
-examples or catalog tests. The [ownership pointer](docs/integrations/tjerp-adoption.md)
-links the adoption records; that pinned execution remains unaffected.
-The synthetic [split-consumer fixture](examples/split-consumer/README.md) retains
-report, audit and version regressions. Run
-`cargo test --locked --offline -p policy-acceptance --test native_split_consumer`
-for staging coverage; native execution remains opt-in. Evidence remains local
-and advisory; stage-1 completion establishes no promotion or protected merge.
-Its frontend pins Vite 6.4.5 / Vitest 4.1.12 with source-map-js 1.2.2;
-the [audit record](docs/integrations/native-fixture-audit.md#split-consumer-follow-up)
-documents the split-consumer lock refresh.
+See the [consumer harness ownership record](docs/integrations/tjerp-adoption.md)
+for the earlier transfer of product-specific checks. The
+[SvelteKit fixture](examples/svelte-kit/README.md) exercises the maintained
+native import and scope path.
 
-Native preset acceptance selects bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
-all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.10
-overrides to their affected dependency chains. Managed Jest runner/CI guarantees
-have ended; its Rust JSON reader and wire enums remain for compatibility. Frozen
-bootstrap bytes and receipt recovery/uninstall are preserved; no schema changes.
-See [current status](docs/status.md#jest-transition-managed-execution-ended).
-
-The [alternate Vitest fixture](examples/react-vitest/project-profile.json) adds
-Node 22.19.0/npm 10.9.4, React SSR under `web/`, producer skip and nested
-`omit=dev` audit coverage. General profile tests now use Vitest; a profile-only
-Jest corpus preserves compatibility. Vitest JSON has no retry history: configured
-`retry: 0` does not provide Jest success-after-retry rejection parity.
-See [native commands and limits](docs/integrations/acceptance.md#alternate-vitest-transition).
-
-Tasks 1–14 provide implemented components in this workspace. The
+The
 [current status](docs/status.md) and [Task index](docs/tasks/README.md) identify the supporting evidence and
 remaining implementation, integration, and operational conditions.
-[Task 15](docs/tasks/task-15/README.md) tracks compatible tool/version selection,
-runtime independence, dependency and knowledge evidence gaps, and authenticated
-consumer integration. Follow its landing page and the current-status document
-for completed corrections and remaining work.
+[Task 15](docs/tasks/task-15/README.md) records earlier implementation,
+verification and remaining operational conditions.
 Local implementation and verification through 15.10 are complete. Published
 candidate `751fa76` passed hosted Release verification, the Rust 1.85/1.95
 Ubuntu/macOS matrix and four native consumer jobs; see the
@@ -97,7 +70,7 @@ and a gate without a reason cannot leave readiness intact. Signed controller byt
 now come from explicit canonical JSON. That record contains local verification
 only; no hosted result or promotion is claimed for it. A follow-up
 [remaining area review](docs/archive/reviews/2026-09-30-remaining-area-review.md)
-makes bootstrap-installed files follow the umask and extends the strict mutation
+extends the strict mutation
 gate to sensor evaluation, also with local verification only. The
 [design decision changes](docs/archive/reviews/2026-09-30-design-decisions.md)
 make configuration bindings location-independent, require head-bound execution
@@ -112,48 +85,21 @@ whole-segment `**`. Other syntax fails closed. Use separate `src/*.js` and
 unsupported.
 
 The project is Rust-first. Repository execution logic, CLIs, verification tools,
-report conversion, bootstrap installation, and tests are Rust. JavaScript,
-TypeScript, Svelte, and C# occur only in the approved native consumer fixtures and
-declarative tool configuration under `examples/`.
+report conversion and tests are Rust. Svelte and TypeScript are used in the
+approved consumer fixture and declarative tool configuration under `examples/`.
 
 ## Requirements
-
-Schema-3 consumers can opt reviewed NuGet projects into the
-[P2 generated-file contract](docs/integrations/consumer-schema3.md#compiler-generated-files-p2):
-only `EmitCompilerGeneratedFiles=true` with project-relative `obj/generated` is
-accepted, with command, inheritance and symlink checks. Local verification remains
-advisory and does not promote evidence to Trusted.
-
-Frontend projects can opt into [project-owned tool versions](docs/integrations/tool-selection.md#project-owned-frontend-versions-schema-4): profile schema 4 / selection schema 3 separates version acceptance from the Vitest, Playwright, process, npm audit and compatibility-only Jest contracts. Provisioning is optional; tool observation and declared runtime/lock checks remain mandatory. `migrate-profile FILE --target-schema 4` prints a candidate without changing the source. Custom bootstrap 1.3.0 accepts this frontend profile, named `frontend` or `react-typescript`, and leaves native files user-owned. The [native conformance guide](docs/integrations/acceptance.md#project-owned-frontend-conformance) covers supplied consumer candidates and raw report retention. See [Task 17](docs/tasks/task-17/README.md) for validation scope and the exact-head hosted observation; production promotion remains separate.
-
-Native conformance also executes the schema-2 Vitest profile migrated to schema 4
-with record acceptance and no provisioning, requiring every sensor to pass.
-
-Svelte and SvelteKit projects have no preset. The
-[Svelte adoption guide](docs/integrations/svelte.md) covers the two supported
-paths, native contracts or a project-owned schema 4 profile, with an
-[example consumer](examples/svelte-kit/README.md) exercising both.
-
-The compatibility runner's [schema-3 consumer profiles](docs/integrations/consumer-schema3.md)
-support the selected .NET 11 RC1/VSTest 17.14.1 and Playwright 1.63.0 combination,
-inherited framework configuration and combined test projects. Use custom bootstrap
-release 1.2.0 for schema 3; existing 1.1.0 presets remain unchanged. See
-[Task 16](docs/tasks/task-16/README.md) for local evidence and remaining adoption gates.
 
 - For source builds, Rust **1.85.0** is the declared native workspace minimum. The checked-in
   [rust-toolchain.toml](rust-toolchain.toml) keeps **1.95.0** with `rustfmt` and
   `clippy` as the reproducible development and release-verification default.
   See [Rust and dependency compatibility](docs/integrations/rust-compatibility.md).
-- The exercised `policy-cli`, collector, project-verification, and bootstrap
-  binary paths do not require Rust or an agent framework at runtime. A compatible
+- The exercised `policy-cli` and `evidence-collector` paths run without Rust or
+  an agent framework installed. A compatible
   OS/system runtime and caller-selected external tools are still required.
   Repository verification commands such as `xtask check-residue` require Cargo
   and its selected Rust tooling.
 - Git for the CI adapter and consumer-acceptance harness.
-- Native tools follow the adopted [selection contract](docs/integrations/tool-selection.md).
-  Built-in provisioning chooses Node 22.18.0 / npm 10.9.3 and .NET SDK 9.0.304;
-  the additional React/Vitest SSR consumer chooses Node 22.19.0 / npm 10.9.4.
-  Requests, exact provisioning choices and actual observations remain distinct.
 - OpenSSL for the authenticated controller and its cryptographic tests; see the
   [controller reference](action/controller.md) for owner-controlled trust anchors.
 
@@ -264,33 +210,13 @@ Include indirect inputs such as configuration, lock files, and loaded scripts.
 | `policy-ci` | Authoritative GitHub Actions evaluation and dedicated check publication. |
 | `evidence-collector` | Bounded explicit-argv execution with artifact digests. |
 | `github-adapter` | GitHub observation and process adapter used by the gate and CI integration. |
-| `project-verification` | Profile validation, preparation, execution, and report normalization. |
 | `policy-native-importer` | Unix adapter library and command: raw artifact/subject verification, shared-parser recomputation and failure retention; no scope decision. |
 | `policy-sshsig` | Registered hardware key and SSH signature rule shared by the controller and the gate. |
-| `policy-report-adapters` | Shared TRX, Vitest, Jest, and Playwright readers; re-exported by `project_verification::reports`. |
-| `policy-bootstrap` | Transactional profile installation, recovery, and uninstall. |
-| `policy-acceptance` | Rust harness that stages and exercises native consumer fixtures. |
+| `policy-report-adapters` | Shared TRX, Vitest and Playwright readers. |
+| `policy-acceptance` | Fixture and provenance helpers for SvelteKit native acceptance. |
 | `xtask` | Schema generation and repository/release verification commands. |
 
 ## Schemas and repository checks
-
-The [npm workspace shared-lock extension](docs/integrations/npm-workspaces.md)
-adds explicit members to one root graph in schema 4 / selection 3. One root
-audit covers the root and members; no per-member locks are needed. Native
-Node 26.12.0/npm 11.20.0 fixture results are **local scope satisfied** only,
-not TJERP adoption or Trusted evidence. See [current status](docs/status.md).
-
-Root npm overrides require the same reviewed map in `package.json.overrides`
-and the graph's `workspace.overrides`. Only exact stable versions and one package
-scope are supported; contract targets, member overrides, dead rules and lock
-drift fail. The pinned native fixture verifies vulnerable/fixed overridden
-versions through one root audit. See [override limits and checks](docs/integrations/npm-workspaces.md#reviewed-root-overrides).
-
-Third-party `bundleDependencies` require an HTTPS npm registry tarball and
-sha512 integrity on their locked parent. Audit configurations record each as
-`bundled, not individually audited`, including optional platform parents absent
-on the host. Root/member bundles remain forbidden. See the
-[bundle contract](docs/integrations/npm-workspaces.md#third-party-bundled-dependencies).
 
 Generate the five checked-in contract schemas in [`schemas/`](schemas/):
 
@@ -324,64 +250,6 @@ defaults to core; it cannot establish full-suite completion on its own. See the
 `xtask rollback-drill` compares caller-supplied normalized snapshots only. It
 does not query or change GitHub. Its arguments and the live rollback procedure
 are documented in [promotion and rollback](docs/promotion.md).
-
-## Project verification and bootstrap
-
-Adequacy is mandatory for a passing core evaluation. Empty policies report
-`PK-ADEQ-POLICY-EMPTY`; consumer profile schemas 3/4 reject them before execution.
-Negative IDs must also be required changed behaviors mapped to executed test IDs.
-Frozen profiles still parse, but their empty placeholders cannot establish readiness.
-See the [adequacy contract and compatibility note](docs/integrations/adequacy.md).
-
-`project-verification` turns an adopted project profile and checked source
-inventory into local observations. It supports React/TypeScript, .NET, and
-full-stack assets and user profiles, and normalizes Vitest JSON, compatibility-only Jest JSON,
-Playwright JSON, and VSTest TRX
-reports. The result remains local and advisory until a consumer binds it into the
-trusted CI path.
-
-Schema 2 dependency audits cover each selected graph. npm installation and audit
-explicitly include dev, optional and peer dependencies, including when npm
-configuration would otherwise omit them.
-Native acceptance also checks empty and missing Vitest, TRX and Playwright reports
-with successful producer exits, corrections and rejection of earlier-head results.
-
-```console
-cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.1/profiles/fullstack/profile.json
-cargo run --locked -p project-verification -- schema
-cargo run --locked -p project-verification -- prepare --input request.json
-cargo run --locked -p project-verification -- run --input request.json
-```
-
-The repository-root `profiles/fullstack/profile.json` is a retained 1.0.0 asset
-with 14 sensors. Frozen release 1.0.2 has 15 required sensors including
-`shared:dependencies`; current preset release 1.1.1 uses profile schema 2 and has 17,
-adding separate Unit and Integration NuGet audits. After bootstrap installation,
-validate the selected copy at `.policy/project-profile.json`. See the
-[profile asset guide](profiles/README.md) for the historical/current distinction.
-
-`policy-bootstrap` installs reviewed, selected configuration into an existing
-consumer directory. Inspect and save a plan before applying it; `apply`
-revalidates the plan before it changes files.
-
-```console
-cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api
-cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
-cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-plan.json
-```
-
-Use a new output directory for `policy-acceptance`; `--provision` permits locked
-dependency restoration and browser provisioning in staged fixtures.
-
-```console
-cargo run --locked -p policy-acceptance -- run --profile fullstack --output /private/tmp/policy-acceptance-fullstack --provision
-```
-
-Read [project verification](docs/integrations/project-verification.md),
-[bootstrap](docs/integrations/bootstrap.md), [report formats](docs/integrations/report-formats.md),
-and [consumer acceptance](docs/integrations/acceptance.md) before using these
-tools in a project. For Svelte, start with the
-[Svelte adoption guide](docs/integrations/svelte.md).
 
 ## Local code graph
 

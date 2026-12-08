@@ -23,12 +23,6 @@ fn corpus_serialization_matches_pre_extraction_bytes() {
             include_bytes!("fixtures/project-reports/vstest.trx").as_slice(),
             include_bytes!("fixtures/project-reports/vstest.trx.expected.json").as_slice(),
         ),
-        (
-            ReportFormat::JestJson,
-            "jest-json/v1",
-            include_bytes!("fixtures/project-reports/jest.json").as_slice(),
-            include_bytes!("fixtures/project-reports/jest.json.expected.json").as_slice(),
-        ),
     ] {
         let report = parse_report(format, "auth", input).unwrap();
         assert_eq!(serde_json::to_vec(&report).unwrap(), expected, "{format:?}");

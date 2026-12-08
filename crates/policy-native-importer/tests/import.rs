@@ -36,16 +36,6 @@ impl Fixture {
                     "login accepts valid credentials",
                 ],
             ),
-            ReportFormat::JestJson => (
-                "jest_json",
-                include_bytes!(
-                    "../../policy-report-adapters/tests/fixtures/project-reports/jest.json"
-                ),
-                [
-                    "/repo/test/login.test.ts",
-                    "login accepts valid credentials",
-                ],
-            ),
             ReportFormat::PlaywrightJson => (
                 "playwright_json",
                 include_bytes!(
@@ -82,25 +72,6 @@ impl Fixture {
         test.tests[0].id = RecordId::parse(parsed.tests[0].id.clone()).unwrap();
         test.tests[0].raw_identity =
             RecordId::parse(serde_json::to_string(&parts).unwrap()).unwrap();
-        if format == ReportFormat::JestJson {
-            test.tests = parsed
-                .tests
-                .iter()
-                .zip(["renders the selected greeting", "rejects an empty greeting"])
-                .map(|(parsed, title)| TestV1 {
-                    id: RecordId::parse(parsed.id.clone()).unwrap(),
-                    raw_identity: RecordId::parse(
-                        serde_json::to_string(&["tests/Greeting.test.cjs", title]).unwrap(),
-                    )
-                    .unwrap(),
-                    outcome: TestOutcome::Passed,
-                    attempts: 1,
-                })
-                .collect();
-            test.counts.discovered = 2;
-            test.counts.executed = 2;
-            test.counts.passed = 2;
-        }
         for mapping in &mut run.mappings {
             mapping.tests = RequiredSet::new(vec![TestRefV1 {
                 suite_id: test.observation_id.clone(),
@@ -750,7 +721,6 @@ fn native_import_command_requires_independent_identity_and_valid_documents() {
 fn shared_corpus_imports_all_formats_and_preserves_exact_bytes() {
     for format in [
         ReportFormat::VitestJson,
-        ReportFormat::JestJson,
         ReportFormat::PlaywrightJson,
         ReportFormat::Trx,
     ] {
@@ -1108,11 +1078,8 @@ fn failed_process_logs_survive_even_when_no_raw_report_was_produced() {
     assert!(record.reports.is_empty());
 }
 
-#[path = "../../project-verification/tests/common/mod.rs"]
-mod project_fixture;
-
 #[test]
-fn importer_verifier_command_and_project_normalization_agree_on_failed_fixture() {
+fn importer_verifier_and_cli_agree_on_passing_and_failed_reports() {
     for failed in [false, true] {
         let mut f = Fixture::new(ReportFormat::VitestJson);
         if failed {
@@ -1140,43 +1107,13 @@ fn importer_verifier_command_and_project_normalization_agree_on_failed_fixture()
         assert_eq!(result, evaluation.result);
         assert_eq!(result.trust, LocalTrust::LocalUntrusted);
         assert_eq!(result.review, ReviewGate::Unmet);
-
-        // Feed exactly the same report bytes through the compatibility normalizer.
-        let root = tempfile::tempdir().unwrap();
-        let request = project_fixture::request(root.path());
-        let config = project_verification::run::prepare(&request)
-            .unwrap()
-            .configurations
-            .remove(0);
-        let raw = fs::read(f.input.join("raw.json")).unwrap();
-        fs::create_dir(root.path().join("reports")).unwrap();
-        fs::write(root.path().join("reports/unit.json"), &raw).unwrap();
-        let mut collection = project_fixture::collection(&request, &config, &raw);
-        if failed {
-            collection.record.execution.exit_code = Some(1);
-            collection.record.execution.status = policy_contracts::ExecutionStatus::Failed;
-            collection.evidence.status = policy_contracts::ExecutionStatus::Failed;
-            project_fixture::reseal(&mut collection);
-        }
-        let normalized =
-            project_verification::run::normalize_collection(&request, config, collection).unwrap();
-        let native_evidence = evaluation.evidence.as_ref().unwrap();
         assert_eq!(
-            normalized.evidence.status,
-            native_evidence.sensors[0].status
+            evaluation
+                .core_reasons
+                .iter()
+                .any(|reason| reason.code == "PK-SENSOR-FAILED"),
+            failed
         );
-        let mut sensor = normalized.evidence;
-        sensor.sensor_id = native_evidence.sensors[0].sensor_id.clone();
-        let comparison = policy_core::evaluate_sensor_evidence(
-            &evaluation.profile,
-            &[sensor.sensor_id.clone()],
-            &[sensor],
-            native_evidence.test_adequacy.as_ref(),
-        );
-        assert_eq!(comparison.reasons, evaluation.core_reasons);
-        if failed {
-            assert!(comparison.has_reason("PK-SENSOR-FAILED"));
-        }
     }
 }
 

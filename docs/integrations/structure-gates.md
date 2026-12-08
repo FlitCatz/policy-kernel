@@ -73,25 +73,24 @@ allow-list; the existing cargo-deny/advisory checks retain their own roles.
 | --- | --- |
 | `evidence-collector` | `policy-contracts`, `policy-core` |
 | `github-adapter` | `policy-contracts` |
-| `policy-acceptance` | `policy-bootstrap`, `policy-contracts`, `policy-core`, `project-verification`; dev: `policy-cli`, `policy-native-contracts`, `policy-native-importer` |
-| `policy-bootstrap` | `project-verification` |
+| `policy-acceptance` | `policy-contracts`, `policy-core`, `policy-native-importer`; dev: `policy-cli`, `policy-native-contracts` |
 | `policy-ci` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-native-verifier`, `policy-sshsig` |
 | `policy-cli` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-local-attest`, `policy-native-contracts`, `policy-native-importer`, `policy-native-verifier` |
 | `policy-contracts` | none |
 | `policy-core` | `policy-contracts` |
 | `policy-local-attest` | `policy-contracts`, `policy-core`, `policy-native-importer`, `policy-native-verifier`, `policy-sshsig` |
 | `policy-native-contracts` | `policy-contracts`, `policy-core` |
-| `policy-native-importer` | `policy-contracts`, `policy-native-contracts`, `policy-native-verifier`, `policy-report-adapters`; dev: `evidence-collector`, `policy-cli`, `policy-core`, `project-verification` |
+| `policy-native-importer` | `policy-contracts`, `policy-native-contracts`, `policy-native-verifier`, `policy-report-adapters`; dev: `policy-cli` |
 | `policy-native-verifier` | `policy-contracts`, `policy-core`, `policy-native-contracts` |
 | `policy-report-adapters` | `policy-contracts` |
 | `policy-sshsig` | `policy-contracts` |
-| `project-verification` | `evidence-collector`, `policy-contracts`, `policy-core`, `policy-report-adapters` |
 | `xtask` | `policy-contracts` |
 
 The allow-list fixes directed crate pairs across dependency kinds. The advisory
 gate adds `policy-cli` edges to reuse the GitHub transport and native importer.
 The importer's reverse edge is dev-only and covers CLI evaluation conformance.
-The acceptance crate's native edges are dev-only and cover the SvelteKit consumer.
+The acceptance library reuses the importer's byte digest for harness observations.
+Its CLI and native contract dev dependencies support the SvelteKit test.
 The controller and the local attester share `policy-sshsig`, which keeps the
 importer out of `policy-ci`.
 
@@ -111,18 +110,18 @@ source inventory. Maximum argument count was 5 at these original locations:
 | `crates/policy-core/src/sensors.rs:99` | `evaluate_sensor_evidence_inner` |
 | `crates/policy-native-importer/src/importer.rs:98` | `import_run` |
 | `crates/policy-native-importer/src/importer.rs:238` | `verify` |
-| `crates/project-verification/src/npm_workspace.rs:847` | `inventory` |
-| `acceptance/src/execution.rs:458` | `run_case` |
-| `acceptance/src/execution.rs:589` | `execute` |
+
+The [original baseline table](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/structure-gates.md#measured-baseline)
+lists methods in the since-retired modules.
 
 Bool parameter counts were 0 for 1,139 signatures, 1 for 20 and 2 for one:
 `acceptance/tests/verdict.rs:28` (`statuses`). No signature had more than 2.
-Cargo's unfiltered declared workspace graph contained the 35 pairs above, of
+Cargo's unfiltered declared workspace graph contained 35 pairs on that commit, of
 which four were dev edges; all remaining pairs were normal dependencies.
 
 On the unchanged baseline, strict workspace/all-target Clippy passed with both
 lints denied and the proposed 5/2 configuration supplied through
-`CLIPPY_CONF_DIR`. All 35 measured pairs are in the allow-list, and the completed
+`CLIPPY_CONF_DIR`. The baseline allow-list matched those 35 pairs, and the completed
 `xtask check-residue` passed against an untouched `git archive origin/main`
 snapshot of that commit. These are local zero-finding observations for that
 commit, not claims of promotion or an authoritative kernel decision.
