@@ -286,3 +286,92 @@ fn refuses_a_scope_prepared_for_an_older_commit() {
     assert!(!checkout.output.exists());
     assert!(!checkout.root.join("app/result.json").exists());
 }
+
+fn git(root: &Path, args: &[&str]) {
+    assert!(Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .status()
+        .unwrap()
+        .success());
+}
+
+fn process_checkout(maximum_age_seconds: u64, argv: &[&str]) -> Checkout {
+    Checkout::new(
+        json!({
+            "configuration_files": ["app/source.txt"],
+            "observations": [{"id":"check","command":{"cwd":".","argv":argv}}]
+        }),
+        json!({
+            "maximum_age_seconds": maximum_age_seconds,
+            "observations": [{"rule":{"id":"check","accepted_exit_codes":[0],"tests":null}}],
+            "requirements":[{"id":"app","process_checks":["check"]}]
+        }),
+    )
+}
+
+fn check_out_with_crlf(checkout: &Checkout) {
+    fs::write(
+        checkout.root.join(".gitattributes"),
+        "app/source.txt text eol=crlf\n",
+    )
+    .unwrap();
+    git(&checkout.root, &["add", ".gitattributes"]);
+    git(
+        &checkout.root,
+        &[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "crlf checkout",
+        ],
+    );
+    fs::remove_file(checkout.root.join("app/source.txt")).unwrap();
+    git(&checkout.root, &["checkout", "--", "app/source.txt"]);
+    assert_eq!(
+        fs::read(checkout.root.join("app/source.txt")).unwrap(),
+        b"source\r\n"
+    );
+}
+
+#[test]
+fn accepts_clean_configuration_checked_out_with_crlf() {
+    let checkout = process_checkout(600, &["true"]);
+    check_out_with_crlf(&checkout);
+    success(checkout.prepare());
+    success(checkout.record());
+    assert_eq!(checkout.read_run().observations.len(), 1);
+}
+
+#[test]
+fn refuses_configuration_edits_hidden_from_git_status() {
+    let checkout = process_checkout(600, &["true"]);
+    check_out_with_crlf(&checkout);
+    fs::write(checkout.root.join("app/source.txt"), b"edited\r\n").unwrap();
+    git(
+        &checkout.root,
+        &["update-index", "--assume-unchanged", "app/source.txt"],
+    );
+
+    let result = checkout.prepare();
+    assert_eq!(result.status.code(), Some(64));
+    assert!(String::from_utf8_lossy(&result.stderr)
+        .contains("input differs from committed bytes: app/source.txt"));
+    assert!(!checkout.expected().exists());
+}
+
+#[test]
+fn refuses_to_publish_checks_that_finish_after_the_recording_window() {
+    let checkout = process_checkout(3, &["sleep", "5"]);
+    success(checkout.prepare());
+
+    let result = checkout.record();
+    assert_eq!(result.status.code(), Some(64));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("run prepare-scope again"));
+    assert!(!checkout.output.join("run.json").exists());
+}

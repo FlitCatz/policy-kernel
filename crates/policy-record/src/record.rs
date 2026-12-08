@@ -99,6 +99,16 @@ pub(crate) fn run(
     }
 
     inputs.check_checkout()?;
+    if run
+        .observations
+        .iter()
+        .any(|observation| observation.observed_at > expected.bindings.evaluated_at)
+    {
+        return Err(invalid(
+            "the recording window ended before the checks finished; run prepare-scope again",
+        )
+        .into());
+    }
     run.validate()?;
     write_json(&output.join("run.json"), &run)
 }

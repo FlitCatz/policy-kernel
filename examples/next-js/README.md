@@ -1,8 +1,9 @@
 # Native Next.js frontend commands
 
-Copy [record-checks.json](record-checks.json) and
-[expected-scope.template.json](expected-scope.template.json) to a Next.js
-project root. Keep a committed npm lockfile and pin the Next.js, TypeScript,
+Copy [record-checks.json](record-checks.json) and the SvelteKit
+[frontend scope template](../svelte-kit/expected-scope.template.json) to a
+Next.js project root. Both frontends use the same observation IDs, reports
+and requirements. Keep a committed npm lockfile and pin the Next.js, TypeScript,
 Vitest and Playwright packages in `package.json`. The same commands can be used
 with the .NET starter in the [fullstack check list](../native-fullstack/next-checks.json).
 

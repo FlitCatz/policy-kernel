@@ -52,16 +52,18 @@ in `configuration_files`. Preparation checks the clean checkout and binds the
 scope to Git HEAD, the committed tree inventory, the exact check and template
 bytes, and the declared configuration. It sets `evaluated_at` to the end of
 the configured recording window. Prepare a fresh scope when the window
-expires or the approved inputs change.
+expires or the approved inputs change. Run `record` immediately after
+`prepare-scope`, with a window longer than the checks take to run.
 
 Use a fresh checkout with generated files ignored and no pre-existing reports.
-The recorder serializes concurrent invocations for the same checkout. It
-continues after a nonzero exit, missing executable or missing report so a
+The recorder rejects a concurrent invocation for the same checkout at once
+(exit 64) instead of waiting for the running one. It continues after a nonzero exit, missing executable or missing report so a
 failure cannot hide later observations. Commands stream output to the caller.
 A successful recorder exit (0) means it wrote `run.json` and any captured
 reports under `artifacts/`. A report's artifact ID is its observation ID.
 Missing reports are logged and omitted from the artifact list. Errors such as
-stale reports, unexpected checkout changes or invalid input exit 64. Each run
+stale reports, unexpected checkout changes, invalid input or checks that
+finish after the recording window exit 64 without publishing `run.json`. Each run
 uses a new output directory. The recorder publishes `run.json` after all
 checks and copies finish.
 
@@ -102,8 +104,9 @@ non-pass, and 64 for invalid input or an evaluation error. Local results retain
   build, VSTest with TRX, and direct and transitive package audit.
 - [SvelteKit + .NET](../../examples/native-fullstack/README.md) evaluates both
   projects in one scope, with an optional Next.js command set.
-- [Next.js frontend](../../examples/next-js/README.md) uses the same frontend
-  scope with Next.js commands and provides report configuration to copy.
+- [Next.js frontend](../../examples/next-js/README.md) pairs Next.js commands
+  with the SvelteKit frontend scope template and provides report
+  configuration to copy.
 - [Package manager fixtures](../../examples/recorders/README.md) show
   npm, pnpm, Yarn Classic, Yarn Berry and Bun checks.
 

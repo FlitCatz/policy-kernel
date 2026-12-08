@@ -5,7 +5,7 @@ use policy_native_importer::raw_digest;
 use serde::Deserialize;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs, io,
+    io,
     path::{Path, PathBuf},
     process::Command,
     time::Duration,
@@ -273,14 +273,22 @@ fn committed_bytes(root: &Path, head: &CommitSha, relative: &str) -> Result<Vec<
     if !path.metadata()?.is_file() {
         return Err(invalid(format!("input is not a regular file: {relative}")).into());
     }
-    let bytes = git(
+    let committed = git_line(
         root,
-        &["cat-file", "blob", &format!("{}:{relative}", head.as_str())],
+        &[
+            "rev-parse",
+            "--verify",
+            &format!("{}:{relative}", head.as_str()),
+        ],
     )?;
-    if fs::read(path)? != bytes {
+    let checked_out = git_line(
+        root,
+        &["hash-object", &format!("--path={relative}"), "--", relative],
+    )?;
+    if checked_out != committed {
         return Err(invalid(format!("input differs from committed bytes: {relative}")).into());
     }
-    Ok(bytes)
+    git(root, &["cat-file", "blob", &committed])
 }
 
 fn head(root: &Path) -> Result<CommitSha> {

@@ -181,6 +181,12 @@ types and importer hashing. Kernel crates have no dependency on the recorder.
 
 [[crates/policy-record/tests/record.rs#importer_rejects_a_mixed_scope_with_a_missing_backend_report]]
 exercises a missing report with the existing importer.
+Inputs are compared with HEAD through Git's clean filter, so normalized line
+endings pass and edits hidden from `git status` fail
+([[crates/policy-record/tests/record.rs#accepts_clean_configuration_checked_out_with_crlf]],
+[[crates/policy-record/tests/record.rs#refuses_configuration_edits_hidden_from_git_status]]).
+Checks that finish after `evaluated_at` leave `run.json` unpublished
+([[crates/policy-record/tests/record.rs#refuses_to_publish_checks_that_finish_after_the_recording_window]]).
 The [recorder guide](../docs/integrations/native-recorder.md) links the frontend,
 backend and mixed-scope starters.
 
