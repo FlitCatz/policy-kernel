@@ -1,0 +1,46 @@
+{
+  "configuration_files": [
+    "examples/recorders/npm/package.json",
+    "examples/recorders/npm/package-lock.json"
+  ],
+  "observations": [
+    {
+      "id": "install",
+      "command": {
+        "argv": [
+          "npm",
+          "ci",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--include=dev"
+        ],
+        "cwd": "examples/recorders/npm"
+      }
+    },
+    {
+      "id": "audit",
+      "command": {
+        "argv": [
+          "npm",
+          "audit",
+          "--audit-level=low",
+          "--include=dev",
+          "--include=optional",
+          "--include=peer"
+        ],
+        "cwd": "examples/recorders/npm"
+      }
+    },
+    {
+      "id": "test",
+      "command": {
+        "argv": [
+          "npm",
+          "test"
+        ],
+        "cwd": "examples/recorders/npm"
+      }
+    }
+  ]
+}

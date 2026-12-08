@@ -1,0 +1,12 @@
+{
+  "name": "policy-record-pnpm",
+  "private": true,
+  "version": "1.0.0",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "test": "node --test number.test.ts"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  }
+}

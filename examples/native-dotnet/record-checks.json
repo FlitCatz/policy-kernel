@@ -1,0 +1,72 @@
+{
+  "configuration_files": [
+    "global.json",
+    "Directory.Build.props",
+    "NuGet.Config",
+    "src/Api/Api.csproj",
+    "src/Api/packages.lock.json",
+    "tests/Api.Tests/Api.Tests.csproj",
+    "tests/Api.Tests/packages.lock.json"
+  ],
+  "observations": [
+    {
+      "id": "backend-restore",
+      "command": {
+        "argv": [
+          "dotnet",
+          "restore",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--locked-mode",
+          "--force"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "backend-build",
+      "command": {
+        "argv": [
+          "dotnet",
+          "build",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-restore"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "backend-test",
+      "command": {
+        "argv": [
+          "dotnet",
+          "test",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-build",
+          "--no-restore",
+          "--results-directory",
+          ".policy-reports",
+          "--logger",
+          "trx;LogFileName=api.trx"
+        ],
+        "cwd": "."
+      },
+      "report": ".policy-reports/api.trx"
+    },
+    {
+      "id": "backend-audit",
+      "command": {
+        "argv": [
+          "dotnet",
+          "package",
+          "list",
+          "--project",
+          "tests/Api.Tests/Api.Tests.csproj",
+          "--no-restore",
+          "--vulnerable",
+          "--include-transitive"
+        ],
+        "cwd": "."
+      }
+    }
+  ]
+}

@@ -52,6 +52,15 @@ checks and exercises Native Contracts v1. The
 [Svelte guide](integrations/svelte.md) describes the tested versions and the
 success, failure and recovery cases.
 
+## Standalone native recorder
+
+The source-built [policy-record command](integrations/native-recorder.md) runs
+consumer-approved commands and emits a raw Native Contracts v1 envelope for
+the existing importer. Scope preparation is a separate step. The recorder
+lives on the producer side of the [scope decision](archive/specs/2026-10-19-scope-reduction-adr.md).
+Synthetic starters cover SvelteKit, .NET and a combined scope, with Next.js
+variants and fixtures for five JavaScript package manager configurations.
+
 ## Native binary distribution
 
 The CLI also implements `evaluate-ratchet --rule FILE --observation FILE` using

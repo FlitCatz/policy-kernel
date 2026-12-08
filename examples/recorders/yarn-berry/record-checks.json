@@ -1,0 +1,47 @@
+{
+  "configuration_files": [
+    "examples/recorders/yarn-berry/package.json",
+    "examples/recorders/yarn-berry/yarn.lock",
+    "examples/recorders/yarn-berry/.yarnrc.yml"
+  ],
+  "observations": [
+    {
+      "id": "install",
+      "command": {
+        "argv": [
+          "yarn",
+          "install",
+          "--immutable",
+          "--mode",
+          "skip-build"
+        ],
+        "cwd": "examples/recorders/yarn-berry"
+      }
+    },
+    {
+      "id": "audit",
+      "command": {
+        "argv": [
+          "yarn",
+          "npm",
+          "audit",
+          "--all",
+          "--recursive",
+          "--severity",
+          "low"
+        ],
+        "cwd": "examples/recorders/yarn-berry"
+      }
+    },
+    {
+      "id": "test",
+      "command": {
+        "argv": [
+          "yarn",
+          "test"
+        ],
+        "cwd": "examples/recorders/yarn-berry"
+      }
+    }
+  ]
+}

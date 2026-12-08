@@ -16,6 +16,9 @@ lifts the freeze for managed profiles, bootstrap assets and the Jest reader.
 [[native-contracts#SvelteKit consumer]] exercises project-owned execution and
 native scope evaluation with local-untrusted evidence and unmet review.
 
+[[native-contracts#Consumer-owned recorder]] adds source-built recording for
+approved commands, with synthetic frontend, backend and mixed-scope starters.
+
 [[native-contracts#Local-runner attestations]] defines structural statement and
 envelope checks and scope-template digests alongside the existing scope v1
 contracts. The controller authenticates the statement and recomputes scope.
