@@ -399,7 +399,9 @@ policy-cli evaluate-scope \
 
 The importer preserves up to 64 MiB per artifact and 256 MiB per run. Test
 reports parsed to verify or prepare claims have a 16 MiB per-report limit.
-It preserves skipped tests for scope evaluation and rejects empty or retried
+The raw report start may precede the recorded start by up to 1 ms to allow for
+truncation and must be at or before the recorded completion time.
+The importer preserves skipped tests for scope evaluation and rejects empty or retried
 reports. Set a suite's `allowed_skipped_tests` to the exact `raw_identity` strings
 it may skip. `maximum_skipped` always caps the count. Any skipped test not in
 the list fails, so omitting the list or using `[]` disallows all skips.
