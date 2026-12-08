@@ -57,6 +57,48 @@ pub enum TestOutcome {
 #[error("invalid report: {0}")]
 pub struct ReportError(pub String);
 
+/// Raw producer identity and attempt count for one normalized test.
+#[derive(Debug, PartialEq, Eq)]
+pub struct TestDetails {
+    /// The two producer fields used to compute the normalized test ID.
+    pub raw_identity: [String; 2],
+    /// Number of attempts, with zero for tests reported as skipped.
+    pub attempts: u32,
+}
+
+/// Failure to parse a report or derive its native test details.
+#[derive(Debug, thiserror::Error)]
+pub enum NativeReportError {
+    /// The report failed shared validation.
+    #[error(transparent)]
+    Report(#[from] ReportError),
+    /// The attempt metadata failed native validation.
+    #[error("{0}")]
+    Details(&'static str),
+}
+
+#[derive(Default)]
+struct NativeDetails {
+    tests: Vec<TestDetails>,
+    error: Option<&'static str>,
+}
+
+impl NativeDetails {
+    fn push(&mut self, identity: [&str; 2], attempts: Result<u32, &'static str>) {
+        // Native attempt checks ran after shared validation. Keep the first
+        // detail error without masking a later shared validation error.
+        if self.error.is_none() {
+            match attempts {
+                Ok(attempts) => self.tests.push(TestDetails {
+                    raw_identity: identity.map(str::to_owned),
+                    attempts,
+                }),
+                Err(error) => self.error = Some(error),
+            }
+        }
+    }
+}
+
 fn invalid(message: impl Into<String>) -> ReportError {
     ReportError(message.into())
 }
@@ -143,6 +185,33 @@ pub fn parse_report_with_skips(
     namespace: &str,
     bytes: &[u8],
 ) -> Result<ParsedReport, ReportError> {
+    parse(format, namespace, bytes, None)
+}
+
+/// Parse for native scope, returning producer details in the same order as the tests.
+///
+/// # Errors
+///
+/// Rejects invalid reports and attempt metadata unsupported by native scope.
+pub fn parse_native_report(
+    format: ReportFormat,
+    namespace: &str,
+    bytes: &[u8],
+) -> Result<(ParsedReport, Vec<TestDetails>), NativeReportError> {
+    let mut details = NativeDetails::default();
+    let report = parse(format, namespace, bytes, Some(&mut details))?;
+    if let Some(error) = details.error {
+        return Err(NativeReportError::Details(error));
+    }
+    Ok((report, details.tests))
+}
+
+fn parse(
+    format: ReportFormat,
+    namespace: &str,
+    bytes: &[u8],
+    details: Option<&mut NativeDetails>,
+) -> Result<ParsedReport, ReportError> {
     if bytes.len() > 16 * 1024 * 1024 {
         return Err(invalid("report exceeds 16 MiB"));
     }
@@ -150,17 +219,21 @@ pub fn parse_report_with_skips(
         return Err(invalid("invalid namespace"));
     }
     if format == ReportFormat::Trx {
-        return trx(namespace, bytes);
+        return trx(namespace, bytes, details);
     }
     let v: Value = serde_json::from_slice(bytes).map_err(|e| invalid(e.to_string()))?;
     match format {
-        ReportFormat::VitestJson => vitest(namespace, &v),
-        ReportFormat::PlaywrightJson => playwright(namespace, &v),
+        ReportFormat::VitestJson => vitest(namespace, &v, details),
+        ReportFormat::PlaywrightJson => playwright(namespace, &v, details),
         ReportFormat::Trx => unreachable!(),
     }
 }
 
-fn vitest(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
+fn vitest(
+    namespace: &str,
+    v: &Value,
+    mut details: Option<&mut NativeDetails>,
+) -> Result<ParsedReport, ReportError> {
     let millis = field(v, "startTime")?
         .as_i64()
         .ok_or_else(|| invalid("invalid startTime"))?;
@@ -221,11 +294,15 @@ fn vitest(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
             if file.is_empty() || title.is_empty() {
                 return Err(invalid("empty test identity"));
             }
+            let identity = [file, title];
             tests.push(TestResult {
-                id: id(namespace, &[file, title]),
+                id: id(namespace, &identity),
                 outcome,
                 messages,
             });
+            if let Some(details) = details.as_deref_mut() {
+                details.push(identity, vitest_attempts(test, outcome));
+            }
         }
     }
     let report = finish(tests, started_at, clean)?;
@@ -255,7 +332,27 @@ fn vitest(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
     })
 }
 
-fn playwright(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
+fn vitest_attempts(test: &Value, outcome: TestOutcome) -> Result<u32, &'static str> {
+    // These extensions cannot silently hide retries in assertion-only JSON.
+    for key in ["retryCount", "retries"] {
+        if test.get(key).is_some_and(|v| v.as_u64() != Some(0)) {
+            return Err("retry extension is nonzero or unsupported");
+        }
+    }
+    if test
+        .get("invocations")
+        .is_some_and(|v| v.as_u64() != Some(1))
+    {
+        return Err("multiple/invalid invocations");
+    }
+    Ok(u32::from(outcome != TestOutcome::Skipped))
+}
+
+fn playwright(
+    namespace: &str,
+    v: &Value,
+    mut details: Option<&mut NativeDetails>,
+) -> Result<ParsedReport, ReportError> {
     let stats = field(v, "stats")?;
     let started_at = timestamp(string(stats, "startTime")?)?;
     let mut tests = vec![];
@@ -302,6 +399,7 @@ fn playwright(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
                 }
                 let mut all_passed = !results.is_empty();
                 let mut all_skipped = true;
+                let mut all_initial_attempts = true;
                 for result in results {
                     timestamp(string(result, "startTime")?)?;
                     let actual = string(result, "status")?;
@@ -311,7 +409,13 @@ fn playwright(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
                     ) {
                         return Err(invalid("invalid result status"));
                     }
-                    all_passed &= actual == "passed" && count(result, "retry")? == 0;
+                    let retry = if actual == "passed" {
+                        Some(count(result, "retry")?)
+                    } else {
+                        result["retry"].as_u64()
+                    };
+                    all_passed &= actual == "passed" && retry == Some(0);
+                    all_initial_attempts &= retry == Some(0);
                     all_skipped &= actual == "skipped";
                     for error in array(result, "errors")? {
                         messages.push(
@@ -339,11 +443,23 @@ fn playwright(namespace: &str, v: &Value) -> Result<ParsedReport, ReportError> {
                     ));
                     TestOutcome::Failed
                 };
+                let identity = [spec_id, string(test, "projectId")?];
                 tests.push(TestResult {
-                    id: id(namespace, &[spec_id, string(test, "projectId")?]),
+                    id: id(namespace, &identity),
                     outcome,
                     messages,
                 });
+                if let Some(details) = details.as_deref_mut() {
+                    // A nonzero index can indicate a retry even with one result.
+                    let attempts = if !all_initial_attempts {
+                        Err("retry index must be zero")
+                    } else if status == "skipped" {
+                        Ok(0)
+                    } else {
+                        u32::try_from(results.len()).map_err(|_| "too many attempts")
+                    };
+                    details.push(identity, attempts);
+                }
             }
         }
     }
@@ -420,7 +536,11 @@ fn trx_skip_warning(info: roxmltree::Node<'_, '_>, skipped_names: &BTreeSet<&str
     xunit_skipped_name(content.trim_ascii()).is_some_and(|name| skipped_names.contains(name))
 }
 
-fn trx(namespace: &str, bytes: &[u8]) -> Result<ParsedReport, ReportError> {
+fn trx(
+    namespace: &str,
+    bytes: &[u8],
+    mut details: Option<&mut NativeDetails>,
+) -> Result<ParsedReport, ReportError> {
     let text = std::str::from_utf8(bytes).map_err(|_| invalid("TRX must be UTF-8"))?;
     let doc = roxmltree::Document::parse_with_options(
         text,
@@ -479,11 +599,15 @@ fn trx(namespace: &str, bytes: &[u8]) -> Result<ParsedReport, ReportError> {
             .filter_map(|n| n.text())
             .map(str::to_owned)
             .collect();
+        let identity = [test_id, name];
         tests.push(TestResult {
-            id: id(namespace, &[test_id, name]),
+            id: id(namespace, &identity),
             outcome,
             messages,
         });
+        if let Some(details) = details.as_deref_mut() {
+            details.push(identity, Ok(u32::from(outcome != TestOutcome::Skipped)));
+        }
     }
     for info in summary
         .descendants()

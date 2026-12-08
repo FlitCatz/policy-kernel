@@ -16,9 +16,11 @@ own lockfile. These versions are observations, not requirements. Other
 combinations, including SvelteKit 2, Vitest 5, component tests in a DOM and npm
 workspaces, were outside this run.
 
-## Preparing the project
+## Reproducing the npm example
 
-- Commit an npm lockfile v3 `package-lock.json` and pin exact versions.
+The example uses npm, a lockfile v3 and exact package versions. These choices
+reproduce the example's toolchain and dependency checks.
+
 - Run `svelte-kit sync` as its own check before `svelte-check`. Installing with
   `npm ci --ignore-scripts` skips the `prepare` script that would otherwise
   generate SvelteKit's types.
@@ -38,8 +40,10 @@ SvelteKit 3 reads its configuration from `vite.config.ts` and replaces the
 ## Native Contracts v1
 
 Your project runs every check; policy-kernel imports the raw reports and process
-results and evaluates them against a scope you approved beforehand. Read the
-[native contract](native-contracts-v1.md) for the document formats.
+results and evaluates them against a scope you approved beforehand. Choose the
+package manager, lockfile and version pins for your project. The contract binds
+the approved commands, configuration digests, and parser versions for reports.
+Read the [native contract](native-contracts-v1.md) for the document formats.
 
 Copy the [recorder check list](../../examples/svelte-kit/record-checks.json)
 and [expected-scope template](../../examples/svelte-kit/expected-scope.template.json)

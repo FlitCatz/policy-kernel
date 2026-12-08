@@ -93,6 +93,8 @@ The shared report-adapter crate parses TRX, Vitest and Playwright reports. The v
 
 Entry [[crates/policy-report-adapters/src/reports.rs#parse_report]] rejects skips;
 bounds and the native skip-preserving mode [[crates/policy-report-adapters/src/reports.rs#parse_report_with_skips]];
+native details [[crates/policy-report-adapters/src/reports.rs#parse_native_report]]
+provide raw identity components and attempts in the same traversal as normalization;
 versions [[crates/policy-report-adapters/src/reports.rs#ReportFormat#parser_version]];
 identities [[crates/policy-report-adapters/src/reports.rs#id]];
 duplicate and outcome checks [[crates/policy-report-adapters/src/reports.rs#finish]].
