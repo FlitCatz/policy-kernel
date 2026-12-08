@@ -122,11 +122,16 @@ pub(crate) fn normalized(installation: &Installation) -> Result<Installation> {
         if !matches!(
             installation.release.as_str(),
             "1.1.0" | "1.1.1" | "1.2.0" | "1.3.0"
-        ) || !matches!(
-            installation.profile.as_str(),
-            "react-typescript" | "dotnet" | "fullstack"
-        ) || (installation.release == "1.3.0" && installation.profile != "react-typescript")
-            || !installation.components.is_empty()
+        ) || !match installation.release.as_str() {
+            "1.3.0" => matches!(
+                installation.profile.as_str(),
+                "react-typescript" | "frontend"
+            ),
+            _ => matches!(
+                installation.profile.as_str(),
+                "react-typescript" | "dotnet" | "fullstack"
+            ),
+        } || !installation.components.is_empty()
             || source.digest.len() != 64
             || !source
                 .digest

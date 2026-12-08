@@ -378,8 +378,11 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
         "policy-acceptance",
         &[
             "policy-bootstrap",
+            "policy-cli",
             "policy-contracts",
             "policy-core",
+            "policy-native-contracts",
+            "policy-native-importer",
             "project-verification",
         ],
     ),

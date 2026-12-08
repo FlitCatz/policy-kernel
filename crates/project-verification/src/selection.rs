@@ -345,7 +345,7 @@ impl Selection {
                 || self.tools.values().any(|t| t.producer_contract.is_some())))
             || (self.schema_version == 2 && self.consumer.is_none())
             || (self.schema_version == 3
-                && (profile.id != "react-typescript"
+                && (!matches!(profile.id.as_str(), "react-typescript" | "frontend")
                     || profile.components.iter().any(|c| c.id != "frontend")))
             || (self.schema_version != 3
                 && (!self.provisioning.is_empty() || !self.contracts.is_empty()))

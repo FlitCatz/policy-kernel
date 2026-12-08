@@ -17,6 +17,9 @@ clap.workspace = true
 roxmltree.workspace = true
 
 [dev-dependencies]
+policy-cli = { path = "../crates/policy-cli" }
+policy-native-contracts = { path = "../crates/policy-native-contracts" }
+policy-native-importer = { path = "../crates/policy-native-importer" }
 tempfile.workspace = true
 
 [lints]

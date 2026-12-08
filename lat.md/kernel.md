@@ -317,6 +317,19 @@ checks pins, repeat installation, exact old receipt restoration and edit preserv
 Custom install coverage [[bootstrap/tests/installer.rs#user_profile_is_bound_but_never_owned_and_removal_survives_source_edits]]
 also checks that uninstall instructions name the installed release.
 
+## Frontend family name
+
+Schema 4 / selection 3 with custom release 1.3.0 accepts `react-typescript` or the framework-neutral `frontend`. Earlier schemas and releases do not accept `frontend`.
+
+The rule spans [[crates/project-verification/src/profile.rs#ProjectProfile#validate]],
+[[crates/project-verification/src/selection.rs#Selection#validate]] and
+[[bootstrap/src/templates.rs#normalized]]. No preset, JSON Schema, release asset
+or receipt format changes; builds without this rule reject a `frontend` profile.
+Coverage [[crates/project-verification/tests/adapter_contracts.rs#schema_four_accepts_only_the_two_frontend_family_names]],
+[[bootstrap/tests/consumer.rs#schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt]],
+[[bootstrap/tests/consumer.rs#release_1_3_0_rejects_an_unknown_profile_name]] and
+[[bootstrap/tests/installer.rs#custom_receipts_cannot_claim_source_bytes_or_arbitrary_destinations]].
+
 ## Npm workspace graph
 
 P1 binds explicit npm members to one root lock and audit. Manifest inventory, lock links and dependency presence must agree; local native verification does not establish adoption or trust.

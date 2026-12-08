@@ -9,6 +9,8 @@ native runs. It neither executes commands nor reads files, Git, reports or the
 network. It does not construct core evidence or evaluate policy. Existing core
 contracts, approved digests, five root schemas and TJERP execution are unchanged.
 
+A worked Svelte consumer is in the [Svelte adoption guide](svelte.md).
+
 ## Local-runner attestation
 
 The

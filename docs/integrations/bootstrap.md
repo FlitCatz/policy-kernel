@@ -1,7 +1,9 @@
 # Bootstrap installer
 
 For a frontend schema-4/selection-3 user profile, use custom-only release
-`1.3.0` with `--profile-file PATH --release 1.3.0`. It installs fixed inactive
+`1.3.0` with `--profile-file PATH --release 1.3.0`. The profile name is
+`frontend` or `react-typescript`; installers built before `frontend` was added
+cannot plan, recover or uninstall an installation that records it. It installs fixed inactive
 integration examples and a schema-4 receipt; the source profile, package files,
 runtime files and CI remain user-owned. No package manager runs during install.
 The profile may omit provisioning and `.node-version`; if it declares a runtime

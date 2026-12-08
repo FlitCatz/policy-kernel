@@ -40,6 +40,16 @@ are preserved. Adapter repository ownership/support and PR 14 compatibility
 end conditions remain open. No new native adoption, authoritative decision,
 protected merge or production promotion is established.
 
+## Svelte consumer coverage
+
+The [SvelteKit example](../examples/svelte-kit/README.md) exercises the schema 4
+profile with bootstrap 1.3.0 and the native contract path. The
+[Svelte guide](integrations/svelte.md) records the exercised versions and limits.
+No preset, schema or bootstrap release was added. Schema 4 / selection 3 and
+custom release 1.3.0 now also accept the profile name `frontend`; builds made
+before this change reject it. The example is synthetic: it establishes no
+consumer adoption, authoritative decision or promotion.
+
 ## Native binary distribution
 
 The CLI also implements `evaluate-ratchet --rule FILE --observation FILE` using
@@ -350,6 +360,13 @@ high entries on the previous lock and zero on the refreshed lock. Bootstrap
 preset 1.1.1 and its audit commands are unchanged; no audit exception is added.
 This is a local audit result, not hosted success or promotion.
 
+On 2026-12-08 the same two overrides move from 11.0.8 to 11.0.10, and the lock
+changes only minimatch. This fixes minimatch 11.0.6–11.0.9
+[GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) (low),
+which also affects the lock on main before this change. A local npm 10.9.3
+`npm audit` including dev, optional and peer dependencies reported zero
+vulnerabilities on the new lock. Bootstrap assets and profiles are unchanged.
+
 ## Native fixture dependency refresh
 
 Bootstrap preset 1.1.1 selects Vite 7.3.7 / Vitest 4.1.12; every 1.1.0 asset
@@ -614,3 +631,4 @@ shadow window, independent-provider reviews, and a live rollback observation.
 - [Project verification integration](integrations/project-verification.md)
 - [Bootstrap integration](integrations/bootstrap.md)
 - [Consumer acceptance integration](integrations/acceptance.md)
+- [Svelte adoption](integrations/svelte.md)

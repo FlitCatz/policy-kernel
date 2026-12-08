@@ -24,6 +24,10 @@ Profiles, bootstrap and required environment checks are preserved. Adapter
 support and compatibility end conditions remain open.
 See [[kernel#Scope boundary]]. No adoption or promotion is established by this decision.
 
+[[native-contracts#SvelteKit consumer]] exercises both supported paths for a
+synthetic Svelte project without a new preset, schema or release; it establishes
+no adoption or promotion.
+
 [[native-contracts#Local-runner attestations]] defines structural statement and
 envelope checks and scope-template digests alongside the existing scope v1
 contracts. The controller authenticates the statement and recomputes scope.
@@ -102,7 +106,7 @@ is preserved; local tests do not establish adoption or promotion. See [[kernel#T
 
 Native presets select bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
 1.1.0 bytes remain frozen. The React and fullstack frontend fixtures scope
-minimatch 11.0.8 overrides and lock ws 8.23.1;
+minimatch 11.0.10 overrides and lock ws 8.23.1;
 the historical Jest deepmerge failures preceded managed execution retirement. See [[kernel#Bootstrap installer]]
 and the current-status authority; no promotion is established.
 

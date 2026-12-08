@@ -1,0 +1,543 @@
+{
+  "schema_version": 4,
+  "id": "frontend",
+  "version": "1.0.0",
+  "components": [
+    {
+      "id": "frontend",
+      "root": "."
+    }
+  ],
+  "sensors": [
+    {
+      "definition": {
+        "id": "frontend:node",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "process"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "--version"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": null,
+      "inputs": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:sync",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "process"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "node_modules/@sveltejs/kit/svelte-kit.js",
+        "sync"
+      ],
+      "version_args": [
+        "-p",
+        "require('./node_modules/@sveltejs/kit/package.json').version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": null,
+      "inputs": [
+        "package.json",
+        "package-lock.json",
+        "vite.config.ts"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:check",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "process"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "node_modules/svelte-check/bin/svelte-check",
+        "--tsconfig",
+        "./tsconfig.json"
+      ],
+      "version_args": [
+        "-p",
+        "require('./node_modules/svelte-check/package.json').version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": null,
+      "inputs": [
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "vite.config.ts"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:build",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "process"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "node_modules/vite/bin/vite.js",
+        "build"
+      ],
+      "version_args": [
+        "-p",
+        "require('./node_modules/vite/package.json').version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": null,
+      "inputs": [
+        "package.json",
+        "package-lock.json",
+        "vite.config.ts"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:unit",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "test_counts"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "node_modules/vitest/vitest.mjs",
+        "run",
+        "--retry=0",
+        "--reporter=json",
+        "--outputFile=.policy-reports/unit.json"
+      ],
+      "version_args": [
+        "-p",
+        "require('./node_modules/vitest/package.json').version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": {
+        "format": "vitest_json",
+        "path": ".policy-reports/unit.json"
+      },
+      "inputs": [
+        "package.json",
+        "package-lock.json",
+        "vite.config.ts",
+        "vitest.config.ts"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:e2e",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "test_counts"
+      },
+      "component": "frontend",
+      "argv": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "test",
+        "--config=playwright.config.ts"
+      ],
+      "version_args": [
+        "-p",
+        "require('./node_modules/@playwright/test/package.json').version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": {
+        "format": "playwright_json",
+        "path": ".policy-reports/e2e.json"
+      },
+      "inputs": [
+        "package.json",
+        "package-lock.json",
+        "vite.config.ts",
+        "playwright.config.ts"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    },
+    {
+      "definition": {
+        "id": "frontend:audit",
+        "required": true,
+        "required_when": [],
+        "not_applicable_when": [],
+        "accepted_exit_codes": [
+          0
+        ],
+        "result_requirement": "process"
+      },
+      "component": "frontend",
+      "argv": [
+        "npm",
+        "audit",
+        "--audit-level=low",
+        "--include=dev",
+        "--include=optional",
+        "--include=peer"
+      ],
+      "version_args": [
+        "--version"
+      ],
+      "version_stdout": "",
+      "environment_allowlist": [
+        "PATH",
+        "HOME"
+      ],
+      "report": null,
+      "inputs": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "pins": [],
+      "timeout_ms": 300000
+    }
+  ],
+  "adequacy": {
+    "acceptance_criterion_ids": [
+      "frontend:greeting"
+    ],
+    "changed_behavior_ids": [],
+    "negative_case_ids": []
+  },
+  "selection": {
+    "schema_version": 3,
+    "tools": {
+      "node": {
+        "executable": "node",
+        "version_args": [
+          "--version"
+        ],
+        "version": {
+          "normalization": "node",
+          "acceptance": {
+            "kind": "numeric_range",
+            "requirement": ">=22.17.0, <27.0.0"
+          }
+        },
+        "capabilities": [
+          "process"
+        ]
+      },
+      "sync": {
+        "executable": "node",
+        "version_args": [
+          "-p",
+          "require('./node_modules/@sveltejs/kit/package.json').version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "exact",
+            "value": "3.5.1"
+          }
+        },
+        "capabilities": [
+          "process"
+        ]
+      },
+      "check": {
+        "executable": "node",
+        "version_args": [
+          "-p",
+          "require('./node_modules/svelte-check/package.json').version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "exact",
+            "value": "4.7.9"
+          }
+        },
+        "capabilities": [
+          "process"
+        ]
+      },
+      "build": {
+        "executable": "node",
+        "version_args": [
+          "-p",
+          "require('./node_modules/vite/package.json').version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "exact",
+            "value": "8.4.1"
+          }
+        },
+        "capabilities": [
+          "process"
+        ]
+      },
+      "unit": {
+        "executable": "node",
+        "version_args": [
+          "-p",
+          "require('./node_modules/vitest/package.json').version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "exact",
+            "value": "4.1.12"
+          }
+        },
+        "capabilities": [
+          "process",
+          "vitest_json"
+        ]
+      },
+      "e2e": {
+        "executable": "node",
+        "version_args": [
+          "-p",
+          "require('./node_modules/@playwright/test/package.json').version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "exact",
+            "value": "1.63.0"
+          }
+        },
+        "capabilities": [
+          "process",
+          "playwright_json"
+        ]
+      },
+      "audit": {
+        "executable": "npm",
+        "version_args": [
+          "--version"
+        ],
+        "version": {
+          "normalization": "plain",
+          "acceptance": {
+            "kind": "numeric_range",
+            "requirement": ">=10.9.3, <13.0.0"
+          }
+        },
+        "capabilities": [
+          "process",
+          "npm_audit"
+        ]
+      }
+    },
+    "bindings": {
+      "frontend:node": "node",
+      "frontend:sync": "sync",
+      "frontend:check": "check",
+      "frontend:build": "build",
+      "frontend:unit": "unit",
+      "frontend:e2e": "e2e",
+      "frontend:audit": "audit"
+    },
+    "packages": [
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/@playwright/test/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1@playwright~1test/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "1.63.0"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/@sveltejs/adapter-static/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1@sveltejs~1adapter-static/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "4.0.1"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/@sveltejs/kit/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1@sveltejs~1kit/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "3.5.1"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/@sveltejs/vite-plugin-svelte/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1@sveltejs~1vite-plugin-svelte/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "7.3.3"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/svelte/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1svelte/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "5.60.2"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/svelte-check/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1svelte-check/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "4.7.9"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/typescript/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1typescript/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "6.0.3"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/vite/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1vite/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "8.4.1"
+        }
+      },
+      {
+        "component": "frontend",
+        "installed_manifest": "node_modules/vitest/package.json",
+        "lockfile": "package-lock.json",
+        "lock_pointer": "/packages/node_modules~1vitest/version",
+        "acceptance": {
+          "kind": "exact",
+          "value": "4.1.12"
+        }
+      }
+    ],
+    "graphs": [
+      {
+        "id": "web",
+        "component": "frontend",
+        "role": "application",
+        "manifest": "package.json",
+        "lockfile": "package-lock.json",
+        "adapter": "npm",
+        "tool": "audit",
+        "audit_sensor": "frontend:audit",
+        "target_framework": null
+      }
+    ],
+    "runtime_files": [],
+    "contracts": {
+      "node": [
+        "process/v1"
+      ],
+      "sync": [
+        "process/v1"
+      ],
+      "check": [
+        "process/v1"
+      ],
+      "build": [
+        "process/v1"
+      ],
+      "unit": [
+        "process/v1",
+        "vitest-json/v1"
+      ],
+      "e2e": [
+        "process/v1",
+        "playwright-json/v1"
+      ],
+      "audit": [
+        "process/v1",
+        "npm-ci-audit/v1"
+      ]
+    }
+  }
+}

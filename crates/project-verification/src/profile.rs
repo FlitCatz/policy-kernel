@@ -374,6 +374,8 @@ impl ProjectProfile {
         // Project family names carry explicit composition obligations.
         let mandatory: &[&str] = match self.id.as_str() {
             "react-typescript" => &["frontend"],
+            // Framework-neutral name for the project-owned frontend family.
+            "frontend" if self.schema_version == 4 => &["frontend"],
             "dotnet" => &["backend"],
             "fullstack" if self.schema_version == 3 => &["frontend", "backend"],
             "fullstack" => &["frontend", "backend", "shared"],

@@ -1,0 +1,192 @@
+{
+  "maximum_age_seconds": 3600,
+  "configuration_files": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
+  "observations": [
+    {
+      "rule": {
+        "id": "sync",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      },
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/@sveltejs/kit/svelte-kit.js",
+          "sync"
+        ],
+        "cwd": "."
+      },
+      "parser": null,
+      "report": null
+    },
+    {
+      "rule": {
+        "id": "check",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      },
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/svelte-check/bin/svelte-check",
+          "--tsconfig",
+          "./tsconfig.json"
+        ],
+        "cwd": "."
+      },
+      "parser": null,
+      "report": null
+    },
+    {
+      "rule": {
+        "id": "build",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      },
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/vite/bin/vite.js",
+          "build"
+        ],
+        "cwd": "."
+      },
+      "parser": null,
+      "report": null
+    },
+    {
+      "rule": {
+        "id": "unit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": {
+          "minimum_discovered": 1,
+          "minimum_executed": 1,
+          "minimum_passed": 1,
+          "maximum_failed": 0,
+          "maximum_skipped": 0,
+          "maximum_retries": 0
+        }
+      },
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "--retry=0",
+          "--reporter=json",
+          "--outputFile=.policy-reports/unit.json"
+        ],
+        "cwd": "."
+      },
+      "parser": {
+        "id": "vitest_json",
+        "version": "vitest-json-3.2.4/v1"
+      },
+      "report": ".policy-reports/unit.json"
+    },
+    {
+      "rule": {
+        "id": "e2e",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": {
+          "minimum_discovered": 1,
+          "minimum_executed": 1,
+          "minimum_passed": 1,
+          "maximum_failed": 0,
+          "maximum_skipped": 0,
+          "maximum_retries": 0
+        }
+      },
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          "--config=playwright.config.ts"
+        ],
+        "cwd": "."
+      },
+      "parser": {
+        "id": "playwright_json",
+        "version": "playwright-json-1.55.0/v1"
+      },
+      "report": ".policy-reports/e2e.json"
+    },
+    {
+      "rule": {
+        "id": "audit",
+        "accepted_exit_codes": [
+          0
+        ],
+        "tests": null
+      },
+      "command": {
+        "argv": [
+          "npm",
+          "audit",
+          "--audit-level=low",
+          "--include=dev",
+          "--include=optional",
+          "--include=peer"
+        ],
+        "cwd": "."
+      },
+      "parser": null,
+      "report": null
+    }
+  ],
+  "requirements": [
+    {
+      "id": "types",
+      "process_checks": [
+        "sync",
+        "check"
+      ]
+    },
+    {
+      "id": "production-build",
+      "process_checks": [
+        "build"
+      ]
+    },
+    {
+      "id": "dependency-audit",
+      "process_checks": [
+        "audit"
+      ]
+    },
+    {
+      "id": "greeting-component",
+      "kind": "changed_behavior",
+      "minimum_executed_tests": 1,
+      "suites": [
+        "unit"
+      ]
+    },
+    {
+      "id": "greeting-page",
+      "kind": "acceptance_criterion",
+      "minimum_executed_tests": 1,
+      "suites": [
+        "e2e"
+      ]
+    }
+  ]
+}

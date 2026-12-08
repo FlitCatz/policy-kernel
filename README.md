@@ -50,7 +50,7 @@ the [audit record](docs/integrations/native-fixture-audit.md#split-consumer-foll
 documents the split-consumer lock refresh.
 
 Native preset acceptance selects bootstrap 1.1.1 with Vite 7.3.7 / Vitest 4.1.12;
-all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.8
+all 1.1.0 assets remain frozen. Fixtures scope minimatch 11.0.10
 overrides to their affected dependency chains. Managed Jest runner/CI guarantees
 have ended; its Rust JSON reader and wire enums remain for compatibility. Frozen
 bootstrap bytes and receipt recovery/uninstall are preserved; no schema changes.
@@ -113,7 +113,7 @@ unsupported.
 
 The project is Rust-first. Repository execution logic, CLIs, verification tools,
 report conversion, bootstrap installation, and tests are Rust. JavaScript,
-TypeScript, and C# occur only in the approved native consumer fixtures and
+TypeScript, Svelte, and C# occur only in the approved native consumer fixtures and
 declarative tool configuration under `examples/`.
 
 ## Requirements
@@ -124,10 +124,15 @@ only `EmitCompilerGeneratedFiles=true` with project-relative `obj/generated` is
 accepted, with command, inheritance and symlink checks. Local verification remains
 advisory and does not promote evidence to Trusted.
 
-Frontend projects can opt into [project-owned tool versions](docs/integrations/tool-selection.md#project-owned-frontend-versions-schema-4): profile schema 4 / selection schema 3 separates version acceptance from the Vitest, Playwright, process, npm audit and compatibility-only Jest contracts. Provisioning is optional; tool observation and declared runtime/lock checks remain mandatory. `migrate-profile FILE --target-schema 4` prints a candidate without changing the source. Custom bootstrap 1.3.0 accepts this frontend profile and leaves native files user-owned. The [native conformance guide](docs/integrations/acceptance.md#project-owned-frontend-conformance) covers supplied consumer candidates and raw report retention. See [Task 17](docs/tasks/task-17/README.md) for validation scope and the exact-head hosted observation; production promotion remains separate.
+Frontend projects can opt into [project-owned tool versions](docs/integrations/tool-selection.md#project-owned-frontend-versions-schema-4): profile schema 4 / selection schema 3 separates version acceptance from the Vitest, Playwright, process, npm audit and compatibility-only Jest contracts. Provisioning is optional; tool observation and declared runtime/lock checks remain mandatory. `migrate-profile FILE --target-schema 4` prints a candidate without changing the source. Custom bootstrap 1.3.0 accepts this frontend profile, named `frontend` or `react-typescript`, and leaves native files user-owned. The [native conformance guide](docs/integrations/acceptance.md#project-owned-frontend-conformance) covers supplied consumer candidates and raw report retention. See [Task 17](docs/tasks/task-17/README.md) for validation scope and the exact-head hosted observation; production promotion remains separate.
 
 Native conformance also executes the schema-2 Vitest profile migrated to schema 4
 with record acceptance and no provisioning, requiring every sensor to pass.
+
+Svelte and SvelteKit projects have no preset. The
+[Svelte adoption guide](docs/integrations/svelte.md) covers the two supported
+paths, native contracts or a project-owned schema 4 profile, with an
+[example consumer](examples/svelte-kit/README.md) exercising both.
 
 Explicit [schema-3 consumer profiles](docs/integrations/consumer-schema3.md) now
 support the selected .NET 11 RC1/VSTest 17.14.1 and Playwright 1.63.0 combination,
@@ -375,7 +380,8 @@ cargo run --locked -p policy-acceptance -- run --profile fullstack --output /pri
 Read [project verification](docs/integrations/project-verification.md),
 [bootstrap](docs/integrations/bootstrap.md), [report formats](docs/integrations/report-formats.md),
 and [consumer acceptance](docs/integrations/acceptance.md) before using these
-tools in a project.
+tools in a project. For Svelte, start with the
+[Svelte adoption guide](docs/integrations/svelte.md).
 
 ## Local code graph
 

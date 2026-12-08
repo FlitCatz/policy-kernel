@@ -3,6 +3,9 @@
 ## Project-owned frontend versions (schema 4)
 
 Profile schema 4 pairs with selection schema 3 for frontend/npm consumers only.
+The profile `id` is `frontend` or `react-typescript`, with a single `frontend`
+component. Neither name selects a framework. Earlier schemas do not accept
+`frontend`, and builds made before it was added reject it.
 Each tool's `version` has a `normalization` (`plain` or `node`) and a required
 `acceptance`: `{"kind":"record"}`, `{"kind":"exact","value":"26.10.0"}` or
 `{"kind":"numeric_range","requirement":">=26.0.0, <27.0.0"}`. A successful

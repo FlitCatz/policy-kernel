@@ -10,6 +10,13 @@ on:
       - 'crates/evidence-collector/**'
       - 'crates/policy-core/**'
       - 'crates/policy-contracts/**'
+      - 'crates/policy-cli/**'
+      - 'crates/policy-native-contracts/**'
+      - 'crates/policy-native-importer/**'
+      - 'crates/policy-native-verifier/**'
+      - 'crates/policy-local-attest/**'
+      - 'crates/policy-sshsig/**'
+      - 'crates/github-adapter/**'
       - 'Cargo.lock'
       - 'Cargo.toml'
       - 'rust-toolchain.toml'
@@ -142,3 +149,33 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
           path: ${{ runner.temp }}/project-owned-versions/
+  svelte-consumer:
+    name: SvelteKit consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: rustup toolchain install 1.95.0 --profile minimal
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26.10.0
+      - name: Install the selected browser
+        run: npx --yes playwright@1.63.0 install --with-deps chromium
+      - name: Native SvelteKit conformance on both paths
+        env:
+          POLICY_SVELTE_OUTPUT: ${{ runner.temp }}/svelte-consumer
+        run: cargo test --locked -p policy-acceptance --test native_svelte -- --ignored --nocapture
+      - name: Retain requests, results, reports and imported records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: svelte-consumer-${{ github.sha }}
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            ${{ runner.temp }}/svelte-consumer/*.json
+            ${{ runner.temp }}/svelte-consumer/native*/

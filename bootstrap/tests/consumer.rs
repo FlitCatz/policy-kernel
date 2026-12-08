@@ -69,6 +69,12 @@ fn schema_three_bootstrap_is_explicit_and_preserves_native_files() {
 
 #[test]
 fn schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt() {
+    for family in ["react-typescript", "frontend"] {
+        schema_four_round_trip(family);
+    }
+}
+
+fn schema_four_round_trip(family: &str) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let legacy = project_verification::parse_profile(include_str!(
@@ -81,6 +87,7 @@ fn schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt() {
         .as_object_mut()
         .unwrap()
         .remove("provisioning");
+    value["id"] = json!(family);
     fs::write(
         root.join("profile.json"),
         serde_json::to_vec(&value).unwrap(),
@@ -112,6 +119,7 @@ fn schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt() {
             .unwrap();
     assert_eq!(receipt["schema_version"], 4);
     assert_eq!(receipt["project_profile_schema"], 4);
+    assert_eq!(receipt["installation"]["profile"], family);
     assert!(!root.join(".policy/project-profile.json").exists());
     request.installation.release = "1.2.0".into();
     assert!(plan(request.clone()).is_err());
@@ -127,4 +135,37 @@ fn schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt() {
         fs::read_to_string(root.join("native.txt")).unwrap(),
         "user-owned"
     );
+}
+
+#[test]
+fn release_1_3_0_rejects_an_unknown_profile_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let legacy = project_verification::parse_profile(include_str!(
+        "../../examples/react-vitest/project-profile.json"
+    ))
+    .unwrap();
+    let project = project_verification::selection::upgrade_frontend_profile(legacy).unwrap();
+    let mut value = serde_json::to_value(project).unwrap();
+    value["id"] = json!("svelte-typescript");
+    fs::write(
+        root.join("profile.json"),
+        serde_json::to_vec(&value).unwrap(),
+    )
+    .unwrap();
+    assert!(plan(Request {
+        target: root.clone(),
+        operation: Operation::Install,
+        installation: Installation {
+            profile: String::new(),
+            release: "1.3.0".into(),
+            components: BTreeMap::new(),
+            user_profile: Some(UserProfile {
+                path: "profile.json".into(),
+                digest: String::new(),
+            }),
+        },
+    })
+    .is_err());
+    assert!(!root.join(".policy").exists());
 }
