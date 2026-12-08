@@ -375,3 +375,22 @@ fn refuses_to_publish_checks_that_finish_after_the_recording_window() {
     assert!(String::from_utf8_lossy(&result.stderr).contains("run prepare-scope again"));
     assert!(!checkout.output.join("run.json").exists());
 }
+
+#[test]
+fn refuses_source_edits_hidden_by_index_flags() {
+    for flag in ["--skip-worktree", "--assume-unchanged"] {
+        let checkout = suite_checkout(&["true"]);
+        success(checkout.prepare());
+        fs::write(checkout.root.join("app/source.txt"), "edited\n").unwrap();
+        git(&checkout.root, &["update-index", flag, "app/source.txt"]);
+
+        for result in [checkout.record(), checkout.prepare()] {
+            assert_eq!(result.status.code(), Some(64), "{flag}");
+            assert!(
+                String::from_utf8_lossy(&result.stderr).contains("skip-worktree"),
+                "{flag}"
+            );
+        }
+        assert!(!checkout.output.exists(), "{flag}");
+    }
+}

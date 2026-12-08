@@ -185,6 +185,9 @@ Inputs are compared with HEAD through Git's clean filter, so normalized line
 endings pass and edits hidden from `git status` fail
 ([[crates/policy-record/tests/record.rs#accepts_clean_configuration_checked_out_with_crlf]],
 [[crates/policy-record/tests/record.rs#refuses_configuration_edits_hidden_from_git_status]]).
+The clean-checkout check also rejects assume-unchanged and skip-worktree index
+entries, so no tracked source edit is hidden from it
+([[crates/policy-record/tests/record.rs#refuses_source_edits_hidden_by_index_flags]]).
 Checks that finish after `evaluated_at` leave `run.json` unpublished
 ([[crates/policy-record/tests/record.rs#refuses_to_publish_checks_that_finish_after_the_recording_window]]).
 The [recorder guide](../docs/integrations/native-recorder.md) links the frontend,

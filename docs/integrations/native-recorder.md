@@ -56,6 +56,7 @@ expires or the approved inputs change. Run `record` immediately after
 `prepare-scope`, with a window longer than the checks take to run.
 
 Use a fresh checkout with generated files ignored and no pre-existing reports.
+Clear assume-unchanged and skip-worktree flags; the recorder rejects them.
 The recorder rejects a concurrent invocation for the same checkout at once
 (exit 64) instead of waiting for the running one. It continues after a nonzero exit, missing executable or missing report so a
 failure cannot hide later observations. Commands stream output to the caller.

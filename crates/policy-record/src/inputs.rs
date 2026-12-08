@@ -174,6 +174,15 @@ impl Inputs {
         if !status.is_empty() {
             return Err(invalid("checkout has changes or unignored files").into());
         }
+        if git(&self.root, &["ls-files", "-v", "-z"])?
+            .split(|byte| *byte == 0)
+            .any(|entry| !entry.is_empty() && !entry.starts_with(b"H "))
+        {
+            return Err(invalid(
+                "checkout has assume-unchanged, skip-worktree or unmerged index entries",
+            )
+            .into());
+        }
         if head(&self.root)? != self.head {
             return Err(invalid("checkout HEAD changed").into());
         }
