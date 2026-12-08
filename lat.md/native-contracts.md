@@ -164,6 +164,18 @@ preserves failed tests, parser failures and missing mappings as non-pass scope.
 The [consumer contract](../docs/integrations/native-contracts-v1.md#claim-preparation-from-raw-reports)
 defines selections and the one-report-per-observation rule.
 
+## SvelteKit consumer
+
+A synthetic SvelteKit consumer exercises both supported paths with its own check list and tool versions. There is no Svelte preset, and local results grant no trust.
+
+[[acceptance/tests/native_svelte.rs#native_svelte_consumer_on_both_paths]] is the
+opt-in native run: schema 4 execution, then recorded observations through claim
+preparation, import and [[crates/policy-cli/src/lib.rs#evaluate_scope_json]],
+with a type error and a changed component failing only their own checks.
+[[acceptance/tests/native_svelte.rs#svelte_profile_installs_and_uninstalls_with_release_1_3_0]]
+covers the installer by default. The
+[adoption guide](../docs/integrations/svelte.md) states the exercised limits.
+
 ## Local scope verifier
 
 The kernel assembles imported observations into core evidence and evaluates independently approved scope. It enforces required sets, mappings, exclusions and bindings; local trust and unmet review cannot authorize a merge.

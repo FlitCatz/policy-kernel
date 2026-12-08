@@ -24,6 +24,10 @@ Profiles, bootstrap and required environment checks are preserved. Adapter
 support and compatibility end conditions remain open.
 See [[kernel#Scope boundary]]. No adoption or promotion is established by this decision.
 
+[[native-contracts#SvelteKit consumer]] exercises both supported paths for a
+synthetic Svelte project without a new preset, schema or release; it establishes
+no adoption or promotion.
+
 [[native-contracts#Local-runner attestations]] defines structural statement and
 envelope checks and scope-template digests alongside the existing scope v1
 contracts. The controller authenticates the statement and recomputes scope.

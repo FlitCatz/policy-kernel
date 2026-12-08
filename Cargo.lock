@@ -824,8 +824,11 @@ version = "0.1.7"
 dependencies = [
  "clap",
  "policy-bootstrap",
+ "policy-cli",
  "policy-contracts",
  "policy-core",
+ "policy-native-contracts",
+ "policy-native-importer",
  "project-verification",
  "roxmltree",
  "serde",

@@ -17,6 +17,8 @@ fn copy_tree(source: &Path, target: &Path) -> Result<()> {
                     | "bin"
                     | "obj"
                     | "dist"
+                    | "build"
+                    | ".svelte-kit"
                     | ".git"
                     | ".policy-reports"
                     | "test-results"

@@ -73,7 +73,7 @@ allow-list; the existing cargo-deny/advisory checks retain their own roles.
 | --- | --- |
 | `evidence-collector` | `policy-contracts`, `policy-core` |
 | `github-adapter` | `policy-contracts` |
-| `policy-acceptance` | `policy-bootstrap`, `policy-contracts`, `policy-core`, `project-verification` |
+| `policy-acceptance` | `policy-bootstrap`, `policy-contracts`, `policy-core`, `project-verification`; dev: `policy-cli`, `policy-native-contracts`, `policy-native-importer` |
 | `policy-bootstrap` | `project-verification` |
 | `policy-ci` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-native-verifier`, `policy-sshsig` |
 | `policy-cli` | `github-adapter`, `policy-contracts`, `policy-core`, `policy-local-attest`, `policy-native-contracts`, `policy-native-importer`, `policy-native-verifier` |
@@ -91,6 +91,7 @@ allow-list; the existing cargo-deny/advisory checks retain their own roles.
 The allow-list fixes directed crate pairs across dependency kinds. The advisory
 gate adds `policy-cli` edges to reuse the GitHub transport and native importer.
 The importer's reverse edge is dev-only and covers CLI evaluation conformance.
+The acceptance crate's native edges are dev-only and cover the SvelteKit consumer.
 The controller and the local attester share `policy-sshsig`, which keeps the
 importer out of `policy-ci`.
 

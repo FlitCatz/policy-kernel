@@ -123,7 +123,7 @@ ASCII 영숫자와 `.`, `_`, `-`, `/`, 한 경로 단계의 `*`, 단계 전체�
 별도 항목으로 사용해야 하며, 부정 패턴과 순서에 따른 제외는 지원하지 않습니다.
 
 프로젝트는 Rust 우선 정책을 따릅니다. 저장소의 실행 로직, CLI, 검증 도구, 보고서 변환,
-bootstrap 설치기, 테스트는 Rust로 작성합니다. JavaScript/TypeScript와 C#은 `examples/`
+bootstrap 설치기, 테스트는 Rust로 작성합니다. JavaScript/TypeScript, Svelte, C#은 `examples/`
 아래에서 승인된 네이티브 소비 프로젝트 fixture 및 선언형 도구 설정에만 사용합니다.
 
 ## 요구 사항
@@ -138,6 +138,10 @@ advisory이며 증거를 Trusted로 승격하지 않습니다.
 
 네이티브 적합성 검사는 schema 2 Vitest 프로필을 schema 4로 변환한 뒤 record 수용 규칙과
 provisioning 없는 설정으로 실행하며, 모든 센서의 통과를 요구합니다.
+
+Svelte·SvelteKit 프로젝트용 preset은 없습니다. [Svelte 도입 안내](docs/integrations/svelte.md)는
+native 계약 또는 프로젝트 소유 schema 4 프로필이라는 두 지원 경로를 설명하며,
+[예제 소비 프로젝트](examples/svelte-kit/README.md)가 두 경로를 모두 실행합니다.
 
 명시적 [schema 3 소비 프로필](docs/integrations/consumer-schema3.md)은 선택된
 .NET 11 RC1/VSTest 17.14.1 및 Playwright 1.63.0 조합, 프레임워크 설정 상속,
@@ -351,7 +355,8 @@ cargo run --locked -p policy-acceptance -- run --profile fullstack --output /pri
 
 프로젝트에 이 도구를 적용하기 전 [프로젝트 검증](docs/integrations/project-verification.md),
 [bootstrap](docs/integrations/bootstrap.md), [보고서 형식](docs/integrations/report-formats.md),
-[소비 프로젝트 인수 검증](docs/integrations/acceptance.md)을 읽어 보세요.
+[소비 프로젝트 인수 검증](docs/integrations/acceptance.md)을 읽어 보세요. Svelte는
+[Svelte 도입 안내](docs/integrations/svelte.md)부터 보세요.
 
 ## 로컬 코드 그래프
 

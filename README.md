@@ -113,7 +113,7 @@ unsupported.
 
 The project is Rust-first. Repository execution logic, CLIs, verification tools,
 report conversion, bootstrap installation, and tests are Rust. JavaScript,
-TypeScript, and C# occur only in the approved native consumer fixtures and
+TypeScript, Svelte, and C# occur only in the approved native consumer fixtures and
 declarative tool configuration under `examples/`.
 
 ## Requirements
@@ -128,6 +128,11 @@ Frontend projects can opt into [project-owned tool versions](docs/integrations/t
 
 Native conformance also executes the schema-2 Vitest profile migrated to schema 4
 with record acceptance and no provisioning, requiring every sensor to pass.
+
+Svelte and SvelteKit projects have no preset. The
+[Svelte adoption guide](docs/integrations/svelte.md) covers the two supported
+paths, native contracts or a project-owned schema 4 profile, with an
+[example consumer](examples/svelte-kit/README.md) exercising both.
 
 Explicit [schema-3 consumer profiles](docs/integrations/consumer-schema3.md) now
 support the selected .NET 11 RC1/VSTest 17.14.1 and Playwright 1.63.0 combination,
@@ -375,7 +380,8 @@ cargo run --locked -p policy-acceptance -- run --profile fullstack --output /pri
 Read [project verification](docs/integrations/project-verification.md),
 [bootstrap](docs/integrations/bootstrap.md), [report formats](docs/integrations/report-formats.md),
 and [consumer acceptance](docs/integrations/acceptance.md) before using these
-tools in a project.
+tools in a project. For Svelte, start with the
+[Svelte adoption guide](docs/integrations/svelte.md).
 
 ## Local code graph
 

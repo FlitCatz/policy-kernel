@@ -40,6 +40,14 @@ are preserved. Adapter repository ownership/support and PR 14 compatibility
 end conditions remain open. No new native adoption, authoritative decision,
 protected merge or production promotion is established.
 
+## Svelte consumer coverage
+
+The [SvelteKit example](../examples/svelte-kit/README.md) exercises the schema 4
+profile with bootstrap 1.3.0 and the native contract path. The
+[Svelte guide](integrations/svelte.md) records the exercised versions and limits.
+No preset, schema or bootstrap release was added. The example is synthetic: it
+establishes no consumer adoption, authoritative decision or promotion.
+
 ## Native binary distribution
 
 The CLI also implements `evaluate-ratchet --rule FILE --observation FILE` using
@@ -614,3 +622,4 @@ shadow window, independent-provider reviews, and a live rollback observation.
 - [Project verification integration](integrations/project-verification.md)
 - [Bootstrap integration](integrations/bootstrap.md)
 - [Consumer acceptance integration](integrations/acceptance.md)
+- [Svelte adoption](integrations/svelte.md)

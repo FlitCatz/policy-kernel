@@ -1,5 +1,8 @@
 # Consuming-project acceptance
 
+The SvelteKit consumer runs on the schema 4 and native contract paths; its
+command and coverage are in the [Svelte guide](svelte.md#checking-the-example).
+
 ## Project-owned frontend conformance
 
 The ignored `native_project_versions` Rust test exercises the same kernel build
