@@ -58,15 +58,16 @@ expires or the approved inputs change. Run `record` immediately after
 Use a fresh checkout with generated files ignored and no pre-existing reports.
 Clear assume-unchanged and skip-worktree flags; the recorder rejects them.
 The recorder rejects a concurrent invocation for the same checkout at once
-(exit 64) instead of waiting for the running one. It continues after a nonzero exit, missing executable or missing report so a
-failure cannot hide later observations. Commands stream output to the caller.
-A successful recorder exit (0) means it wrote `run.json` and any captured
-reports under `artifacts/`. A report's artifact ID is its observation ID.
-Missing reports are logged and omitted from the artifact list. Errors such as
-stale reports, unexpected checkout changes, invalid input or checks that
-finish after the recording window exit 64 without publishing `run.json`. Each run
-uses a new output directory. The recorder publishes `run.json` after all
-checks and copies finish.
+(exit 64) instead of waiting for the running one. It continues after a
+nonzero exit, missing executable or missing report so a failure cannot hide
+later observations. Commands stream output to the caller. A successful
+recorder exit (0) means it wrote `run.json` and any captured reports under
+`artifacts/`. A report's artifact ID is its observation ID. Missing reports
+are logged and omitted from the artifact list. Errors such as stale reports,
+unexpected checkout changes, invalid input or checks that finish after the
+recording window exit 64 without publishing `run.json`. Each run uses a new
+output directory. The recorder publishes `run.json` after all checks and
+copies finish.
 
 ## Import and judge
 
