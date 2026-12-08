@@ -103,9 +103,12 @@ Start from the example's
 [`project-profile.json`](../../examples/svelte-kit/project-profile.json) and
 change the commands, inputs, versions and requirement IDs to your own.
 
-- Set `"id": "react-typescript"` and a single component with ID `frontend`.
-  Schema 4 accepts only this family name. It names the npm frontend family;
-  nothing requires React.
+- Set `"id": "frontend"` and a single component with ID `frontend`. Schema 4
+  also accepts the older name `react-typescript`; any other name is rejected.
+  Neither name makes any check require React.
+- Build `project-verification` and `policy-bootstrap` from a commit that
+  accepts `frontend`. Older builds reject such a profile as an unsupported
+  project family.
 - List the checks as sensors in the order they must run: `sync` before `check`.
   At least one required sensor needs a test report.
 - Give each tool and package an `acceptance`: `exact`, `numeric_range` or

@@ -56,6 +56,26 @@ fn project_rejects_missing_unknown_or_mismatched_contracts() {
     assert!(parse_profile(&value.to_string()).is_err());
 }
 
+// @lat: [[kernel#Evaluation kernel#Frontend family name]]
+#[test]
+fn schema_four_accepts_only_the_two_frontend_family_names() {
+    let mut value = project();
+    for name in ["react-typescript", "frontend"] {
+        value["id"] = json!(name);
+        assert_eq!(parse_profile(&value.to_string()).unwrap().id, name);
+    }
+    for name in ["svelte-typescript", "dotnet", "fullstack"] {
+        value["id"] = json!(name);
+        assert!(parse_profile(&value.to_string()).is_err(), "{name}");
+    }
+    let mut legacy: Value = serde_json::from_str(include_str!(
+        "../../../examples/react-vitest/project-profile.json"
+    ))
+    .unwrap();
+    legacy["id"] = json!("frontend");
+    assert!(parse_profile(&legacy.to_string()).is_err());
+}
+
 #[test]
 fn adapter_ids_are_stable_wire_values() {
     assert_eq!(

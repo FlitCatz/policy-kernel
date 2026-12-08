@@ -45,8 +45,10 @@ protected merge or production promotion is established.
 The [SvelteKit example](../examples/svelte-kit/README.md) exercises the schema 4
 profile with bootstrap 1.3.0 and the native contract path. The
 [Svelte guide](integrations/svelte.md) records the exercised versions and limits.
-No preset, schema or bootstrap release was added. The example is synthetic: it
-establishes no consumer adoption, authoritative decision or promotion.
+No preset, schema or bootstrap release was added. Schema 4 / selection 3 and
+custom release 1.3.0 now also accept the profile name `frontend`; builds made
+before this change reject it. The example is synthetic: it establishes no
+consumer adoption, authoritative decision or promotion.
 
 ## Native binary distribution
 

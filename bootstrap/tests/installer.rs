@@ -125,7 +125,7 @@ fn custom_receipts_cannot_claim_source_bytes_or_arbitrary_destinations() {
     let original = fs::read(&receipt_path).unwrap();
     let receipt: serde_json::Value = serde_json::from_slice(&original).unwrap();
     assert_eq!(receipt["schema_version"], 2);
-    for mutation in 0..4 {
+    for mutation in 0..5 {
         let mut forged = receipt.clone();
         match mutation {
             0 => {
@@ -134,6 +134,8 @@ fn custom_receipts_cannot_claim_source_bytes_or_arbitrary_destinations() {
             }
             1 => forged["files"][".policy/USAGE.md"] = serde_json::Value::String("0".repeat(64)),
             2 => forged["installation"]["components"]["frontend"] = "arbitrary".into(),
+            // The schema 4 family name is not valid for an older custom release.
+            3 => forged["installation"]["profile"] = "frontend".into(),
             _ => forged["schema_version"] = 1.into(),
         }
         fs::write(&receipt_path, serde_json::to_vec(&forged).unwrap()).unwrap();
