@@ -1,0 +1,80 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="36048ff4-5d59-49ed-adb8-2f9e1a024f12" name="@fixture-host 2026-12-08 14:12:52" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-08T14:12:52.5711040+09:00" queuing="2026-12-08T14:12:52.5711040+09:00" start="2026-12-08T14:12:52.2485800+09:00" finish="2026-12-08T14:12:52.5738170+09:00" />
+  <TestSettings name="default" id="e302dfa9-5804-443e-9df0-6fd4ed8d4711">
+    <Deployment runDeploymentRoot="_fixture-host_2026-12-08_14_12_52" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="d93af59a-2087-4bc7-b80d-96f6a3ba6630" testId="27f25644-724e-a748-db88-c3c087c8ecd2" testName="TrxFixture.OutcomeTests.Fails" computerName="fixture-host" duration="00:00:00.0011356" startTime="2026-12-08T14:12:52.5293600+09:00" endTime="2026-12-08T14:12:52.5305190+09:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Failed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d93af59a-2087-4bc7-b80d-96f6a3ba6630">
+      <Output>
+        <ErrorInfo>
+          <Message>Assert.Equal() Failure: Values differ
+Expected: 3
+Actual:   2</Message>
+          <StackTrace>   at TrxFixture.OutcomeTests.Fails() in /fixture/src/OutcomeTests.cs:line 11
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)</StackTrace>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="acc558a5-e7c5-4372-8087-3df4d0fd84c3" testId="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d" testName="TrxFixture.OutcomeTests.Skips" computerName="fixture-host" duration="00:00:00.0010000" startTime="2026-12-08T14:12:52.5281950+09:00" endTime="2026-12-08T14:12:52.5283090+09:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="acc558a5-e7c5-4372-8087-3df4d0fd84c3">
+      <Output>
+        <ErrorInfo>
+          <Message>Intentional fixture skip</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+    <UnitTestResult executionId="351fb684-2ff4-4bde-8436-324a9e7a8449" testId="3d5510b8-6534-54d5-4e6d-e0b1c94cab67" testName="TrxFixture.OutcomeTests.Passes" computerName="fixture-host" duration="00:00:00.0040101" startTime="2026-12-08T14:12:52.5165090+09:00" endTime="2026-12-08T14:12:52.5236260+09:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="351fb684-2ff4-4bde-8436-324a9e7a8449" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="TrxFixture.OutcomeTests.Passes" storage="/fixture/artifacts/dotnet-11/bin/trxfixture/debug/trxfixture.dll" id="3d5510b8-6534-54d5-4e6d-e0b1c94cab67">
+      <Execution id="351fb684-2ff4-4bde-8436-324a9e7a8449" />
+      <TestMethod codeBase="/fixture/artifacts/dotnet-11/bin/TrxFixture/debug/TrxFixture.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="TrxFixture.OutcomeTests" name="Passes" />
+    </UnitTest>
+    <UnitTest name="TrxFixture.OutcomeTests.Skips" storage="/fixture/artifacts/dotnet-11/bin/trxfixture/debug/trxfixture.dll" id="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d">
+      <Execution id="acc558a5-e7c5-4372-8087-3df4d0fd84c3" />
+      <TestMethod codeBase="/fixture/artifacts/dotnet-11/bin/TrxFixture/debug/TrxFixture.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="TrxFixture.OutcomeTests" name="Skips" />
+    </UnitTest>
+    <UnitTest name="TrxFixture.OutcomeTests.Fails" storage="/fixture/artifacts/dotnet-11/bin/trxfixture/debug/trxfixture.dll" id="27f25644-724e-a748-db88-c3c087c8ecd2">
+      <Execution id="d93af59a-2087-4bc7-b80d-96f6a3ba6630" />
+      <TestMethod codeBase="/fixture/artifacts/dotnet-11/bin/TrxFixture/debug/TrxFixture.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="TrxFixture.OutcomeTests" name="Fails" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="27f25644-724e-a748-db88-c3c087c8ecd2" executionId="d93af59a-2087-4bc7-b80d-96f6a3ba6630" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d" executionId="acc558a5-e7c5-4372-8087-3df4d0fd84c3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3d5510b8-6534-54d5-4e6d-e0b1c94cab67" executionId="351fb684-2ff4-4bde-8436-324a9e7a8449" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Failed">
+    <Counters total="3" executed="2" passed="1" failed="1" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 11.0.0)
+[xUnit.net 00:00:00.04]   Discovering: TrxFixture
+[xUnit.net 00:00:00.06]   Discovered:  TrxFixture
+[xUnit.net 00:00:00.08]   Starting:    TrxFixture
+[xUnit.net 00:00:00.10]       Intentional fixture skip
+[xUnit.net 00:00:00.10]       Assert.Equal() Failure: Values differ
+[xUnit.net 00:00:00.10]       Expected: 3
+[xUnit.net 00:00:00.10]       Actual:   2
+[xUnit.net 00:00:00.10]       Stack Trace:
+[xUnit.net 00:00:00.10]         /fixture/src/OutcomeTests.cs(11,0): at TrxFixture.OutcomeTests.Fails()
+[xUnit.net 00:00:00.10]            at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+[xUnit.net 00:00:00.10]            at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+[xUnit.net 00:00:00.11]   Finished:    TrxFixture
+Test 'TrxFixture.OutcomeTests.Skips' was skipped in the test run.
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="fixture-host" outcome="Warning" timestamp="2026-12-08T14:12:52.5289560+09:00">
+        <Text>[xUnit.net 00:00:00.10]     TrxFixture.OutcomeTests.Skips [SKIP]</Text>
+      </RunInfo>
+      <RunInfo computerName="fixture-host" outcome="Error" timestamp="2026-12-08T14:12:52.5321550+09:00">
+        <Text>[xUnit.net 00:00:00.10]     TrxFixture.OutcomeTests.Fails [FAIL]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

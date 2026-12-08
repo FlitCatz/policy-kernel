@@ -1,0 +1,53 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="671b18f3-f00f-4f44-82fd-6ab1c53f1b74" name="@fixture-host 2026-12-08 14:12:27" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-08T14:12:27.7197810+09:00" queuing="2026-12-08T14:12:27.7197810+09:00" start="2026-12-08T14:12:27.2552980+09:00" finish="2026-12-08T14:12:27.7221130+09:00" />
+  <TestSettings name="default" id="9ee2dd7d-6876-48f2-b480-39b260c907eb">
+    <Deployment runDeploymentRoot="_fixture-host_2026-12-08_14_12_27" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="4e13914f-6f6b-4525-b63b-871dbbde6e94" testId="3d5510b8-6534-54d5-4e6d-e0b1c94cab67" testName="TrxFixture.OutcomeTests.Passes" computerName="fixture-host" duration="00:00:00.0027536" startTime="2026-12-08T14:12:27.6439760+09:00" endTime="2026-12-08T14:12:27.6505390+09:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4e13914f-6f6b-4525-b63b-871dbbde6e94" />
+    <UnitTestResult executionId="f9a88e91-e7c7-4b78-9f14-0fa20a083843" testId="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d" testName="TrxFixture.OutcomeTests.Skips" computerName="fixture-host" duration="00:00:00.0010000" startTime="2026-12-08T14:12:27.6595810+09:00" endTime="2026-12-08T14:12:27.6596830+09:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="NotExecuted" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f9a88e91-e7c7-4b78-9f14-0fa20a083843">
+      <Output>
+        <ErrorInfo>
+          <Message>Intentional fixture skip</Message>
+        </ErrorInfo>
+      </Output>
+    </UnitTestResult>
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="TrxFixture.OutcomeTests.Passes" storage="/fixture/artifacts/dotnet-10/bin/trxfixture/debug/trxfixture.dll" id="3d5510b8-6534-54d5-4e6d-e0b1c94cab67">
+      <Execution id="4e13914f-6f6b-4525-b63b-871dbbde6e94" />
+      <TestMethod codeBase="/fixture/artifacts/dotnet-10/bin/TrxFixture/debug/TrxFixture.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="TrxFixture.OutcomeTests" name="Passes" />
+    </UnitTest>
+    <UnitTest name="TrxFixture.OutcomeTests.Skips" storage="/fixture/artifacts/dotnet-10/bin/trxfixture/debug/trxfixture.dll" id="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d">
+      <Execution id="f9a88e91-e7c7-4b78-9f14-0fa20a083843" />
+      <TestMethod codeBase="/fixture/artifacts/dotnet-10/bin/TrxFixture/debug/TrxFixture.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="TrxFixture.OutcomeTests" name="Skips" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="3d5510b8-6534-54d5-4e6d-e0b1c94cab67" executionId="4e13914f-6f6b-4525-b63b-871dbbde6e94" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="65f13708-5d2f-6d5b-7dca-d28a6bfffd6d" executionId="f9a88e91-e7c7-4b78-9f14-0fa20a083843" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="2" executed="1" passed="1" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 10.0.0)
+[xUnit.net 00:00:00.05]   Discovering: TrxFixture
+[xUnit.net 00:00:00.07]   Discovered:  TrxFixture
+[xUnit.net 00:00:00.09]   Starting:    TrxFixture
+[xUnit.net 00:00:00.12]       Intentional fixture skip
+[xUnit.net 00:00:00.12]   Finished:    TrxFixture
+Test 'TrxFixture.OutcomeTests.Skips' was skipped in the test run.
+</StdOut>
+    </Output>
+    <RunInfos>
+      <RunInfo computerName="fixture-host" outcome="Warning" timestamp="2026-12-08T14:12:27.6624710+09:00">
+        <Text>[xUnit.net 00:00:00.12]     TrxFixture.OutcomeTests.Skips [SKIP]</Text>
+      </RunInfo>
+    </RunInfos>
+  </ResultSummary>
+</TestRun>

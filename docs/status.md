@@ -67,6 +67,9 @@ explicitly claims coverage by executed tests without inferring it. One TRX maps
 to one observation and independently approved project suite, preserving all v1
 wire contracts. [Claim preparation](integrations/native-contracts-v1.md#claim-preparation-from-raw-reports)
 removes the need for consumer Rust or duplicated report parsers.
+Native Contracts supports [VSTest TRX from .NET 10 and .NET 11 GA](integrations/report-formats.md#trx).
+Captured xUnit fixtures cover shared parsing, native import, and scope evaluation.
+
 The [version-tag workflow](../.github/workflows/release-binaries.yml) builds the
 native commands with Rust 1.95.0 and `--locked` for `aarch64-apple-darwin` and
 `x86_64-unknown-linux-gnu`, packaging per-target executables, `SHA256SUMS` and

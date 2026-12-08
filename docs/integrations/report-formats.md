@@ -25,7 +25,7 @@ mark the report unsuccessful. See [native contracts](native-contracts-v1.md).
 | --- | --- | --- |
 | `vitest_json` | Vitest 3.2.4 / 4.1.11 / 4.1.12 JSON reporter | `vitest-json-3.2.4/v1` |
 | `playwright_json` | Playwright 1.55.0 / 1.55.1 JSON reporter; 1.63.0 exercised through schema 4 | `playwright-json-1.55.0/v1` |
-| `trx` | VSTest 17.14.1 TRX logger, flat unit results | `vstest-trx-17.14.1/v1` |
+| `trx` | VSTest 17.14.1 baseline and .NET 10 / .NET 11 GA SDKs with the VSTest TRX logger, flat unit results | `vstest-trx-17.14.1/v1` |
 | `jest_json` | Historical Jest 30.2.0 JSON; compatibility-only reader | `jest-json/v1` |
 
 Producer versions identify exercised combinations, not claims that untrusted input proves
@@ -85,6 +85,15 @@ Annotations and attempt errors retain available explanations. Skipped tests
 normalize to skipped only when their attempts are also skipped (or absent).
 
 ## TRX
+
+Native Contracts supports VSTest TRX output from .NET 10 and .NET 11 GA.
+[Captured xUnit fixtures](../../crates/policy-report-adapters/tests/fixtures/project-reports/dotnet-ga/README.md)
+exercise passing, failing, and skipped results with `dotnet test --logger trx`
+on SDKs 10.0.100 and 11.0.100. The native importer reads both SDKs' reports
+with the existing `vstest-trx-17.14.1/v1` parser binding.
+
+Microsoft.Testing.Platform's `--report-trx` output, and VSTest TRX output
+from NUnit and MSTest, are outside this compatibility verification.
 
 The [pinned summary implementation](https://raw.githubusercontent.com/microsoft/vstest/v17.14.1/src/Microsoft.TestPlatform.Extensions.TrxLogger/ObjectModel/TestRunSummary.cs)
 and [logger implementation](https://raw.githubusercontent.com/microsoft/vstest/v17.14.1/src/Microsoft.TestPlatform.Extensions.TrxLogger/TrxLogger.cs)

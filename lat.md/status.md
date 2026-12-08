@@ -37,6 +37,8 @@ the native commands on macOS arm64 and Linux x64, with SHA-256 and source-commit
 Explicit report selections populate empty test claims with shared parsers before
 import; explicit suite mappings claim coverage. Each TRX has a separate observation
 and approved suite, with no v1 wire-contract change or consumer Rust requirement.
+Native Contracts supports VSTest TRX from .NET 10 and .NET 11 GA with xUnit
+fixture coverage of parsing, import, and scope evaluation.
 Tags `v0.1.0` through `v0.1.4` published binary releases. The v0.1.4 release adds
 [[native-contracts#Process-check requirements]] for process-only and mixed local
 scopes. The v0.1.5 source adds [[kernel#Declarative PR scope rules]].

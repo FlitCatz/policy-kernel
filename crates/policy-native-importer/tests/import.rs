@@ -366,6 +366,124 @@ fn native_import_evaluates_named_trx_skips_with_xunit_warnings() {
 }
 
 #[test]
+fn native_import_judges_trx_from_dotnet_10_and_11_ga() {
+    for (case, raw, producer_exit) in [
+        (
+            ".NET 10 mixed",
+            include_bytes!("../../policy-report-adapters/tests/fixtures/project-reports/dotnet-ga/dotnet-10-mixed.trx").as_slice(),
+            1,
+        ),
+        (
+            ".NET 10 clean",
+            include_bytes!("../../policy-report-adapters/tests/fixtures/project-reports/dotnet-ga/dotnet-10-clean.trx").as_slice(),
+            0,
+        ),
+        (
+            ".NET 11 mixed",
+            include_bytes!("../../policy-report-adapters/tests/fixtures/project-reports/dotnet-ga/dotnet-11-mixed.trx").as_slice(),
+            1,
+        ),
+        (
+            ".NET 11 clean",
+            include_bytes!("../../policy-report-adapters/tests/fixtures/project-reports/dotnet-ga/dotnet-11-clean.trx").as_slice(),
+            0,
+        ),
+    ] {
+        assert_dotnet_ga_scope(case, raw, producer_exit, true);
+        if producer_exit == 0 {
+            assert_dotnet_ga_scope(case, raw, producer_exit, false);
+        }
+    }
+}
+
+fn assert_dotnet_ga_scope(case: &str, raw: &[u8], producer_exit: i32, allow_skip: bool) {
+    let passed = r#"["3d5510b8-6534-54d5-4e6d-e0b1c94cab67","TrxFixture.OutcomeTests.Passes"]"#;
+    let failed = r#"["27f25644-724e-a748-db88-c3c087c8ecd2","TrxFixture.OutcomeTests.Fails"]"#;
+    let skipped = r#"["65f13708-5d2f-6d5b-7dca-d28a6bfffd6d","TrxFixture.OutcomeTests.Skips"]"#;
+    let skipped_identity = RecordId::parse(skipped).unwrap();
+    let mut f = Fixture::new(ReportFormat::Trx);
+    fs::write(f.input.join("raw.json"), raw).unwrap();
+    f.run.artifacts[0].digest = raw_digest(raw);
+    f.run.test_observations.clear();
+    f.run.mappings.clear();
+    // Use an observation window that contains all four captured TRX start times.
+    let observation = &mut f.run.observations[0];
+    observation.started_at = UtcTimestamp::parse("2026-12-08T05:12:20Z").unwrap();
+    observation.completed_at = UtcTimestamp::parse("2026-12-08T05:13:00Z").unwrap();
+    observation.observed_at = UtcTimestamp::parse("2026-12-08T05:13:01Z").unwrap();
+    observation.completion = CompletionV1::Exited {
+        code: producer_exit,
+    };
+    f.expected.bindings.evaluated_at = UtcTimestamp::parse("2026-12-08T05:13:05Z").unwrap();
+    let mut rules = f.expected.requirements.observations.as_slice().to_vec();
+    let rule = rules[0].tests.as_mut().unwrap();
+    rule.maximum_skipped = 1;
+    rule.allowed_skipped_tests = allow_skip.then(|| vec![skipped_identity.clone()]);
+    f.expected.requirements.observations = RequiredSet::new(rules).unwrap();
+
+    let mut command = f.command();
+    command.args(["--report", "unit=raw-1"]);
+    for requirement in f.expected.requirements.requirements.as_slice() {
+        command
+            .arg("--map")
+            .arg(format!("{}=unit", requirement.id().as_str()));
+    }
+    command.assert().success();
+
+    let observations = fs::read(f.output().join("observations.json")).unwrap();
+    let imported: policy_native_verifier::ImportedObservationsV1 =
+        serde_json::from_slice(&observations).unwrap();
+    let clean = producer_exit == 0;
+    assert_eq!(imported.unsuccessful_reports.is_empty(), clean, "{case}");
+    let report = &imported.run.test_observations[0];
+    assert_eq!(
+        report.parser.version.as_str(),
+        "vstest-trx-17.14.1/v1",
+        "{case}"
+    );
+    let mut outcomes = vec![
+        (passed, TestOutcome::Passed, 1),
+        (skipped, TestOutcome::Skipped, 0),
+    ];
+    if !clean {
+        outcomes.push((failed, TestOutcome::Failed, 1));
+    }
+    assert_eq!(report.tests.len(), outcomes.len(), "{case}");
+    for (identity, outcome, attempts) in outcomes {
+        assert!(
+            report.tests.iter().any(|test| {
+                test.raw_identity.as_str() == identity
+                    && test.outcome == outcome
+                    && test.attempts == attempts
+            }),
+            "{case}: missing {identity} with {outcome:?}"
+        );
+    }
+    let (result, code) =
+        policy_cli::evaluate_scope_json(&serde_json::to_vec(&f.expected).unwrap(), &observations)
+            .unwrap();
+    assert_eq!(
+        (result.status, code),
+        if clean && allow_skip {
+            (ScopeStatus::Satisfied, 0)
+        } else {
+            (ScopeStatus::NonPass, 2)
+        },
+        "{case}: {:?}",
+        result.reasons
+    );
+
+    assert_eq!(
+        result.reasons.iter().any(|reason| {
+            reason.code == ReasonCode::UnexpectedSkippedTest
+                && reason.location.test_identity.as_ref() == Some(&skipped_identity)
+        }),
+        !allow_skip,
+        "{case}"
+    );
+}
+
+#[test]
 fn multiple_trx_reports_use_distinct_observations_and_approved_suites() {
     let mut f = Fixture::new(ReportFormat::Trx);
     let mut observation = f.run.observations[0].clone();
