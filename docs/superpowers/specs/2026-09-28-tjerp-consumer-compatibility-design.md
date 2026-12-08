@@ -33,10 +33,10 @@ The TJERP files were inspected locally, without changing them.
 | Contract tests live in backend; E2E lives in frontend | fullstack requires a shared component, shared npm graph and shared:contract/shared:e2e sensors |
 
 Relevant sources:
-[selection](../../../crates/project-verification/src/selection.rs),
-[profile](../../../crates/project-verification/src/profile.rs),
-[bootstrap contract](../../integrations/bootstrap.md),
-[tool selection contract](../../integrations/tool-selection.md).
+[selection](https://github.com/FlitCatz/policy-kernel/blob/31cadf7d88276c0e00752b72c2b19ef6e2d199bf/crates/project-verification/src/selection.rs),
+[profile](https://github.com/FlitCatz/policy-kernel/blob/31cadf7d88276c0e00752b72c2b19ef6e2d199bf/crates/project-verification/src/profile.rs),
+[bootstrap contract](https://github.com/FlitCatz/policy-kernel/blob/31cadf7d88276c0e00752b72c2b19ef6e2d199bf/docs/integrations/bootstrap.md),
+[tool selection contract](https://github.com/FlitCatz/policy-kernel/blob/31cadf7d88276c0e00752b72c2b19ef6e2d199bf/docs/integrations/tool-selection.md).
 
 A complete adoption also needs consumer lockfiles, an explicit NuGet.Config,
 report output settings, adequate test mappings and reproducible server startup.

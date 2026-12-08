@@ -1,48 +1,22 @@
 # Project report adapters
 
-The shared readers live in `crates/policy-report-adapters`; the compatibility
-runner preserves `project_verification::reports` through a re-export.
-
-Schema-4 frontend profiles select `vitest-json/v1`, `jest-json/v1`, or
-`playwright-json/v1` independently of the producer version and bind npm graph
-audits to `npm-ci-audit/v1`. These names map to the parser versions below. The
-same required counters, execution times, identities, errors, retries and process
-statuses are checked. Additional irrelevant metadata is accepted; a semantic
-change that still emits success-shaped JSON is outside parser-only detection.
-Maintained producer upgrades need the [native acceptance](acceptance.md) cases
-before adoption. Jest parsing remains compatibility-only; managed Jest producer
-upgrades and native CI guarantees have ended.
-
-These adapters normalize advisory local reports. Parsing does not authenticate a
-runner, establish complete discovery, or replace its recorded exit status. A
-successful report also requires successful command execution and profile count
-requirements in the collector. Empty or skipped-only reports never succeed.
-The native importer carries explicit skips to its verifier, which applies
-the approved suite's count and identity rules. Producer-level failures still
-mark the report unsuccessful. See [native contracts](native-contracts-v1.md).
+The shared TRX, Vitest and Playwright readers in `crates/policy-report-adapters`
+normalize raw test reports for [Native Contracts v1](native-contracts-v1.md).
+The importer retains explicit skips for the verifier, which applies the
+approved suite's count and identity rules. Producer-level errors keep the
+report unsuccessful, and empty or skipped-only reports cannot satisfy test
+requirements. Evaluation also checks the recorded process status.
 
 | Format | Exercised producer / maintenance scope | Parser version |
 | --- | --- | --- |
 | `vitest_json` | Vitest 3.2.4 / 4.1.11 / 4.1.12 JSON reporter | `vitest-json-3.2.4/v1` |
-| `playwright_json` | Playwright 1.55.0 / 1.55.1 JSON reporter; 1.63.0 exercised through schema 4 | `playwright-json-1.55.0/v1` |
+| `playwright_json` | Playwright 1.55.0 / 1.55.1 JSON reporter; 1.63.0 exercised by the SvelteKit fixture | `playwright-json-1.55.0/v1` |
 | `trx` | VSTest 17.14.1 baseline and .NET 10 / .NET 11 GA SDKs with the VSTest TRX logger, flat unit results | `vstest-trx-17.14.1/v1` |
-| `jest_json` | Historical Jest 30.2.0 JSON; compatibility-only reader | `jest-json/v1` |
 
-Producer versions identify exercised combinations, not claims that untrusted input proves
-which executable produced it. Schema 2 separates adapter intervals from actual
-observations; see the [selection contract](tool-selection.md). Frozen preset 1.1.0
-retains Vitest 4.1.11; preset 1.1.1 and the alternate fixture use 4.1.12. Earlier fixtures in
-`crates/policy-report-adapters/tests/fixtures/project-reports/` are hand-authored minimal examples. `jest.json`
-was captured from the former native Jest fixture, with path and timestamp normalized for
-deterministic parsing tests; raw native runs retain the original reports.
-Parser identifiers retain their original names because the normalized field
-contract is unchanged. A `parser_version` names the reporter format baseline the
-parser was written against, not the producer that emitted a report; for example,
-a schema-4 Playwright 1.63.0 report is still recorded as `playwright-json-1.55.0/v1`.
-The [Task 17 local execution](../archive/reviews/2026-09-29-project-owned-tool-versions-local.md)
-records the schema-4 producer versions that were exercised. Actual producer versions remain separately bound by the
-installed profile and checked version probes. Task 14 retains native execution
-reports for the 1.0.1 producers; see the acceptance execution record.
+A `parser_version` identifies the reporter baseline and normalized format. For
+example, a Playwright 1.63.0 report uses `playwright-json-1.55.0/v1`. Format
+compatibility alone cannot establish which executable produced the report.
+
 Unrelated reporter metadata is ignored. Required summary counters, run timestamps,
 outcomes, and identity fields must be present and well typed. Summary counters must
 agree with individual tests; duplicate normalized identities are rejected. Input
@@ -67,9 +41,7 @@ Suite counts include nested suites and cannot be equated with the file array.
 This reporter does not expose retry history and its `onFinished` ignores the
 unhandled-error argument. The adapter cannot reconstruct either. Projects needing
 first-attempt success must disable retries in their Vitest configuration.
-The managed fixture sets `retry: 0`; this does not establish Jest-equivalent
-success-after-retry rejection or certify arbitrary user-owned retry settings. The
-collector must retain nonzero runner exit status even if the JSON says success.
+Record the actual runner exit status alongside the report.
 Explicit skip reasons are not a dedicated field here; source statuses and any
 available failure messages are preserved.
 
@@ -120,20 +92,5 @@ nested data-driven result structures require a future explicit adapter version.
 Rust regression cases cover normal reports, count mismatches, missing fields,
 duplicate identities, skips, failures, empty reports, Playwright retry/expected
 failure/global errors, TRX skip warnings, and TRX namespace/DTD rejection. The
-current native harness and its alternate Vitest test exercise maintained producers; Jest reader/corpus
-regressions preserve compatibility without running Jest. See [acceptance](acceptance.md).
-These local observations do not authenticate hosted CI or authorize promotion.
-
-## Jest
-
-The [Jest 30 CLI contract](https://jestjs.io/docs/30.0/cli) provides `--json`
-and `--outputFile`. The adapter validates counters and each assertion, suite
-failures, runtime errors, interruptions, snapshots and open handles. Every executed
-test must report exactly one invocation; retry history, expected failures, skips,
-todo, snapshot updates/unmatched/unchecked snapshots, empty discovery and absent
-or malformed reports fail. Identities use the namespace, reported file and full
-test name; duplicates are rejected. Historical report/corpus and importer tests
-retain this reader's contract. The managed native Jest fixture and final
-project-owned Jest phase have been removed; alternate Vitest now carries Node
-syntax checking, React SSR, report/skip/head and nested audit regressions. The
-Vitest retry-history limitation above remains an explicit coverage gap.
+[SvelteKit fixture](svelte.md#checking-the-example) exercises Vitest and
+Playwright through import and scope evaluation.

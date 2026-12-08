@@ -635,16 +635,11 @@ fn scans_include_hidden_and_ignored_files() {
 }
 
 #[test]
-fn scans_cover_installer_acceptance_build_hooks_manifests_and_ci() {
+fn scans_cover_acceptance_build_hooks_manifests_and_ci() {
     for (path, text) in [
-        ("bootstrap/src/main.rs", "superpowers::initialize();"),
-        ("acceptance/src/process.rs", "agent_skills::run();"),
+        ("acceptance/src/staging.rs", "agent_skills::run();"),
         (
-            "bootstrap/templates/next/verification.yml",
-            "run: gsd-core verify",
-        ),
-        (
-            "bootstrap/Cargo.toml",
+            "acceptance/Cargo.toml",
             "[dependencies]\nsuperpowers = \"1\"",
         ),
         (
@@ -685,10 +680,10 @@ fn historical_docs_and_negative_test_fixtures_are_not_runtime_dependencies() {
     let t = scan_repo();
     for path in [
         "docs/archive/old-plan.md",
-        "bootstrap/tests/negative.rs",
+        "crates/policy-core/tests/negative.rs",
         "acceptance/tests/negative.rs",
         "xtask/tests/negative.rs",
-        "bootstrap/templates/next/README.md",
+        ".github/workflows/README.md",
     ] {
         let path = t.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();

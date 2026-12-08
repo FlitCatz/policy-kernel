@@ -1,11 +1,40 @@
 //! Local source observations are not trusted or reproducible-build proof.
 
-use crate::{process::git, Result};
+use crate::Result;
 use policy_contracts::{ArtifactDigest, Sha256Digest};
 use policy_core::canonical_sha256;
-use project_verification::bytes_digest;
+use policy_native_importer::raw_digest;
 use serde::Serialize;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+};
+
+fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let output = Command::new("git")
+        .current_dir(root)
+        .args([
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "user.name=Policy acceptance",
+            "-c",
+            "user.email=acceptance@example.invalid",
+        ])
+        .args(args)
+        .stdin(Stdio::null())
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("git {args:?}: {}", String::from_utf8_lossy(&output.stderr)).into());
+    }
+    Ok(String::from_utf8(output.stdout)?)
+}
 
 #[derive(Debug, Serialize)]
 pub struct HarnessObservation {
@@ -65,7 +94,7 @@ pub fn observe(root: &Path) -> Result<HarnessObservation> {
         }
         source_files.push(ArtifactDigest {
             path: path.to_owned(),
-            digest: bytes_digest(&fs::read(&full)?),
+            digest: raw_digest(&fs::read(&full)?).sha256,
         });
     }
     Ok(HarnessObservation {
@@ -73,7 +102,7 @@ pub fn observe(root: &Path) -> Result<HarnessObservation> {
         dirty,
         source_digest: canonical_sha256(&source_files)?,
         source_files,
-        executable_digest: bytes_digest(&fs::read(std::env::current_exe()?)?),
+        executable_digest: raw_digest(&fs::read(std::env::current_exe()?)?).sha256,
     })
 }
 

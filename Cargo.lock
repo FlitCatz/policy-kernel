@@ -822,35 +822,14 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "policy-acceptance"
 version = "0.1.7"
 dependencies = [
- "clap",
- "policy-bootstrap",
  "policy-cli",
  "policy-contracts",
  "policy-core",
  "policy-native-contracts",
  "policy-native-importer",
- "project-verification",
- "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
-]
-
-[[package]]
-name = "policy-bootstrap"
-version = "0.1.7"
-dependencies = [
- "assert_cmd",
- "clap",
- "hex",
- "project-verification",
- "roxmltree",
- "rustix",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
 ]
 
 [[package]]
@@ -955,15 +934,12 @@ version = "0.1.7"
 dependencies = [
  "assert_cmd",
  "clap",
- "evidence-collector",
  "hex",
  "policy-cli",
  "policy-contracts",
- "policy-core",
  "policy-native-contracts",
  "policy-native-verifier",
  "policy-report-adapters",
- "project-verification",
  "roxmltree",
  "rustix",
  "serde",
@@ -1067,26 +1043,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
-]
-
-[[package]]
-name = "project-verification"
-version = "0.1.7"
-dependencies = [
- "evidence-collector",
- "hex",
- "jsonschema",
- "policy-contracts",
- "policy-core",
- "policy-report-adapters",
- "roxmltree",
- "rustix",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "thiserror",
 ]
 
 [[package]]

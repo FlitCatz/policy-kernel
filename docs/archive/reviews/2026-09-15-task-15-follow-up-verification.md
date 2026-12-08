@@ -47,7 +47,7 @@ No user global agent framework/plugin/skill installation was removed.
   Node 22.19.0, npm 10.9.4 and `web/`. It needs neither Vite nor Vitest.
   Parser identity, accepted producer interval and actual version are separate.
   The supported combinations and exclusions are in
-  [tool selection](../../integrations/tool-selection.md).
+  [tool selection](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/tool-selection.md).
 - Policy schema 2 declares required knowledge kind/source and applicability.
   Missing, wrong-kind/source, head/source-set mismatch and insufficient trust
   fail distinctly. Old policies with no declaration still permit empty knowledge;

@@ -1,29 +1,5 @@
 # policy-kernel
 
-Core 평가를 통과하려면 adequacy 정책이 필요하다. 빈 정책은
-`PK-ADEQ-POLICY-EMPTY` 사유를 내며, 소비자 profile schema 3/4는 실행 전에
-거부한다. Negative ID는 `changed_behavior_ids`에도 포함하고 실행된 test ID에
-매핑해야 한다. Frozen profile의 파싱은 유지하지만 빈 placeholder로 준비 완료를
-입증할 수 없다. [Adequacy 계약과 호환성 변경](docs/integrations/adequacy.md)을 참조한다.
-
-[npm workspace 공유 lock 확장](docs/integrations/npm-workspaces.md)은 schema 4 /
-selection 3의 단일 root graph에 명시적 member를 추가합니다. Root audit 한 번으로
-root와 member를 감사하며 member별 lock은 만들지 않습니다. Node 26.12.0/npm 11.20.0
-네이티브 fixture 결과는 **로컬 범위 충족(local scope satisfied)** 이며 TJERP 도입 완료나
-Trusted 증거가 아닙니다. [현재 상태](docs/status.md)를 참고하세요.
-
-Root npm override는 graph의 `workspace.overrides`와 `package.json.overrides`에 동일한 검토된
-객체를 선언하여 사용합니다. 정확한 stable 버전과 package scope 한 단계만
-지원하며 contract 대상, member override, 적용되지 않는 규칙과 lock 불일치는
-거부합니다. 고정 toolchain의 네이티브 fixture는 취약/수정 override 버전을 단일
-root audit으로 검증합니다. [제한과 검증 명령](docs/integrations/npm-workspaces.md#reviewed-root-overrides)을 참고하세요.
-
-서드파티 `bundleDependencies`는 lock의 부모 package에 HTTPS npm registry tarball과
-sha512 integrity가 있어야 허용합니다. Audit configuration은 각 항목을
-`bundled, not individually audited`로 기록하며, 호스트에 설치되지 않은 optional
-플랫폼 부모도 포함합니다. Root/member bundle은 계속 거부합니다.
-[Bundle 계약](docs/integrations/npm-workspaces.md#third-party-bundled-dependencies)을 참고하세요.
-
 증거(evidence)를 릴리스 정책과 대조해 결정하는 결정론적 Rust 구성 요소 모음입니다.
 이 커널은 에이전트 실행 환경이나 모델 제공자에 의존하지 않습니다. 타입이 정해진 입력을
 평가해 타입이 정해진 결정을 만들고, 인증과 릴리스 권한은 명시적인 통합 경계에서만
@@ -36,8 +12,8 @@ sha512 integrity가 있어야 허용합니다. Audit configuration은 각 항목
 - 버전이 관리되는 정책·증거·신원·결정 계약과 JSON Schema
 - `policy-core`의 결정론적 병합 전·병합 후 정책 평가
 - 로컬 자문용 CLI와 GitHub Actions 권한 평가 경계인 `policy-ci`
-- 제한된 증거 수집, 프로젝트 프로필 검증, 보고서 정규화, 트랜잭션 bootstrap 설치기
-- React/TypeScript, .NET, 풀스택 소비 프로젝트를 위한 Rust 기반 인수 검증 fixture
+- 제한된 증거 수집과 공용 TRX·Vitest·Playwright 리포트 리더
+- 프로젝트가 실행한 검사를 가져와 승인된 범위를 평가하는 Native Contracts v1
 
 `ReadyToMerge`는 제공된 증거에 대한 평가 결과일 뿐, 배포 권한이 아닙니다. 릴리스에는
 인증된 CI 관측값, 정확히 같은 HEAD의 필수 검사, 보호 브랜치 병합 증거, 소유자 승인이
@@ -46,49 +22,22 @@ sha512 integrity가 있어야 허용합니다. Audit configuration은 각 항목
 
 ## 현재 상태와 범위
 
-[범위 결정(Task 18)](docs/tasks/task-18/README.md)은 제품을 결정론적
-evidence·scope·release 판정으로 좁힙니다. 새로운 exact native 도구 조합과
-bootstrap preset 추가는 중단했습니다. [Native 계약](docs/integrations/native-contracts-v1.md)은
-v1 타입, adapter 측 원본·subject importer와 kernel 소유 로컬 scope verifier를 제공합니다. 기존 profile·CLI 경로·bootstrap 복구와 필수 환경 검사는
-유지하고, TJERP 실행은 변경하지 않습니다.
+[Task 18 범위 결정](docs/tasks/task-18/README.md)은 커널의 역할을 증거·검증 범위·릴리스의
+결정론적 판정으로 정합니다. [폐기 ADR](docs/archive/specs/2026-12-08-managed-verification-retirement-adr.md)은 관리형 실행기, bootstrap
+프로필과 설치기, Jest 리포트 리더의 호환성 동결을 해제합니다. 소비 프로젝트는 자체 검사를
+실행하고 [Native Contracts v1](docs/integrations/native-contracts-v1.md)으로 결과를 제출할 수 있습니다.
 
 독립형 [debt ratchet v1](docs/integrations/debt-ratchet-v1.md)은 승인된 기준선과
 제안된 허용량을 실제 관측 개수와 비교하여 증가와 문맥 교체를 거부합니다.
 언어 분석은 생산자가 담당하며, 이 판정은 실행 신뢰를 부여하거나 scope·merge
 gate를 충족하지 않습니다.
 
-계획 PR 8로 stage 1 구현을 완료했습니다. TJERP main `3c62b9e`의
-`tools/policy-adoption`이 harness를 소유하며 공개 HTTPS로 policy-kernel
-`4df10fa`를 고정합니다. 이 저장소의 제품 module·example·catalog 시험은 제거했고,
-고정된 실행 경로는 영향을 받지 않습니다. [소유권 안내](docs/integrations/tjerp-adoption.md)에서
-도입 기록을 확인할 수 있습니다. 합성 [split-consumer fixture](examples/split-consumer/README.md)는
-report·audit·version 회귀 검증을 유지합니다.
-`cargo test --locked --offline -p policy-acceptance --test native_split_consumer`는
-staging을 검증하며 native 실행은 명시적으로 선택해야 합니다. 증거는 로컬 advisory이며
-stage 1 구현 완료가 promotion이나 protected merge를 의미하지 않습니다.
-Frontend는 Vite 6.4.5 / Vitest 4.1.12와 source-map-js 1.2.2를 고정합니다.
-Split-consumer lock 갱신 내용은
-[감사 기록](docs/integrations/native-fixture-audit.md#split-consumer-follow-up)에 정리했습니다.
+제품별 검사를 소비 프로젝트로 옮긴 내역은 [harness 소유권 기록](docs/integrations/tjerp-adoption.md)에
+있습니다. [SvelteKit 예제](examples/svelte-kit/README.md)는 네이티브 결과 가져오기와 검증을 실행합니다.
 
-네이티브 프리셋 acceptance는 Vite 7.3.7 / Vitest 4.1.12를 고정한 bootstrap 1.1.1을 선택하며,
-1.1.0 asset의 바이트는 그대로 유지합니다. Fixture는 영향을 받는 의존성 경로에만
-minimatch 11.0.10 override를 적용합니다. 관리 Jest runner·CI 보증은
-종료했으며 Rust JSON reader와 wire enum은 호환용으로 유지합니다. 동결 bootstrap
-바이트와 receipt 복구·제거를 보존하며 schema는 바꾸지 않습니다.
-[현재 상태](docs/status.md#jest-transition-managed-execution-ended)를 참고하세요.
-
-[대체 Vitest fixture](examples/react-vitest/project-profile.json)는 Node 22.19.0/npm 10.9.4,
-`web/` 아래 React SSR, 실제 skip 및 중첩 `omit=dev` 감사 회귀를 추가합니다.
-일반 프로필 시험은 Vitest로 옮기며 프로필만 남긴 Jest corpus로 호환성을 검사합니다.
-Vitest JSON에는 retry 이력이 없으므로 `retry: 0` 설정만으로 Jest의 재시도 뒤 성공 거절과
-동등한 보장을 제공하지 않습니다.
-[실행 명령과 한계](docs/integrations/acceptance.md#alternate-vitest-transition)를 참고하세요.
-
-이 워크스페이스에는 Task 1–14의 구성요소가 구현되어 있습니다. 근거와 남은 구현·통합·운영 조건은
+근거와 남은 구현·통합·운영 조건은
 [현재 상태](docs/status.md)와 [Task 색인](docs/tasks/README.md)에서 확인할 수 있습니다.
-[Task 15](docs/tasks/task-15/README.md)는 호환 도구·버전 선택, 실행 독립성,
-의존성·knowledge 증거의 누락 및 인증된 소비 프로젝트 통합을 추적합니다.
-완료된 수정과 남은 작업은 해당 Task 랜딩 페이지와 현재 상태 문서에서 확인하세요.
+[Task 15](docs/tasks/task-15/README.md)는 이전 구현과 검증, 남은 운영 조건을 기록합니다.
 15.10까지의 로컬 구현·검증은 완료했습니다. 게시된 후보 `751fa76`은 실제 GitHub에서
 Release 검증, Rust 1.85/1.95 × Ubuntu/macOS 매트릭스와 네 가지 네이티브 소비 조합을
 통과했습니다. 근거는 [원격 실행 기록](docs/archive/reviews/2026-09-16-task-15-hosted-verification.md)에
@@ -111,7 +60,7 @@ Release 검증, Rust 1.85/1.95 × Ubuntu/macOS 매트릭스와 네 가지 네이
 사유 없이 준비 상태를 보류한 gate가 준비 상태를 유지할 수 없습니다. controller 서명 바이트는
 명시적 canonical JSON에서 만듭니다. 이 기록은 로컬 검증만 담고 있으며 원격 결과나 프로모션을
 주장하지 않습니다. 후속 [미검토 영역 리뷰](docs/archive/reviews/2026-09-30-remaining-area-review.md)는
-bootstrap이 설치하는 파일이 umask를 따르도록 하고 엄격 mutation 검사 범위를 센서 판정까지 넓혔으며,
+엄격 mutation 검사 범위를 센서 판정까지 넓혔으며,
 이 역시 로컬 검증만 기록합니다. [설계 결정 변경](docs/archive/reviews/2026-09-30-design-decisions.md)은
 configuration 바인딩이 checkout 위치에 좌우되지 않게 하고, authoritative 판정에서 execution·adequacy
 증거의 head 바인딩을 요구하며, merge 보호 여부를 GitHub 브랜치 관측과 대조하고, 경로 glob의 `*`가
@@ -122,46 +71,19 @@ ASCII 영숫자와 `.`, `_`, `-`, `/`, 한 경로 단계의 `*`, 단계 전체�
 그 밖의 문법은 fail-closed로 거부합니다. `src/*.jsx?` 대신 `src/*.js`와 `src/*.jsx`를
 별도 항목으로 사용해야 하며, 부정 패턴과 순서에 따른 제외는 지원하지 않습니다.
 
-프로젝트는 Rust 우선 정책을 따릅니다. 저장소의 실행 로직, CLI, 검증 도구, 보고서 변환,
-bootstrap 설치기, 테스트는 Rust로 작성합니다. JavaScript/TypeScript, Svelte, C#은 `examples/`
-아래에서 승인된 네이티브 소비 프로젝트 fixture 및 선언형 도구 설정에만 사용합니다.
+저장소의 실행 로직, CLI, 검증 도구, 리포트 변환과 테스트는 Rust로 작성합니다.
+Svelte와 TypeScript는 `examples/`의 승인된 소비 프로젝트 예제와 선언형 도구 설정에 사용합니다.
 
 ## 요구 사항
-
-Schema 3 소비자는 검토한 NuGet 프로젝트에
-[P2 생성 파일 계약](docs/integrations/consumer-schema3.md#compiler-generated-files-p2)을
-명시적으로 적용할 수 있습니다. `EmitCompilerGeneratedFiles=true`와 프로젝트 기준
-`obj/generated` 조합만 허용하며 명령, 상속 및 symlink를 검사합니다. 로컬 검증은
-advisory이며 증거를 Trusted로 승격하지 않습니다.
-
-프런트엔드 프로젝트는 [프로젝트 소유 도구 버전](docs/integrations/tool-selection.md#project-owned-frontend-versions-schema-4) 경로를 선택할 수 있습니다. 프로필 schema 4 / selection schema 3은 버전 수용 규칙과 Vitest·Playwright·process·npm 감사 및 호환 전용 Jest 계약을 분리합니다. 설치 버전 선택은 선택 사항이지만 실제 도구 관측과 선언한 runtime·lock 검사는 필수입니다. `migrate-profile FILE --target-schema 4`는 원본을 바꾸지 않고 후보를 출력합니다. 사용자 프로필 전용 bootstrap 1.3.0은 `frontend` 또는 `react-typescript` 이름의 이 프로필을 받고 네이티브 파일을 사용자 소유로 둡니다. [native 적합성 안내](docs/integrations/acceptance.md#project-owned-frontend-conformance)에는 소비자 후보 입력과 원본 보고서 보존 절차가 있습니다. 검증 범위와 특정 커밋의 hosted 실행 결과는 [Task 17](docs/tasks/task-17/README.md)에 기록하며, 운영 승격은 별도입니다.
-
-네이티브 적합성 검사는 schema 2 Vitest 프로필을 schema 4로 변환한 뒤 record 수용 규칙과
-provisioning 없는 설정으로 실행하며, 모든 센서의 통과를 요구합니다.
-
-Svelte·SvelteKit 프로젝트용 preset은 없습니다. [Svelte 도입 안내](docs/integrations/svelte.md)는
-native 계약 또는 프로젝트 소유 schema 4 프로필이라는 두 지원 경로를 설명하며,
-[예제 소비 프로젝트](examples/svelte-kit/README.md)가 두 경로를 모두 실행합니다.
-
-호환성 실행기의 [schema 3 소비 프로필](docs/integrations/consumer-schema3.md)은 선택된
-.NET 11 RC1/VSTest 17.14.1 및 Playwright 1.63.0 조합, 프레임워크 설정 상속,
-통합 테스트 프로젝트를 지원합니다. Schema 3에는 사용자 프로필 전용 bootstrap
-1.2.0을 사용하며 기존 1.1.0 프리셋은 유지합니다. 로컬 검증 근거와 남은 적용 조건은
-[Task 16](docs/tasks/task-16/README.md)에 기록합니다.
 
 - 소스 빌드에는 Rust **1.85.0** 이상을 요구합니다.
   [rust-toolchain.toml](rust-toolchain.toml)은 재현 가능한 개발 및 릴리스 검증의
   기본값으로 `rustfmt`, `clippy`를 포함한 **1.95.0**을 유지합니다. 자세한 내용은
   [Rust 및 의존성 호환성](docs/integrations/rust-compatibility.md)을 참고하세요.
-- 검증한 `policy-cli`, collector, project-verification, bootstrap 바이너리
-  실행 경로에는 Rust나 에이전트 프레임워크 설치가 필요하지 않습니다.
+- 검증한 `policy-cli`와 `evidence-collector`는 Rust나 에이전트 프레임워크 설치 없이 실행할 수 있습니다.
   호환 OS·시스템 런타임과 호출자가 선택한 외부 도구는 필요합니다.
   `xtask check-residue` 같은 저장소 검증 명령은 Cargo와 선택된 Rust 도구가 필요합니다.
 - CI 어댑터와 소비 프로젝트 인수 검증에 필요한 Git
-- 네이티브 도구는 채택된 [선택 계약](docs/integrations/tool-selection.md)을 따릅니다.
-  내장 프로필의 설치 선택은 Node 22.18.0 / npm 10.9.3 및 .NET SDK 9.0.304이며,
-  추가 React/Vitest SSR 소비 조합은 Node 22.19.0 / npm 10.9.4를 선택합니다.
-  요청 호환 범위, 정확한 설치 선택, 실제 관측 버전은 각각 기록합니다.
 - 인증 컨트롤러와 암호 검증 테스트에는 OpenSSL이 필요합니다. 소유자가 관리할 신뢰 기준은
   [컨트롤러 참조 구현](action/controller.md)을 참고하세요.
 
@@ -269,12 +191,10 @@ CI는 `source.bindings`를 사용합니다.
 | `policy-ci` | 권한 있는 GitHub Actions 평가 및 전용 검사 게시 |
 | `evidence-collector` | 명시된 argv 실행을 제한하고 아티팩트 digest를 수집 |
 | `github-adapter` | 자문 gate와 CI 통합에 사용하는 GitHub 관측 및 프로세스 어댑터 |
-| `project-verification` | 프로젝트 프로필 검증·준비·실행·보고서 정규화 |
 | `policy-native-importer` | Unix adapter 라이브러리와 명령: 원본·subject 검증, 공용 parser 재계산과 실패 자료 보존; scope 판정 없음 |
 | `policy-sshsig` | controller와 gate가 함께 쓰는 등록된 하드웨어 키 및 SSH 서명 검증 규칙 |
-| `policy-report-adapters` | 공용 TRX·Vitest·Jest·Playwright reader; `project_verification::reports`에서 재노출 |
-| `policy-bootstrap` | 프로필의 트랜잭션 설치·복구·제거 |
-| `policy-acceptance` | 네이티브 소비 프로젝트 fixture를 stage하고 실행하는 Rust harness |
+| `policy-report-adapters` | 공용 TRX·Vitest·Playwright 리포트 리더 |
+| `policy-acceptance` | SvelteKit 네이티브 인수 검증의 fixture 준비 및 실행 출처 기록 |
 | `xtask` | 스키마 생성 및 저장소·릴리스 검증 명령 |
 
 ## 스키마와 저장소 검증
@@ -310,53 +230,6 @@ workflow-source를 포함합니다.
 `xtask rollback-drill`은 호출자가 제공한 정규화 snapshot만 비교합니다. GitHub를 조회하거나
 변경하지 않습니다. 필수 인수와 실제 롤백 절차는
 [프로모션 및 롤백](docs/promotion.md)에 설명되어 있습니다.
-
-## 프로젝트 검증과 bootstrap
-
-`project-verification`은 채택된 프로젝트 프로필과 검증된 소스 인벤토리로부터 로컬 관측값을
-만듭니다. React/TypeScript, .NET, 풀스택 자산과 사용자 프로필을 지원하며 Vitest JSON,
-호환 전용 Jest JSON, Playwright JSON, VSTest TRX 보고서를 정규화합니다. 이 결과는 로컬 자문용입니다. 권한 있는 결정을 뒷받침하려면
-소비 프로젝트가 신뢰할 수 있는 CI 경로에 결과를 바인딩해야 합니다.
-
-스키마 2의 의존성 감사는 선택한 그래프를 각각 검사합니다. npm 설치와 감사는
-dev·optional·peer 의존성을 명시적으로 포함하여 npm 설정으로 누락되지 않도록 합니다.
-네이티브 인수검증은 Vitest·TRX·Playwright 프로세스가 성공해도 빈 보고서나 누락된
-보고서를 거부하고, 수정 후 새 head 검증과 이전 head 결과 거부를 확인합니다.
-
-```console
-cargo run --locked -p project-verification -- validate-profile bootstrap/templates/1.1.1/profiles/fullstack/profile.json
-cargo run --locked -p project-verification -- schema
-cargo run --locked -p project-verification -- prepare --input request.json
-cargo run --locked -p project-verification -- run --input request.json
-```
-
-저장소 루트의 `profiles/fullstack/profile.json`은 센서 14개인 1.0.0 과거
-자산으로 유지됩니다. 동결된 릴리스 1.0.2에는 `shared:dependencies`를 포함한
-필수 센서 15개가 있습니다. 현재 프리셋 1.1.1은 프로필 schema 2를 사용하며 Unit·Integration
-NuGet 감사를 각각 추가해 필수 센서가 17개입니다. Bootstrap 설치
-후에는 선택된 `.policy/project-profile.json`을 검증하세요. 과거 자산과
-현재 자산의 구분은 [프로필 자산 안내](profiles/README.md)를 참고하세요.
-
-`policy-bootstrap`은 검토된 선택 설정을 기존 소비 프로젝트 디렉터리에 설치합니다. 적용 전
-계획을 검사하고 저장하세요. `apply`는 파일을 변경하기 전에 계획을 다시 검증합니다.
-
-```console
-cargo run --locked -p policy-bootstrap -- inspect --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api
-cargo run --locked -p policy-bootstrap -- plan --target /absolute/project --profile fullstack --release 1.1.1 --component frontend=apps/web --component backend=apps/api > /absolute/bootstrap-plan.json
-cargo run --locked -p policy-bootstrap -- apply --plan /absolute/bootstrap-plan.json
-```
-
-`policy-acceptance`는 새 출력 디렉터리를 사용해야 합니다. `--provision`은 stage된 fixture에서
-잠긴 의존성을 복원하고 브라우저를 준비하도록 허용합니다.
-
-```console
-cargo run --locked -p policy-acceptance -- run --profile fullstack --output /private/tmp/policy-acceptance-fullstack --provision
-```
-
-프로젝트에 이 도구를 적용하기 전 [프로젝트 검증](docs/integrations/project-verification.md),
-[bootstrap](docs/integrations/bootstrap.md), [보고서 형식](docs/integrations/report-formats.md),
-[소비 프로젝트 인수 검증](docs/integrations/acceptance.md)을 읽어 보세요. Svelte는
-[Svelte 도입 안내](docs/integrations/svelte.md)부터 보세요.
 
 ## 로컬 코드 그래프
 

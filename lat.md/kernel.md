@@ -6,13 +6,12 @@ Maps each authorization rule to the Rust symbol that enforces it. Rules are spec
 
 ## Scope boundary
 
-The kernel owns deterministic evidence, scope and release decisions. Native types, importer and local scope verifier exist. TJERP owns its harness; adapter separation remains planned. Compatibility and required environment checks remain.
+The kernel owns deterministic evidence, scope and release decisions. Consumer projects run their checks, and the importer and verifier check the resulting evidence against approved scope.
 
 [Task 18](../docs/tasks/task-18/README.md) links the accepted ADR and stage-1
-sequence. New exact native combinations and bootstrap presets stop. Typed
-verification stays in the kernel; raw parsing/execution belongs to the planned
-adapter product and TJERP composition to its consumer. [[native-contracts]] records
-the contracts, adapter importer and kernel verifier; [[status]] summarizes the current-status authority.
+sequence. The [retirement ADR](../docs/archive/specs/2026-12-08-managed-verification-retirement-adr.md)
+records the end of managed execution and Jest compatibility. [[native-contracts]]
+anchors the contracts, importer and verifier. [[status]] summarizes current status.
 
 Local scope [[crates/policy-native-verifier/src/lib.rs#evaluate_scope]] enforces
 approved bindings and delegates sensor/adequacy decisions to core. Assembly
@@ -85,12 +84,12 @@ authoritative v3 inputs without risk cannot publish a decision or issue a receip
 
 Empty policies cannot pass. Negative cases need required changed-behavior IDs and mappings to executed tests; duplicate or blank IDs cannot establish coverage.
 
-Core [[crates/policy-core/src/sensors.rs#evaluate_adequacy]] and [[crates/policy-core/src/sensors.rs#validate_mappings]]; consumer validation [[crates/project-verification/src/profile.rs#ProjectProfile#validate]].
+Core [[crates/policy-core/src/sensors.rs#evaluate_adequacy]] and [[crates/policy-core/src/sensors.rs#validate_mappings]].
 The [adequacy contract](../docs/integrations/adequacy.md) records preserved legacy parsing and changed readiness. Direct-call regressions are in [[crates/policy-core/tests/sensors.rs#empty_policy_is_explained_non_pass_even_with_positive_counts]] and [[crates/policy-core/tests/sensors.rs#missing_or_malformed_adequacy_ids_never_pass_direct_core_calls]].
 
 ## Report adapters
 
-The shared report-adapter crate owns strict TRX, Vitest, compatibility-only Jest and Playwright parsing. The compatibility runner re-exports the same types; parsing alone supplies no authentication or release authority.
+The shared report-adapter crate parses TRX, Vitest and Playwright reports. The verified result remains local evidence pending authentication at the appropriate boundary.
 
 Entry [[crates/policy-report-adapters/src/reports.rs#parse_report]] rejects skips;
 bounds and the native skip-preserving mode [[crates/policy-report-adapters/src/reports.rs#parse_report_with_skips]];
@@ -109,9 +108,7 @@ and [[crates/policy-report-adapters/tests/reports.rs#trx_keeps_other_run_diagnos
 [[crates/policy-report-adapters/tests/reports.rs#trx_reads_xunit_reports_from_dotnet_10_and_11_ga]]
 checks real VSTest logger captures from both GA SDKs against the existing parser.
 Fixed pre-extraction bytes are checked by
-[[crates/policy-report-adapters/tests/corpus.rs#corpus_serialization_matches_pre_extraction_bytes]];
-legacy API compatibility by
-[[crates/project-verification/tests/report_compatibility.rs#legacy_module_reexports_identical_types_and_corpus_outputs]].
+[[crates/policy-report-adapters/tests/corpus.rs#corpus_serialization_matches_pre_extraction_bytes]].
 See [report formats](../docs/integrations/report-formats.md) for the parser contract.
 
 ## Review consensus and waivers
@@ -296,82 +293,6 @@ fixture uses real commands for [[native-contracts#Local attester]], controller
 and CI, with mocked GitHub. It checks ordinary readiness plus policy-defined
 CI-required paths using the issued attestation.
 
-## Project verification binding
-
-Project verification binds each sensor's configuration without the absolute checkout location, so a prepared profile binds identically on every runner.
-
-Configuration identity [[crates/project-verification/src/run.rs#configuration_digest]]; preflight [[crates/project-verification/src/run.rs#prepare]]; normalization [[crates/project-verification/src/run.rs#normalize_collection]].
-
-## Bootstrap installer
-
-Bootstrap publishes managed files transactionally with a private journal; new files follow the umask and replacements keep the replaced file's permissions.
-
-Planning [[bootstrap/src/plan.rs#plan]]; application [[bootstrap/src/transaction.rs#apply]] and [[bootstrap/src/transaction.rs#recover]]; publication [[bootstrap/src/fs.rs#Root#publish]].
-
-Preset 1.1.1 patches Vite/Vitest while retaining the exact earlier release assets.
-Receipt schema 2 and inventory reconstruction [[bootstrap/src/plan.rs#owned]]
-remain release-specific. Native staging [[acceptance/src/staging.rs#stage]]
-and runtime selection [[acceptance/src/staging.rs#builtin_profile]] use 1.1.1.
-Installer coverage [[bootstrap/tests/installer.rs#patched_release_installs_repeats_and_uninstalls_schema_two_presets]],
-[[bootstrap/tests/installer.rs#selected_release_upgrades_and_downgrades_all_frozen_releases]]
-and [[bootstrap/tests/installer.rs#patched_release_rejects_old_installed_pins_and_preserves_edited_managed_files]]
-checks pins, repeat installation, exact old receipt restoration and edit preservation.
-Custom install coverage [[bootstrap/tests/installer.rs#user_profile_is_bound_but_never_owned_and_removal_survives_source_edits]]
-also checks that uninstall instructions name the installed release.
-
-## Frontend family name
-
-Schema 4 / selection 3 with custom release 1.3.0 accepts `react-typescript` or the framework-neutral `frontend`. Earlier schemas and releases do not accept `frontend`.
-
-The rule spans [[crates/project-verification/src/profile.rs#ProjectProfile#validate]],
-[[crates/project-verification/src/selection.rs#Selection#validate]] and
-[[bootstrap/src/templates.rs#normalized]]. No preset, JSON Schema, release asset
-or receipt format changes; builds without this rule reject a `frontend` profile.
-Coverage [[crates/project-verification/tests/adapter_contracts.rs#schema_four_accepts_only_the_two_frontend_family_names]],
-[[bootstrap/tests/consumer.rs#schema_four_custom_bootstrap_preserves_user_owned_profile_and_receipt]],
-[[bootstrap/tests/consumer.rs#release_1_3_0_rejects_an_unknown_profile_name]] and
-[[bootstrap/tests/installer.rs#custom_receipts_cannot_claim_source_bytes_or_arbitrary_destinations]].
-
-## Npm workspace graph
-
-P1 binds explicit npm members to one root lock and audit. Manifest inventory, lock links and dependency presence must agree; local native verification does not establish adoption or trust.
-
-Contract [[crates/project-verification/src/npm_workspace.rs#validate_contract]];
-lock declarations [[crates/project-verification/src/npm_workspace.rs#validate_files]];
-filesystem inventory [[crates/project-verification/src/npm_workspace.rs#validate_layout]].
-Dependency inventory [[crates/project-verification/src/npm_workspace.rs#validate_dependency_inventory]].
-Bundle exclusions [[crates/project-verification/src/npm_workspace.rs#bundled_inventory]]
-require registry tarball/sha512 parents and consistent explicit child entries.
-[[crates/project-verification/src/npm_workspace.rs#BundledDependency]] records
-`bundled, not individually audited` in the bound audit configuration, retaining
-optional platform parents absent on the host. Root/member bundles stay forbidden.
-Regressions [[crates/project-verification/tests/npm_workspace.rs#bundles_reject_unpinned_parents_conflicts_and_undeclared_names]];
-native lock shape [[acceptance/tests/native_npm_workspace.rs#native_npm_bundled_platform_inventory]].
-Reviewed root overrides [[crates/project-verification/src/npm_workspace.rs#override_rules]]
-bind exact stable versions into the profile and reject member/contract targets.
-Logical lock ancestry [[crates/project-verification/src/npm_workspace.rs#validate_overrides]]
-checks hoisted/scoped targets and rejects dead rules and drift.
-Shared target declarations reachable outside the reviewed scope fail closed.
-Ancestor lookup [[crates/project-verification/src/npm_workspace.rs#resolve]] skips
-node_modules itself and resolves workspace links.
-The local regressions are in
-[[crates/project-verification/tests/npm_workspace.rs#root_workspace_binds_members_and_uses_one_audit]].
-Override regressions [[crates/project-verification/tests/npm_workspace.rs#overrides_reject_contract_targets_dead_rules_and_lock_drift]];
-native audit proof [[acceptance/tests/native_npm_workspace.rs#native_npm_overrides_audit_resolved_versions]].
-See [integration limits](../docs/integrations/npm-workspaces.md) and [[status]].
-
-## Compiler-generated output
-
-P2 binds the exact compiler-output property pair to reviewed NuGet projects and rejects inheritance, command overrides and output symlinks. Native success requires readable Mapperly source, not an empty directory.
-
-Opt-in and argv [[crates/project-verification/src/generated_files.rs#validate_contract]];
-exact XML [[crates/project-verification/src/generated_files.rs#validate_xml]];
-reference overrides [[crates/project-verification/src/generated_files.rs#validate_reference_overrides]];
-filesystem [[crates/project-verification/src/generated_files.rs#validate_layout]].
-Negative fixtures [[crates/project-verification/tests/generated_files.rs#rejects_paths_expansions_duplicates_conditions_and_inheritance]];
-native proof [[acceptance/tests/native_generated_files.rs#mapperly_files_are_generated_and_read_by_architecture_test]].
-See [contract and limits](../docs/integrations/consumer-schema3.md#compiler-generated-files-p2) and [[status]].
-
 ## Hardware signature rule
 
 One crate owns the registered-key and SSHSIG trust rule used by the controller and the advisory gate. Callers keep their namespace, statement and registry source.
@@ -406,41 +327,3 @@ Ordinary viable iterator mutations stay in the generated selection.
 Registered-key, local-key, registry and reconstructed-evidence return types also have no `Default`;
 their exact replacements reject valid local input. Controller source hashes and
 shifted repair spans bind these checks to the current implementation.
-
-## Split-consumer conformance
-
-The synthetic split-consumer fixture preserves report, audit and tool-version regressions. Product catalogs, parent requirements and split-scope assertions now belong to the consumer-owned harness described in [[tjerp]].
-
-Staging [[acceptance/tests/native_split_consumer.rs#schema_three_fixture_stages_without_preset_layout]]
-keeps the explicit layout contract. Opt-in native regression
-[[acceptance/tests/native_split_consumer.rs#native_split_consumer_reports_audits_and_rejection_paths]]
-checks real report failures, audits and stale bindings. See the
-[fixture guide](../examples/split-consumer/README.md) for execution limits.
-
-The frontend profile and manifest select Vite 6.4.5 / Vitest 4.1.12, with
-source-map-js 1.2.2 locked. Node 26.10.0/npm 10.9.3 selections remain unchanged.
-The [audit record](../docs/integrations/native-fixture-audit.md#split-consumer-follow-up)
-describes generation and verification separately.
-
-## Alternate frontend conformance
-
-Alternate native coverage uses Vitest for Node 22.19.0/npm 10.9.4, `web/` SSR, producer skip and nested dev-only audit rejection. Managed Jest execution and CI guarantees have ended; its reader remains compatible.
-
-The replacement [[acceptance/tests/native_vitest.rs#native_vitest_selected_paths_failures_corrections_and_prior_head_rejection]]
-asserts both exact runtime tokens before staging and reuses
-[[acceptance/tests/common/alternate.rs#nested_graph_audit]] and report/head checks.
-General profile tests use the Vitest fixture; compatibility decoding and migration
-remain in [[crates/project-verification/tests/report_compatibility.rs#legacy_jest_profile_keeps_wire_contracts_and_schema_four_migration]].
-The SSR producer tests use TypeScript. Compatibility checks isolate the schema-one
-Jest guard and the legacy capability ceiling from profile version requirements.
-Vitest JSON has no retry history: retry zero configuration is not success-after-retry rejection parity.
-See [native procedure](../docs/integrations/acceptance.md#alternate-vitest-transition).
-
-Managed Jest removal preserves [[acceptance/tests/native_project_versions.rs#native_project_versions]]
-with its npm10/npm12 Vitest/Playwright, audit and trust checks. Its final native
-phase executes [[acceptance/tests/native_project_versions.rs#migrated_vitest_profile]]:
-schema two upgraded to four, record acceptance, no provisioning and every sensor passing.
-Frozen bootstrap
-bytes and receipt recovery/uninstall are unchanged. The
-[support boundary](../docs/integrations/jest-transition.md) preserves generic
-profile execution and old wire contracts without a schema change.

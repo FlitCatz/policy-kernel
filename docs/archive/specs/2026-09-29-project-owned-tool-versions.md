@@ -17,16 +17,16 @@ policy-kernel은 초기부터 검사 증거 수집·판단에 연결할 예정�
 
 ## 확인한 현재 구조
 
-- [selection.rs](../../../crates/project-verification/src/selection.rs)의
+- [selection.rs](https://github.com/FlitCatz/policy-kernel/blob/dc8a0ffc43736d2cc17ec3f4600ca73df0c3b351/crates/project-verification/src/selection.rs)의
   `ToolSelection::validate_capabilities`에 실행기별 허용 버전 범위가 있다.
   Playwright는 `>=1.55.0, <1.56.0`, npm은 `>=10.9.3, <11.0.0`이다.
 - 같은 파일의 `VersionRule`은 `requirement`, `normalization`, `provision`을
   모두 요구한다. `validate_runtime_file`과 `ci_inputs`도 provision에 의존한다.
-- [consumer.rs](../../../crates/project-verification/src/consumer.rs)는
+- [consumer.rs](https://github.com/FlitCatz/policy-kernel/blob/dc8a0ffc43736d2cc17ec3f4600ca73df0c3b351/crates/project-verification/src/consumer.rs)는
   `Playwright163`, `Dotnet11Rc1` 및 VSTest 17.14.1에 대한 별도 계약을 가진다.
-- [run.rs](../../../crates/project-verification/src/run.rs)는 버전 사전 관측,
+- [run.rs](https://github.com/FlitCatz/policy-kernel/blob/dc8a0ffc43736d2cc17ec3f4600ca73df0c3b351/crates/project-verification/src/run.rs)는 버전 사전 관측,
   실제 수집 시 관측, 실행 파일 경로, 설정·보고서 digest를 결합한다.
-- [bootstrap 계획](../../../bootstrap/src/plan.rs)은 사용자 프로필의
+- [bootstrap 계획](https://github.com/FlitCatz/policy-kernel/blob/dc8a0ffc43736d2cc17ec3f4600ca73df0c3b351/bootstrap/src/plan.rs)은 사용자 프로필의
   스키마와 bootstrap release 조합을 제한한다.
 - npm 감사는 현재 정해진 argv와 프로세스 결과를 검사한다. 테스트 JSON을
   읽을 수 있다는 사실만으로 npm 감사 의미까지 검증할 수는 없다.

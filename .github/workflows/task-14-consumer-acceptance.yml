@@ -4,8 +4,6 @@ on:
     paths:
       - 'acceptance/**'
       - 'examples/**'
-      - 'bootstrap/**'
-      - 'crates/project-verification/**'
       - 'crates/policy-report-adapters/**'
       - 'crates/evidence-collector/**'
       - 'crates/policy-core/**'
@@ -25,130 +23,6 @@ on:
 permissions:
   contents: read
 jobs:
-  native:
-    name: Native ${{ matrix.profile }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [react-typescript, dotnet, fullstack]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Selected Rust build tools
-        run: rustup toolchain install 1.95.0 --profile minimal
-      - name: Derive runtime choices from the reviewed profile
-        id: selection
-        run: cargo run --locked -p project-verification -- ci-inputs 'bootstrap/templates/1.1.1/profiles/${{ matrix.profile }}/profile.json' --github-output "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: matrix.profile != 'dotnet'
-        with:
-          node-version: ${{ steps.selection.outputs.node_version }}
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: matrix.profile != 'react-typescript'
-        with:
-          dotnet-version: ${{ steps.selection.outputs.dotnet_version }}
-      - name: Provision the selected npm release
-        if: matrix.profile != 'dotnet'
-        run: |
-          cargo run --locked -p project-verification -- provision-npm 'bootstrap/templates/1.1.1/profiles/${{ matrix.profile }}/profile.json' --prefix '${{ runner.temp }}/selected-npm'
-          echo '${{ runner.temp }}/selected-npm/node_modules/.bin' >> "$GITHUB_PATH"
-      - name: Acceptance orchestration and trust regressions
-        run: cargo test --locked -p policy-acceptance -p policy-bootstrap -p project-verification -p policy-report-adapters -p policy-core
-      - name: Native baseline, isolated failures and corrected heads
-        run: cargo run --locked -p policy-acceptance -- run --profile '${{ matrix.profile }}' --output '${{ runner.temp }}/task14-${{ matrix.profile }}' --provision
-      - name: Retain observations, raw reports and provisioning logs
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: task14-${{ matrix.profile }}-${{ github.sha }}
-          include-hidden-files: true
-          if-no-files-found: warn
-          retention-days: 30
-          path: |
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/summary.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/case.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/request.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/result.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/observation.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/previous-head-rejection.json
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/reports/**
-            ${{ runner.temp }}/task14-${{ matrix.profile }}/**/*.log
-  alternate-vitest:
-    name: React SSR / Vitest / alternate Node and npm
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - run: rustup toolchain install 1.95.0 --profile minimal
-      - name: Derive alternate consumer choices
-        id: selection
-        run: cargo run --locked -p project-verification -- ci-inputs examples/react-vitest/project-profile.json --github-output "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ steps.selection.outputs.node_version }}
-      - name: Provision the selected npm release
-        run: |
-          cargo run --locked -p project-verification -- provision-npm examples/react-vitest/project-profile.json --prefix '${{ runner.temp }}/selected-npm'
-          echo '${{ runner.temp }}/selected-npm/node_modules/.bin' >> "$GITHUB_PATH"
-      - name: Native Vitest baseline and negative cases
-        env:
-          POLICY_VITEST_OUTPUT: ${{ runner.temp }}/alternate-vitest
-        run: cargo test --locked -p policy-acceptance --test native_vitest -- --ignored --nocapture
-      - name: Retain observations and native reports
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: alternate-vitest-${{ github.sha }}
-          include-hidden-files: true
-          retention-days: 30
-          path: |
-            ${{ runner.temp }}/alternate-vitest/summary.json
-            ${{ runner.temp }}/alternate-vitest/*/request.json
-            ${{ runner.temp }}/alternate-vitest/*/result.json
-            ${{ runner.temp }}/alternate-vitest/*/original-report.json
-            ${{ runner.temp }}/alternate-vitest/*.log
-            ${{ runner.temp }}/alternate-vitest/previous-head-rejection.json
-  project-owned-frontend:
-    name: Project-owned frontend versions
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - run: rustup toolchain install 1.95.0 --profile minimal
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 26.10.0
-      - name: Provision actual npm candidates
-        run: |
-          npm install --prefix '${{ runner.temp }}/project-npm10' npm@10.9.3 --ignore-scripts --no-audit --no-fund
-          npm install --prefix '${{ runner.temp }}/project-npm12' npm@12.1.0 --ignore-scripts --no-audit --no-fund
-          echo '${{ runner.temp }}/project-npm12/node_modules/.bin' >> "$GITHUB_PATH"
-      - name: Install the selected browser
-        run: npx --yes playwright@1.63.0 install --with-deps chromium
-      - name: Native project-owned version conformance
-        env:
-          POLICY_PROJECT_VERSIONS_OUTPUT: ${{ runner.temp }}/project-owned-versions
-          POLICY_PROJECT_VERSIONS_NPM10: ${{ runner.temp }}/project-npm10/node_modules/.bin/npm
-        run: cargo test --locked -p policy-acceptance --test native_project_versions -- --ignored --nocapture
-      - name: Retain requests, results, reports and audit observations
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: project-owned-versions-${{ github.sha }}
-          include-hidden-files: true
-          if-no-files-found: warn
-          retention-days: 30
-          path: ${{ runner.temp }}/project-owned-versions/
   svelte-consumer:
     name: SvelteKit consumer
     runs-on: ubuntu-24.04
@@ -164,11 +38,11 @@ jobs:
           node-version: 26.10.0
       - name: Install the selected browser
         run: npx --yes playwright@1.63.0 install --with-deps chromium
-      - name: Native SvelteKit conformance on both paths
+      - name: SvelteKit Native Contracts conformance
         env:
           POLICY_SVELTE_OUTPUT: ${{ runner.temp }}/svelte-consumer
         run: cargo test --locked -p policy-acceptance --test native_svelte -- --ignored --nocapture
-      - name: Retain requests, results, reports and imported records
+      - name: Retain native inputs, results, reports and imported records
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

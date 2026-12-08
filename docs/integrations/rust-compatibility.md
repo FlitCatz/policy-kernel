@@ -4,7 +4,7 @@ The workspace separates its supported lower bound from its reproducible default:
 
 | Selection | Meaning | Current evidence boundary |
 | --- | --- | --- |
-| Rust 1.85.0 | `workspace.package.rust-version`; inherited by all ten packages and the supported minimum for native Linux/macOS builds | Full local macOS ARM64 suite and hosted Ubuntu x86_64/macOS ARM64 suites on Task 15 candidate `751fa76` |
+| Rust 1.85.0 | `workspace.package.rust-version`; inherited by workspace packages and the supported minimum for native Linux/macOS builds | Full local macOS ARM64 suite and hosted Ubuntu x86_64/macOS ARM64 suites on Task 15 candidate `751fa76` |
 | Rust 1.95.0 | `rust-toolchain.toml` development and release-verification default, including `rustfmt` and `clippy` | Full local and hosted suites on the same platforms/candidate; remains the default for release checks |
 
 These observations do not certify every intermediate or newer Rust release. The
@@ -66,20 +66,12 @@ range match as compatibility evidence.
 
 ## Runtime independence and distribution
 
-Four process-environment-isolated binary tests exercise supported CLI paths with
-Rust tools and agent-framework tools absent from `PATH` and without user-global
-agent configuration. This demonstrates logical environment/configuration
-independence only. It is not an operating-system, process, or filesystem sandbox,
-and a caller-selected external executable, native project tool, credential, or
-report input must still be provisioned for the operation that requests it.
-This no-Rust-runtime observation covers `policy-cli`, `evidence-collector`,
-`project-verification`, and `policy-bootstrap` paths, not every workspace
-verification command. For example, an already-built `xtask check-residue`
-still invokes `cargo metadata` and `cargo tree` and requires their Rust tooling.
+Process-environment-isolated tests exercise `policy-cli` and
+`evidence-collector` with Rust and agent-framework tools absent from `PATH`
+and without user-global agent configuration. Callers supply any external tools,
+credentials and reports their operation requires. Repository tools such as
+`xtask check-residue` invoke Cargo and require its Rust tooling.
 No agent orchestration framework is a Cargo dependency, build/install hook, or
 required CI step in the supported product paths.
 
-Task 15 does not create a new downloadable release or prebuilt binary
-distribution. Consumers still build the locked Rust workspace or provide an
-already-built trusted binary through their controlled release process. Later
-Task 15 work remains separate from this compatibility baseline.
+See [pinned releases](native-contracts-v1.md#pinned-binary-releases) for binary distribution.

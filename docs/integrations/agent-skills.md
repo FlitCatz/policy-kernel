@@ -12,8 +12,8 @@ not embed a reviewer, select a provider or model, manage login, retry, compare
 failure signatures, own repair budgets, choose debugger escalation, or treat
 model prose as provenance.
 
-The policy CLI, collector, project verification, and bootstrap installer do not
-load or require user-global agent plugins, skill directories, planning state, or
+The policy CLI and collector do not require user-global agent plugins, skill
+directories, planning state, or
 agent configuration. Their absence does not prevent the supported CLI paths from
 starting. Caller-selected external tools are different: an executable named in
 `argv`, its credentials, and any report files required by that integration must
@@ -110,7 +110,7 @@ Store the record alongside its evidence; discarding it loses the data needed to
 audit these bindings.
 
 `ExecutionEvidence.head_sha` and `TestAdequacyEvidence.head_sha` carry the
-evaluated head. The collector and project verification fill them. They are
+evaluated head. The collector fills the execution binding. These fields are
 optional and omitted when absent, so legacy evidence keeps its exact serialized
 form and digests. When present, each must equal the manifest head
 (`PK-PROV-BINDING-MISMATCH`). Authoritative evaluation requires both on every

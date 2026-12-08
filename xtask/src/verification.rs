@@ -377,16 +377,13 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
     (
         "policy-acceptance",
         &[
-            "policy-bootstrap",
             "policy-cli",
             "policy-contracts",
             "policy-core",
             "policy-native-contracts",
             "policy-native-importer",
-            "project-verification",
         ],
     ),
-    ("policy-bootstrap", &["project-verification"]),
     (
         "policy-ci",
         &[
@@ -427,14 +424,11 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
     (
         "policy-native-importer",
         &[
-            "evidence-collector",
             "policy-cli",
             "policy-contracts",
-            "policy-core",
             "policy-native-contracts",
             "policy-native-verifier",
             "policy-report-adapters",
-            "project-verification",
         ],
     ),
     (
@@ -443,15 +437,6 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
     ),
     ("policy-report-adapters", &["policy-contracts"]),
     ("policy-sshsig", &["policy-contracts"]),
-    (
-        "project-verification",
-        &[
-            "evidence-collector",
-            "policy-contracts",
-            "policy-core",
-            "policy-report-adapters",
-        ],
-    ),
     ("xtask", &["policy-contracts"]),
 ];
 
@@ -564,7 +549,7 @@ pub fn residue(root: &Path) -> Result<()> {
     for path in sources {
         scan(&path)?;
     }
-    for package in ["bootstrap", "acceptance", "xtask"] {
+    for package in ["acceptance", "xtask"] {
         let path = root.join(package);
         scan_optional(&path.join("Cargo.toml"), false)?;
         scan_optional(&path.join("build.rs"), false)?;
@@ -584,9 +569,6 @@ pub fn residue(root: &Path) -> Result<()> {
     for path in [".github/workflows", ".cargo", "scripts", "build.rs"] {
         scan_optional(&root.join(path), true)?;
     }
-    // Templates can contain executable/configuration assets, but their prose
-    // and historical examples do not constitute a runtime dependency.
-    scan_optional(&root.join("bootstrap/templates"), true)?;
     let metadata = cargo_metadata(root)?;
     scan_cargo_targets(root, &metadata)?;
     let output = Command::new("cargo")
@@ -763,7 +745,7 @@ mod tests {
     #[test]
     fn new_and_reversed_workspace_edges_are_rejected() {
         for (source, target) in [
-            ("policy-cli", "project-verification"),
+            ("policy-core", "policy-report-adapters"),
             ("policy-contracts", "policy-core"),
             ("new-member", "policy-contracts"),
         ] {

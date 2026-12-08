@@ -15,23 +15,21 @@ kernel-owned `policy-native-verifier` core evidence assembly and advisory
 The kernel depends on contracts/core only; the adapter exports typed observations.
 Required sets, mappings, exclusions and command/config/parser bindings remain
 independent of observations. Trust stays local-untrusted, review unmet, with no
-ReadyToMerge path. Conformance covers failures and comparison with the existing
-project normalizer on the same report bytes.
+ReadyToMerge path. Native conformance covers passing and failing reports through
+import, verification and command evaluation.
 
 Plan PRs 6–7 transferred and adopted the TJERP-owned harness. Plan PR 8 completes
 stage 1 in implementation by removing the former product module, examples and
 catalog tests. TJERP main `3c62b9e` owns `tools/policy-adoption`, pinned over public
 HTTPS to PK `4df10fa`; that dependency and its approved binary hashes are unchanged.
 The [ownership pointer](../../integrations/tjerp-adoption.md) links the records.
-The generic [split-consumer fixture](../../../examples/split-consumer/README.md)
-retains report, audit and tool-version regression coverage. Stage 2 remains out
-of scope; implementation completion does not assert this PR has merged.
+The generic [split-consumer fixture](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/examples/split-consumer/README.md)
+retained report, audit and tool-version regressions after stage 1.
 The historical ADR retains its original planning context.
 
-New exact native combinations and bootstrap presets stop. Existing profile
-schemas 1–4, selection schemas 1–3, bootstrap releases and required environment
-checks remain supported within their current limits. TJERP is unchanged.
-Adapter maintenance/support and PR 14 compatibility end conditions remain open.
+The [retirement ADR](../../archive/specs/2026-12-08-managed-verification-retirement-adr.md) lifts the compatibility
+freeze for the unused managed paths and Jest reader. The project-owned native
+execution path remains available through Native Contracts v1.
 
 Follow [Current status](../../status.md) for implementation and evidence claims.
 The ADR's stage-1 sequence and common completion rules govern later work; this

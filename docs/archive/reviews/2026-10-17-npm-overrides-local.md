@@ -56,7 +56,7 @@ minimist; the exact three-rule TJERP set is covered by synthetic lock fixtures,
 not a real TJERP frontend installation. After integration TJERP P8 must raise
 its reviewed policy-kernel revision, declare the reviewed override map in its
 profile, and re-verify frontend `prepare` against its actual lock and install.
-See the [integration contract](../../integrations/npm-workspaces.md#reviewed-root-overrides)
+See the [integration contract](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/npm-workspaces.md#reviewed-root-overrides)
 and [current status](../../status.md).
 
 ## Repository verification

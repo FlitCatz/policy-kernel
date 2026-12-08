@@ -92,13 +92,13 @@ requirements. ProjectProfile is distinct from core SensorProfile v2.
 | Bootstrap presets | Existing `react-typescript`, `dotnet`, `fullstack` preset assets at 1.0.0, 1.0.1, 1.0.2 and 1.1.0 remain byte-preserved |
 | Bootstrap custom profiles | Release/schema pairs 1.1.0/2, 1.2.0/3 and 1.3.0/4 remain separate from presets; receipt/journal recovery depends on exact release bytes |
 
-The [profile](../../../crates/project-verification/src/profile.rs),
-[selection](../../../crates/project-verification/src/selection.rs) and
-[bootstrap templates](../../../bootstrap/src/templates.rs) implementations define
+The [profile](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/crates/project-verification/src/profile.rs),
+[selection](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/crates/project-verification/src/selection.rs) and
+[bootstrap templates](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/bootstrap/src/templates.rs) implementations define
 the accepted combinations. Existing detailed usage remains in
-[tool selection](../../integrations/tool-selection.md),
-[consumer schema 3](../../integrations/consumer-schema3.md),
-[bootstrap](../../integrations/bootstrap.md) and
+[tool selection](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/docs/integrations/tool-selection.md),
+[consumer schema 3](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/docs/integrations/consumer-schema3.md),
+[bootstrap](https://github.com/FlitCatz/policy-kernel/blob/2ff9907bb35bd929e4ad94fd19f38e3041c075ae/docs/integrations/bootstrap.md) and
 [report formats](../../integrations/report-formats.md).
 
 | Binary / entry point | Existing CLI paths to preserve |

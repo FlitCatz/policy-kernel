@@ -1,15 +1,11 @@
-//! SvelteKit consumer acceptance on both supported paths: the project-owned
-//! schema-4 profile and Native Contracts v1. Only the installer test runs by default.
-use policy_bootstrap::{apply, plan, Installation, Operation, Request, UserProfile};
-use policy_contracts::{
-    ArtifactDigest, ExecutionId, SensorId, SensorStatus, TrustClass, UtcTimestamp,
-};
-use policy_core::canonical_sha256;
+//! SvelteKit consumer acceptance through Native Contracts v1.
+#![cfg(unix)]
+
+use policy_contracts::{ArtifactDigest, ExecutionId, SensorId, UtcTimestamp};
 use policy_native_contracts::*;
 use policy_native_importer::{
     import_run, populate_claims, raw_digest, ExpectedIdentity, MappingSelection, ReportSelection,
 };
-use project_verification::{bytes_digest, parse_profile, RunRequest};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -19,8 +15,6 @@ use std::{
     process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
-
-const PROFILE: &str = "project-profile.json";
 
 fn example() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -73,7 +67,7 @@ fn source_files(root: &Path) -> Vec<ArtifactDigest> {
         .filter(|path| !path.is_empty())
         .map(|path| ArtifactDigest {
             path: path.into(),
-            digest: bytes_digest(&fs::read(root.join(path)).unwrap()),
+            digest: raw_digest(&fs::read(root.join(path)).unwrap()).sha256,
         })
         .collect();
     files.sort_by(|a, b| a.path.cmp(&b.path));
@@ -92,95 +86,6 @@ fn remove_generated(root: &Path) {
             fs::remove_dir_all(path).unwrap();
         }
     }
-}
-
-fn installation_request(root: &Path, operation: Operation) -> Request {
-    Request {
-        target: root.into(),
-        installation: Installation {
-            profile: String::new(),
-            release: "1.3.0".into(),
-            components: BTreeMap::new(),
-            user_profile: Some(UserProfile {
-                path: PROFILE.into(),
-                digest: String::new(),
-            }),
-        },
-        operation,
-    }
-}
-
-fn uninstall(root: &Path) {
-    let profile = fs::read(root.join(PROFILE)).unwrap();
-    let removal = plan(installation_request(root, Operation::Uninstall)).unwrap();
-    assert!(removal.conflicts.is_empty(), "{:?}", removal.conflicts);
-    apply(&removal).unwrap();
-    assert!(!root.join(".policy/USAGE.md").exists());
-    assert!(!root.join(".policy/bootstrap-manifest.json").exists());
-    assert_eq!(fs::read(root.join(PROFILE)).unwrap(), profile);
-    assert!(root.join("package.json").exists());
-}
-
-// @lat: [[native-contracts#Native contracts#SvelteKit consumer]]
-#[test]
-fn svelte_profile_installs_and_uninstalls_with_release_1_3_0() {
-    let output = tempfile::tempdir().unwrap();
-    let root = output.path().canonicalize().unwrap().join("consumer");
-    policy_acceptance::stage_profile(&example(), PROFILE, &root).unwrap();
-    let receipt: serde_json::Value =
-        serde_json::from_slice(&fs::read(root.join(".policy/bootstrap-manifest.json")).unwrap())
-            .unwrap();
-    assert_eq!(receipt["installation"]["release"], "1.3.0");
-    assert!(root.join(".policy/ci/verification.yml").exists());
-    assert!(!root.join(".policy/project-profile.json").exists());
-    uninstall(&root);
-}
-
-fn request(root: &Path) -> RunRequest {
-    let profile = parse_profile(&fs::read_to_string(root.join(PROFILE)).unwrap()).unwrap();
-    let files = source_files(root);
-    serde_json::from_value(json!({
-        "schema_version": 1,
-        "expected_profile_digest": canonical_sha256(&profile).unwrap(),
-        "profile": profile,
-        "root": root,
-        "repository": "acceptance/svelte-kit",
-        "head_sha": head(root),
-        "expected_source_digest": canonical_sha256(&files).unwrap(),
-        "source_files": files,
-        "provider": "local",
-        "model": "native-svelte",
-        "execution_id": format!("svelte-{}", head(root)),
-        "impact": {"kind": "unknown"},
-        "mappings": {"acceptance_criteria": [], "changed_behaviors": [], "negative_case_ids": []}
-    }))
-    .unwrap()
-}
-
-/// Runs the schema-4 profile and returns the sensors that did not pass.
-fn profile_run(root: &Path, evidence: &Path, label: &str) -> Vec<String> {
-    remove_generated(root);
-    let request = request(root);
-    write_json(&evidence.join(format!("{label}-request.json")), &request);
-    let result = project_verification::run(request).unwrap();
-    write_json(&evidence.join(format!("{label}-result.json")), &result);
-    for sensor in &result.sensors {
-        assert_eq!(sensor.evidence.trust, TrustClass::LocalUntrusted);
-        if sensor.configuration.sensor.report.is_some() {
-            assert!(
-                sensor.evidence.executed.is_some_and(|count| count > 0),
-                "{label}: {} {:?}",
-                sensor.evidence.sensor_id,
-                sensor.result.errors
-            );
-        }
-    }
-    result
-        .sensors
-        .iter()
-        .filter(|sensor| sensor.evidence.status != SensorStatus::Passed)
-        .map(|sensor| sensor.evidence.sensor_id.to_string())
-        .collect()
 }
 
 /// The consumer-owned check list for Native Contracts v1.
@@ -399,9 +304,10 @@ fn unsatisfied(requirements: &BTreeMap<String, ScopeStatus>) -> Vec<&str> {
         .collect()
 }
 
+// @lat: [[native-contracts#Native contracts#SvelteKit consumer]]
 #[test]
 #[ignore = "requires Node, npm, Chromium for Playwright, audit network and POLICY_SVELTE_OUTPUT"]
-fn native_svelte_consumer_on_both_paths() {
+fn native_svelte_consumer() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let output =
         PathBuf::from(std::env::var_os("POLICY_SVELTE_OUTPUT").expect("fresh output path"));
@@ -412,7 +318,7 @@ fn native_svelte_consumer_on_both_paths() {
         &policy_acceptance::harness::observe(workspace).unwrap(),
     );
     let root = output.join("consumer");
-    policy_acceptance::stage_profile(&example(), PROFILE, &root).unwrap();
+    policy_acceptance::stage_fixture(&example(), &root).unwrap();
     command(
         &root,
         &[
@@ -429,21 +335,10 @@ fn native_svelte_consumer_on_both_paths() {
     command(&root, &["git", "init", "--quiet"]);
     commit(&root, "baseline");
 
-    assert_eq!(profile_run(&root, &output, "profile"), Vec::<String>::new());
     assert_eq!(
         unsatisfied(&native_run(&root, &output, "native")),
         Vec::<&str>::new()
     );
-    let mut unaccepted = request(&root);
-    let selection = unaccepted.profile.selection.as_mut().unwrap();
-    for package in &mut selection.packages {
-        package.acceptance =
-            Some(serde_json::from_value(json!({"kind": "exact", "value": "0.0.0"})).unwrap());
-    }
-    unaccepted.expected_profile_digest = canonical_sha256(&unaccepted.profile).unwrap();
-    remove_generated(&root);
-    assert!(project_verification::run::prepare(&unaccepted).is_err());
-
     // A type error leaves the rendered page unchanged, so only type checking may fail.
     let page = root.join("src/routes/+page.svelte");
     let original_page = fs::read_to_string(&page).unwrap();
@@ -453,10 +348,6 @@ fn native_svelte_consumer_on_both_paths() {
     )
     .unwrap();
     commit(&root, "type error");
-    assert_eq!(
-        profile_run(&root, &output, "profile-type-error"),
-        ["frontend:check"]
-    );
     assert_eq!(
         unsatisfied(&native_run(&root, &output, "native-type-error")),
         ["types"]
@@ -473,10 +364,6 @@ fn native_svelte_consumer_on_both_paths() {
     .unwrap();
     commit(&root, "changed greeting");
     assert_eq!(
-        profile_run(&root, &output, "profile-greeting"),
-        ["frontend:unit", "frontend:e2e"]
-    );
-    assert_eq!(
         unsatisfied(&native_run(&root, &output, "native-greeting")),
         ["greeting-component", "greeting-page"]
     );
@@ -484,12 +371,7 @@ fn native_svelte_consumer_on_both_paths() {
     fs::write(&component, original_component).unwrap();
     commit(&root, "restored greeting");
     assert_eq!(
-        profile_run(&root, &output, "profile-restored"),
-        Vec::<String>::new()
-    );
-    assert_eq!(
         unsatisfied(&native_run(&root, &output, "native-restored")),
         Vec::<&str>::new()
     );
-    uninstall(&root);
 }

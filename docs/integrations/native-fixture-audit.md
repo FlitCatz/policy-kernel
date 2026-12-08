@@ -6,7 +6,7 @@ hosted outcomes belong to the exact-head PR checks, not a production promotion.
 
 This dated refresh record preserves its contemporaneous Jest audit failures.
 Managed Jest execution has since ended; see [the later removal record](#managed-jest-execution-removal)
-and [current status](../status.md#jest-transition-managed-execution-ended).
+and [current status](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/status.md#jest-transition-managed-execution-ended).
 
 ## Scope and remaining failure
 
@@ -192,7 +192,7 @@ POLICY_SPLIT_CONSUMER_OUTPUT=/absolute/fresh-split-consumer cargo test --locked 
 ```
 
 The native command requires the selected tools on PATH and DOTNET_ROOT set to
-the selected SDK installation, as in the [native procedure](consumer-schema3.md#native-verification).
+the selected SDK installation, as in the [native procedure](https://github.com/FlitCatz/policy-kernel/blob/fe73ff6584f64f72c92ee81ce8bd667c1c2e5946/docs/integrations/consumer-schema3.md#native-verification).
 
 The locked workspace suite, formatting, strict workspace/all-target Clippy,
 deterministic schema regeneration, xtask residue/public-API checks, cargo-deny

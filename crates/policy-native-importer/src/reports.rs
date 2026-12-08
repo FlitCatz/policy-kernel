@@ -10,7 +10,6 @@ type Result<T> = std::result::Result<T, String>;
 fn format(binding: &ParserBindingV1) -> Result<ReportFormat> {
     let format = match binding.id.as_str() {
         "vitest_json" => ReportFormat::VitestJson,
-        "jest_json" => ReportFormat::JestJson,
         "playwright_json" => ReportFormat::PlaywrightJson,
         "trx" => ReportFormat::Trx,
         _ => return Err("unsupported parser ID".into()),
@@ -107,7 +106,7 @@ pub(crate) fn recompute(
             for suite in array(&value, "testResults")? {
                 for test in array(suite, "assertionResults")? {
                     // These extensions cannot silently hide retries in Vitest's
-                    // assertion-only reporter. Jest is also checked by its parser.
+                    // assertion-only reporter.
                     for key in ["retryCount", "retries"] {
                         if test.get(key).is_some_and(|v| v.as_u64() != Some(0)) {
                             return Err("retry extension is nonzero or unsupported".into());
