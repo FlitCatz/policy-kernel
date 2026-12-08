@@ -435,6 +435,14 @@ const WORKSPACE_DEPENDENCIES: &[(&str, &[&str])] = &[
         "policy-native-verifier",
         &["policy-contracts", "policy-core", "policy-native-contracts"],
     ),
+    (
+        "policy-record",
+        &[
+            "policy-contracts",
+            "policy-native-contracts",
+            "policy-native-importer",
+        ],
+    ),
     ("policy-report-adapters", &["policy-contracts"]),
     ("policy-sshsig", &["policy-contracts"]),
     ("xtask", &["policy-contracts"]),

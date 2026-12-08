@@ -1,0 +1,41 @@
+{
+  "configuration_files": [
+    "examples/recorders/bun/package.json",
+    "examples/recorders/bun/bun.lock"
+  ],
+  "observations": [
+    {
+      "id": "install",
+      "command": {
+        "argv": [
+          "bun",
+          "install",
+          "--frozen-lockfile",
+          "--ignore-scripts"
+        ],
+        "cwd": "examples/recorders/bun"
+      }
+    },
+    {
+      "id": "audit",
+      "command": {
+        "argv": [
+          "bun",
+          "audit",
+          "--audit-level=low"
+        ],
+        "cwd": "examples/recorders/bun"
+      }
+    },
+    {
+      "id": "test",
+      "command": {
+        "argv": [
+          "bun",
+          "test"
+        ],
+        "cwd": "examples/recorders/bun"
+      }
+    }
+  ]
+}

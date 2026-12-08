@@ -168,6 +168,22 @@ preserves failed tests, parser failures and missing mappings as non-pass scope.
 The [consumer contract](../docs/integrations/native-contracts-v1.md#claim-preparation-from-raw-reports)
 defines selections and the one-report-per-observation rule.
 
+## Consumer-owned recorder
+
+The standalone recorder executes approved argv and writes raw artifacts and observations. Scope expectations come from committed project inputs before execution.
+
+[[crates/policy-record/src/inputs.rs#Inputs#prepare]] materializes an expected
+scope from the approved template and checkout.
+[[crates/policy-record/src/record.rs#run]] binds commands to that scope and
+captures raw reports. The observable run uses the existing [[native-contracts#Adapter importer]]
+with explicit report and mapping selections. Producer code depends on wire
+types and importer hashing. Kernel crates have no dependency on the recorder.
+
+[[crates/policy-record/tests/record.rs#importer_rejects_a_mixed_scope_with_a_missing_backend_report]]
+exercises a missing report with the existing importer.
+The [recorder guide](../docs/integrations/native-recorder.md) links the frontend,
+backend and mixed-scope starters.
+
 ## SvelteKit consumer
 
 A synthetic SvelteKit project runs its own checks and evaluates the recorded results through Native Contracts v1.

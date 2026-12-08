@@ -82,6 +82,7 @@ allow-list; the existing cargo-deny/advisory checks retain their own roles.
 | `policy-native-contracts` | `policy-contracts`, `policy-core` |
 | `policy-native-importer` | `policy-contracts`, `policy-native-contracts`, `policy-native-verifier`, `policy-report-adapters`; dev: `policy-cli` |
 | `policy-native-verifier` | `policy-contracts`, `policy-core`, `policy-native-contracts` |
+| `policy-record` | `policy-contracts`, `policy-native-contracts`, `policy-native-importer` |
 | `policy-report-adapters` | `policy-contracts` |
 | `policy-sshsig` | `policy-contracts` |
 | `xtask` | `policy-contracts` |

@@ -1,0 +1,101 @@
+{
+  "configuration_files": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "next.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ],
+  "observations": [
+    {
+      "id": "frontend-install",
+      "command": {
+        "argv": [
+          "npm",
+          "ci",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund",
+          "--include=dev"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "frontend-sync",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/next/dist/bin/next",
+          "typegen"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "frontend-typecheck",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/typescript/bin/tsc",
+          "--noEmit"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "frontend-build",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/next/dist/bin/next",
+          "build"
+        ],
+        "cwd": "."
+      }
+    },
+    {
+      "id": "frontend-unit",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/vitest/vitest.mjs",
+          "run",
+          "--retry=0",
+          "--reporter=json",
+          "--outputFile=.policy-reports/unit.json"
+        ],
+        "cwd": "."
+      },
+      "report": ".policy-reports/unit.json"
+    },
+    {
+      "id": "frontend-e2e",
+      "command": {
+        "argv": [
+          "node",
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          "--config=playwright.config.ts"
+        ],
+        "cwd": "."
+      },
+      "report": ".policy-reports/e2e.json"
+    },
+    {
+      "id": "frontend-audit",
+      "command": {
+        "argv": [
+          "npm",
+          "audit",
+          "--audit-level=low",
+          "--include=dev",
+          "--include=optional",
+          "--include=peer"
+        ],
+        "cwd": "."
+      }
+    }
+  ]
+}

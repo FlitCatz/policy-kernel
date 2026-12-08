@@ -1,0 +1,42 @@
+{
+  "configuration_files": [
+    "examples/recorders/pnpm/package.json",
+    "examples/recorders/pnpm/pnpm-lock.yaml"
+  ],
+  "observations": [
+    {
+      "id": "install",
+      "command": {
+        "argv": [
+          "pnpm",
+          "install",
+          "--frozen-lockfile",
+          "--ignore-scripts"
+        ],
+        "cwd": "examples/recorders/pnpm"
+      }
+    },
+    {
+      "id": "audit",
+      "command": {
+        "argv": [
+          "pnpm",
+          "audit",
+          "--audit-level",
+          "low"
+        ],
+        "cwd": "examples/recorders/pnpm"
+      }
+    },
+    {
+      "id": "test",
+      "command": {
+        "argv": [
+          "pnpm",
+          "test"
+        ],
+        "cwd": "examples/recorders/pnpm"
+      }
+    }
+  ]
+}
