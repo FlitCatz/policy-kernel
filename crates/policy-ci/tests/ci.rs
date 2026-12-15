@@ -55,7 +55,7 @@ mod integration {
     use std::{
         fs,
         os::unix::fs::PermissionsExt,
-        path::PathBuf,
+        path::{Path, PathBuf},
         sync::{
             atomic::{AtomicU64, Ordering},
             OnceLock,
@@ -89,8 +89,8 @@ mod integration {
         }
     }
 
-    // Compile the Rust-only process fixture once, using the dependencies Cargo
-    // built for this integration test. It is not a production binary target.
+    // Compile the Rust-only process fixture once, using dependency builds Cargo
+    // left for this package. It is not a production binary target.
     fn fake_gh() -> &'static PathBuf {
         static EXE: OnceLock<PathBuf> = OnceLock::new();
         EXE.get_or_init(|| compile_process_fixture("fake_gh", &["serde_json", "policy_contracts"]))
@@ -102,33 +102,21 @@ mod integration {
             .parent()
             .unwrap()
             .to_path_buf();
-        let artifact = |name: &str| {
-            let mut paths: Vec<_> = fs::read_dir(&deps)
-                .unwrap()
-                .map(|e| e.unwrap().path())
-                .filter(|p| {
-                    p.file_name()
-                        .unwrap()
-                        .to_string_lossy()
-                        .starts_with(&format!("lib{name}-"))
-                        && p.extension().is_some_and(|e| e == "rlib")
-                })
-                .collect();
-            paths.sort_by_key(|p| fs::metadata(p).unwrap().modified().unwrap());
-            paths.pop().expect("Cargo must build fixture dependencies")
-        };
+        // This package's library uses every crate the fixtures need, so its
+        // newest build anchors each dependency choice below.
+        let anchor = newest_rlib(&deps, &env!("CARGO_PKG_NAME").replace('-', "_"));
         let output = std::env::temp_dir().join(format!("policy-ci-{name}-{}", std::process::id()));
-        let mut rustc =
-            std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
+        let mut rustc = rustc();
         rustc
             .args(["--edition=2021", "--crate-name", name])
             .arg(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("tests/support/{name}.rs")))
             .arg("-L")
             .arg(format!("dependency={}", deps.display()));
         for dependency in dependencies {
-            rustc
-                .arg("--extern")
-                .arg(format!("{dependency}={}", artifact(dependency).display()));
+            rustc.arg("--extern").arg(format!(
+                "{dependency}={}",
+                recorded_rlib(&deps, &anchor, dependency).display()
+            ));
         }
         let result = rustc.arg("-o").arg(&output).output().unwrap();
         assert!(
@@ -137,6 +125,124 @@ mod integration {
             String::from_utf8_lossy(&result.stderr)
         );
         output
+    }
+
+    fn rustc() -> std::process::Command {
+        std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
+    }
+
+    fn rlibs(deps: &Path, crate_name: &str) -> Vec<(PathBuf, String)> {
+        let prefix = format!("lib{crate_name}-");
+        fs::read_dir(deps)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter_map(|path| {
+                let hash = path
+                    .file_name()?
+                    .to_str()?
+                    .strip_prefix(&prefix)?
+                    .strip_suffix(".rlib")?
+                    .to_owned();
+                (!hash.is_empty() && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
+                    .then_some((path, hash))
+            })
+            .collect()
+    }
+
+    fn newest_rlib(deps: &Path, crate_name: &str) -> PathBuf {
+        rlibs(deps, crate_name)
+            .into_iter()
+            .map(|(path, _)| path)
+            .max_by_key(|path| fs::metadata(path).unwrap().modified().unwrap())
+            .unwrap_or_else(|| panic!("Cargo must build lib{crate_name} in {}", deps.display()))
+    }
+
+    // Cargo keeps the rlibs of every feature resolution it has built side by
+    // side, so the newest file of each crate can pair serde_json from one build
+    // with policy_contracts from another, each linked to its own serde_core.
+    // rustc records the file-name hash (-C extra-filename) of every crate in a
+    // library's dependency graph in that library's metadata and locates them by
+    // it; choosing each --extern from that record keeps a fixture on one build.
+    fn recorded_rlib(deps: &Path, anchor: &Path, crate_name: &str) -> PathBuf {
+        let record = fs::read(anchor).unwrap();
+        let mut recorded: Vec<_> = rlibs(deps, crate_name)
+            .into_iter()
+            .filter(|(_, hash)| {
+                let token = format!("-{hash}");
+                record
+                    .windows(token.len())
+                    .any(|window| window == token.as_bytes())
+            })
+            .map(|(path, _)| path)
+            .collect();
+        assert_eq!(
+            recorded.len(),
+            1,
+            "{} must record exactly one lib{crate_name} build in {}: {recorded:?}",
+            anchor.display(),
+            deps.display()
+        );
+        recorded.remove(0)
+    }
+
+    // Leftover rlibs of another feature resolution once made every compiled
+    // fixture fail with two serde_core builds: the newest serde_json was not the
+    // one the freshly rebuilt policy_contracts was linked against.
+    #[test]
+    fn fixture_dependencies_come_from_the_anchor_build_not_the_newest_file() {
+        let deps = tempfile::tempdir().unwrap();
+        let deps = deps.path();
+        fs::write(deps.join("leaf.rs"), "pub fn value() -> u8 { 1 }\n").unwrap();
+        fs::write(
+            deps.join("anchor.rs"),
+            "pub fn value() -> u8 { leaf::value() }\n",
+        )
+        .unwrap();
+        let compile = |crate_name: &str, hash: &str, externs: &[String]| {
+            let mut rustc = rustc();
+            rustc
+                .args([
+                    "--edition=2021",
+                    "--crate-type=rlib",
+                    "--crate-name",
+                    crate_name,
+                ])
+                .arg(format!("-Cmetadata={hash}"))
+                .arg(format!("-Cextra-filename=-{hash}"))
+                .arg("--out-dir")
+                .arg(deps)
+                .arg("-L")
+                .arg(format!("dependency={}", deps.display()));
+            for external in externs {
+                rustc.arg("--extern").arg(external);
+            }
+            let result = rustc
+                .arg(deps.join(format!("{crate_name}.rs")))
+                .output()
+                .unwrap();
+            assert!(
+                result.status.success(),
+                "{}",
+                String::from_utf8_lossy(&result.stderr)
+            );
+            deps.join(format!("lib{crate_name}-{hash}.rlib"))
+        };
+        let linked = compile("leaf", "0f1e2d3c4b5a6978", &[]);
+        let anchor = compile(
+            "anchor",
+            "1234567890abcdef",
+            &[format!("leaf={}", linked.display())],
+        );
+        let leftover = compile("leaf", "8796a5b4c3d2e1f0", &[]);
+        fs::File::options()
+            .write(true)
+            .open(&leftover)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600))
+            .unwrap();
+
+        assert_eq!(newest_rlib(deps, "leaf"), leftover);
+        assert_eq!(recorded_rlib(deps, &anchor, "leaf"), linked);
     }
 
     struct Fixture {

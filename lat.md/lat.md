@@ -11,7 +11,7 @@ short paths between the concepts an agent or maintainer needs to understand.
 - [[kernel]] — authorization rules anchored to the Rust symbols that enforce them
 - [[native-contracts]] — additive native v1 wire types, digest domains and conformance
 - [[tjerp]] — consumer-owned harness status and historical local acceptance records
-- [[github-tests]] — executable publication and adapter process regressions
+- [[github-tests]] — executable publication, adapter process regressions and compiled CI fixture dependencies
 - [[ci-gate]] — advisory CI and signed local evidence intake and scoped evaluation
 - [[structure-gates]] — measured Clippy limits and internal crate dependency directions
 
