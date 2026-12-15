@@ -184,6 +184,20 @@ mod integration {
     // both fixtures compile. Check the actual --extern paths, not just success.
     #[test]
     fn fixture_dependencies_come_from_the_active_cargo_build() {
+        // Match filenames independently of cargo_rlib's target-name lookup.
+        fn reported_path<'a>(artifacts: &'a [Value], name: &str) -> &'a str {
+            let prefix = format!("lib{name}-");
+            artifacts
+                .iter()
+                .flat_map(|event| event["filenames"].as_array().unwrap())
+                .filter_map(Value::as_str)
+                .find(|path| {
+                    let file = Path::new(path).file_name().unwrap().to_str().unwrap();
+                    file.starts_with(&prefix) && file.ends_with(".rlib")
+                })
+                .unwrap_or_else(|| panic!("Cargo did not report {prefix}*.rlib"))
+        }
+
         let target = tempfile::tempdir().unwrap();
         let build = || {
             let mut cargo = fixture_build();
@@ -203,8 +217,8 @@ mod integration {
             "serde_json/raw_value",
         ]));
         for name in ["policy_ci", "serde_json", "policy_contracts"] {
-            let active = cargo_rlib(&current, name);
-            let stale = cargo_rlib(&other, name);
+            let active = reported_path(&current, name);
+            let stale = reported_path(&other, name);
             assert_ne!(active, stale, "expected two builds of {name}");
             let modified = fs::metadata(active).unwrap().modified().unwrap();
             fs::File::options()
@@ -225,8 +239,7 @@ mod integration {
             let rustc = fixture_compiler(name, dependencies, &mut build());
             let args: Vec<_> = rustc.get_args().collect();
             for dependency in dependencies {
-                let path = cargo_rlib(&current, dependency);
-                let expected = format!("{dependency}={}", path.display());
+                let expected = format!("{dependency}={}", reported_path(&current, dependency));
                 assert!(
                     args.windows(2)
                         .any(|pair| pair[0] == "--extern" && pair[1] == expected.as_str()),

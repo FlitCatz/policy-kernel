@@ -39,4 +39,5 @@ search directory, including when Cargo reuses a cached build.
 `fixture_dependencies_come_from_the_active_cargo_build` builds a second variant
 with `serde_json/raw_value` in a private target directory. It makes that
 variant's libraries newer, including `libpolicy_ci`, and compares both fixtures'
-`--extern` arguments with the original Cargo paths.
+`--extern` arguments with the original Cargo `filenames` by crate filename,
+independently of the compiler helper's target-name lookup.
