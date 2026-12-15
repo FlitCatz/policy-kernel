@@ -11,6 +11,7 @@ use std::{cell::Cell, collections::BTreeMap, fs, io::Write, path::Path};
 use yaml_rust2::{Yaml, YamlLoader};
 
 mod contextual;
+mod fixture_refresh;
 mod local_contextual;
 
 const BASE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

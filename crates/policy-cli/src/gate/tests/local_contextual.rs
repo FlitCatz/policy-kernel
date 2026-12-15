@@ -6,6 +6,13 @@ use policy_native_contracts::{
 };
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 
+use super::fixture_refresh::Recorded;
+
+const CONTEXTUAL_SIGNATURES: Recorded = Recorded::new(
+    "gate-local-contextual-signatures.json",
+    include_str!("../../../tests/fixtures/gate-local-contextual-signatures.json"),
+);
+
 // Canonical scope-template digest of the document below and the existing
 // fixture's requirements, 3600-second maximum age, and local_advisory mode.
 const APPROVED: &str = "e468cba5135e75418819eef4052a1f649af6d386f4fc8d2e9f0d708a77e33483";
@@ -91,18 +98,14 @@ impl Run {
         case: &str,
         customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
     ) -> LocalFixture {
-        self.signed_with_fixture(
-            case,
-            customize,
-            include_str!("../../../tests/fixtures/gate-local-contextual-signatures.json"),
-        )
+        self.signed_with_fixture(case, customize, CONTEXTUAL_SIGNATURES)
     }
 
     fn signed_with_fixture(
         self,
         case: &str,
         customize: impl FnOnce(&mut Value, &mut Value, &mut Value),
-        signatures: &str,
+        signatures: Recorded,
     ) -> LocalFixture {
         let context = self.context;
         let mut fixture = LocalFixture::new();
@@ -167,9 +170,8 @@ impl Run {
         run["completed_at"] = json!(self.completed);
         run["attested_at"] = json!(self.completed);
         // Recorded software FIDO fixture signatures exercise verification without a device.
-        let recorded: Value = serde_json::from_str(signatures).unwrap();
-        let signature = recorded["signatures"][case].as_str().unwrap();
-        fixture.github.signers = Some(recorded["signers"].as_str().unwrap().into());
+        let (signature, signers) = signatures.signature_for(case, &statement);
+        fixture.github.signers = Some(signers);
         fixture.write("expected.json", &expected);
         fixture.write("observations.json", &observations);
         fixture.write(
@@ -232,8 +234,10 @@ fn one_approved_template_accepts_two_signed_pr_contexts() {
     assert_ne!(filled[0], filled[1]);
 }
 
-const SPLIT_BINDINGS_SIGNATURES: &str =
-    include_str!("../../../tests/fixtures/gate-local-bindings-signatures.json");
+const SPLIT_BINDINGS_SIGNATURES: Recorded = Recorded::new(
+    "gate-local-bindings-signatures.json",
+    include_str!("../../../tests/fixtures/gate-local-bindings-signatures.json"),
+);
 
 #[test]
 fn signed_local_run_cannot_use_the_ci_alternative_when_bindings_are_split() {
@@ -324,7 +328,7 @@ fn fixed_local_bindings_skip_inventory_needed_by_the_ci_template() {
 
 fn signed_fixed_ci_claim(
     case: &str,
-    signatures: &str,
+    signatures: Recorded,
     configure: impl FnOnce(&mut Value),
 ) -> LocalFixture {
     let mut run = Run::new(FIRST);
@@ -355,7 +359,10 @@ fn signed_fixed_ci_claim(
 fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
     let fixture = signed_fixed_ci_claim(
         "ci-fixed",
-        include_str!("../../../tests/fixtures/gate-local-fixed-mismatch-signatures.json"),
+        Recorded::new(
+            "gate-local-fixed-mismatch-signatures.json",
+            include_str!("../../../tests/fixtures/gate-local-fixed-mismatch-signatures.json"),
+        ),
         |_| {},
     );
     let (report, trees, _) = evaluate_tree(&fixture, &tree_response(FIRST));
@@ -373,7 +380,10 @@ fn gate_rejects_a_signed_ci_fixed_binding_before_local_coverage() {
 fn required_local_check_uses_its_own_fixed_override_after_template_approval() {
     let fixture = signed_fixed_ci_claim(
         "shared-fixed-id",
-        include_str!("../../../tests/fixtures/gate-local-fixed-coverage-signatures.json"),
+        Recorded::new(
+            "gate-local-fixed-coverage-signatures.json",
+            include_str!("../../../tests/fixtures/gate-local-fixed-coverage-signatures.json"),
+        ),
         |policy| {
             // The second listed check shares the fixed ID and still uses the CI value.
             let mut second = policy["checks"][0]["source"].clone();
