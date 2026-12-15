@@ -27,16 +27,16 @@ result if the expected Timeout is absent. Production error semantics are unchang
 
 ## Compiled CI fixture dependencies
 
-policy-ci compiles its fake `gh` and attester fixtures with rustc from Cargo's deps folder, taking each `--extern` from the build its own newest library rlib records.
+The fake `gh` and attester fixtures use the exact dependency paths Cargo reports for a locked, offline build of the `policy-ci` library.
 
-Cargo keeps the rlibs of every feature resolution it has built side by side.
-Picking the newest file per crate once paired a leftover `serde_json` with a
-freshly rebuilt `policy_contracts` linked to another `serde_core` build, and
-every compiled fixture failed with E0277. In the
-[pre-merge CLI suite](../crates/policy-ci/tests/ci.rs), `compile_process_fixture`
-anchors on the package library that `newest_rlib` finds, and `recorded_rlib`
-keeps the one dependency file whose `-C extra-filename` hash the anchor's
-metadata records. rustc resolves the rest of the graph from that record by
-hash, so leftovers of another build are never linked.
-`fixture_dependencies_come_from_the_anchor_build_not_the_newest_file` compiles a
-newer leftover beside the linked build and checks that the record wins.
+Selecting rlibs by modification time can mix `serde_json` and `policy_contracts`
+linked to different `serde_core` builds. Even the newest `libpolicy_ci` can
+belong to a different feature selection. In the
+[pre-merge CLI suite](../crates/policy-ci/tests/ci.rs), `fixture_compiler`
+uses Cargo's `compiler-artifact` messages for each `--extern` and the dependency
+search directory, including when Cargo reuses a cached build.
+
+`fixture_dependencies_come_from_the_active_cargo_build` builds a second variant
+with `serde_json/raw_value` in a private target directory. It makes that
+variant's libraries newer, including `libpolicy_ci`, and compares both fixtures'
+`--extern` arguments with the original Cargo paths.
