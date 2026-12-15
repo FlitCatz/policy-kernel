@@ -251,7 +251,7 @@ local runs. The workflow does not publish a PR status, check run, or comment.
 
 Recorded signatures and GitHub responses exercise the same gate path as the CLI, including scope satisfaction, trust selection, revocation by registry removal and replay rejection.
 
-A verifier version change invalidates every recorded signature, because the signed result digest embeds the version. [[crates/policy-cli/src/gate/tests/fixture_refresh.rs#refresh_signed_local_fixtures]] re-signs the two signed-local documents with a fresh ephemeral key, and setting `POLICY_REFRESH_FIXTURE_SIGNATURES` makes each recorded-signature case re-sign its own statement and rewrite its fixture. The private keys are never written to the repository.
+A verifier version change invalidates every recorded signature, because the signed result digest embeds the version. [[crates/policy-cli/src/gate/tests/fixture_refresh.rs#refresh_signed_local_fixtures]] re-signs the two signed-local documents with a fresh ephemeral key, and setting `POLICY_REFRESH_FIXTURE_SIGNATURES` makes each recorded-signature case re-sign its statement. A fixture file is rewritten only after every case it records has been signed with one key, so a partial run leaves it unchanged. Private keys are never written to the repository.
 
 [[crates/policy-cli/src/gate/tests.rs#accepted_hardware_signature_uses_base_signers_and_reports_local_evidence]]
 asserts local readiness.

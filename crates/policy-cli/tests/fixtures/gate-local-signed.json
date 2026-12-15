@@ -3,7 +3,7 @@
     "signature": {
       "format": "sshsig",
       "runner_id": "runner-test",
-      "value": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgLWsmxoRsQ4TEkNnJeKkm3NFhVky3L0nohFKgt5nfmQoAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMM4CKM5H7KgL5uoJrOy/OeXaYOiTPCy7fxyHF/N8sO6h3Rginbe86V76iLYyh/de92JIkwsIzncEih5xqSlzQYBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      "value": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgVK6sJiMqE7QiK0a/+enZrtB53rmA1vr/9N/NAwCDy9kAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLXLLAJJM+iSo4d3jKWAi1P0sumtg638bJtZHweylI8lByZSWoaP2aDtLjtJ8Jug4kGvI9+AEahGchZeQmAtAgYBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
     },
     "statement": {
       "policy_sha256": "431089f1393a89e01d5108ce5025d897b156c39353c42bd4223343b87620230a",
@@ -197,7 +197,7 @@
     "signature": {
       "format": "sshsig",
       "runner_id": "runner-test",
-      "value": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgLWsmxoRsQ4TEkNnJeKkm3NFhVky3L0nohFKgt5nfmQoAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKzYjhBOoDAFKx60PLBO/PFvNUz1YuMvTYIHQ6ekMpkr84EQ0hV7+dUu1okAto625mJvDvnZn8+4xKyamnKb/w4AAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      "value": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgVK6sJiMqE7QiK0a/+enZrtB53rmA1vr/9N/NAwCDy9kAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNmtR3uRirAe3opfMe+kaN5PZXQvBpTvwe3dh+Slj86DD0vxUuSONin9VLBa4/1JVIKOsz0lXu0EN8MFpyem1gkAAAAAAQ==\n-----END SSH SIGNATURE-----\n"
     },
     "statement": {
       "policy_sha256": "431089f1393a89e01d5108ce5025d897b156c39353c42bd4223343b87620230a",
@@ -675,5 +675,5 @@
       }
     }
   },
-  "signers": "runner-test namespaces=\"policy-kernel/gate-local-attestation/v1\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIC1rJsaEbEOExJDZyXipJtzRYVZMty9J6IRSoLeZ35kKAAAAC3NzaDpmaXh0dXJl\n"
+  "signers": "runner-test namespaces=\"policy-kernel/gate-local-attestation/v1\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIFSurCYjKhO0IitGv/np2a7Qed65gNb6//TfzQMAg8vZAAAAC3NzaDpmaXh0dXJl\n"
 }

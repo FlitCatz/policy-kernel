@@ -1,6 +1,6 @@
 {
   "signatures": {
-    "shared-fixed-id": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAg6ejx+f/xThKySYe71yszg+PDYLLO77N+wW/ywwVO4HcAAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMrV0zlFt0zKr4zCewbbISs2DwK7nQO6ZvPPIU7WknM87ztVf2I8mU6KIyvbcx1Mi6JEMtLtHvYMDxBrIVzY3AQBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+    "shared-fixed-id": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAFEAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgXJ2I3kjhTnhJzPy90bs0DPOF72FNAomzaiWI1wCyXs4AAAALc3NoOmZpeHR1cmUAAAAncG9saWN5LWtlcm5lbC9nYXRlLWxvY2FsLWF0dGVzdGF0aW9uL3YxAAAAAAAAAAZzaGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFdlDR2mX/3dGIce04YSM7DpVWJ2f4uyTUE2mAyrKmWZijsLfJIG2DgSl9/sT0aqbN6juy3lYl2P+sEGx3UXOwkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
   },
-  "signers": "runner-test namespaces=\"policy-kernel/gate-local-attestation/v1\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIOno8fn/8U4SskmHu9crM4Pjw2Cyzu+zfsFv8sMFTuB3AAAAC3NzaDpmaXh0dXJl\n"
+  "signers": "runner-test namespaces=\"policy-kernel/gate-local-attestation/v1\" sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIFydiN5I4U54Scz8vdG7NAzzhe9hTQKJs2oliNcAsl7OAAAAC3NzaDpmaXh0dXJl\n"
 }

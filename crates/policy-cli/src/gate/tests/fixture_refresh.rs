@@ -6,32 +6,35 @@
 //! - `refresh_signed_local_fixtures` (ignored) re-signs `gate-local-signed.json`
 //!   and `gate-local-variants.json` from their stored statements.
 //! - With `POLICY_REFRESH_FIXTURE_SIGNATURES` set, each recorded-signature test
-//!   signs the statement it builds and rewrites its fixture. Run the whole gate
-//!   suite that way once, then run it again without the variable.
+//!   signs the statement it builds and stages it. A fixture file is rewritten
+//!   only when every case it records has been staged, so a partial run leaves
+//!   the file unchanged and never mixes keys.
 //!
-//! Each fixture file gets one fresh Ed25519 key, held only in this process and
-//! removed when it exits. Only the public registry line is written to a fixture.
-//! The sshsig construction mirrors `crates/policy-ci/tests/support/local_signing.rs`.
+//! Each fixture file gets one fresh Ed25519 key, held only in this process. Only
+//! the public registry line is written to a fixture. The signature construction
+//! is the software-key helper that `policy-ci` tests share, included by path.
+
+#[path = "../../../../policy-ci/tests/support/local_signing.rs"]
+mod local_signing;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+use local_signing::{SoftwareKey, SK};
 use policy_core::canonical_json;
 use policy_local_attest::GateStatement;
 use policy_native_contracts::ExpectedScopeV1;
 use policy_native_verifier::{evaluate_scope, ImportedObservationsV1};
 use serde_json::{json, Value};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
-    sync::{Mutex, OnceLock},
+    process::Command,
+    sync::Mutex,
 };
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
 const REFRESH_ENV: &str = "POLICY_REFRESH_FIXTURE_SIGNATURES";
 const GATE_NAMESPACE: &str = "policy-kernel/gate-local-attestation/v1";
-const OTHER_NAMESPACE: &str = "policy-kernel/local-runner-attestation/v1";
-const SK: &str = "sk-ssh-ed25519@openssh.com";
 const APPLICATION: &[u8] = b"ssh:fixture";
 const USER_PRESENCE: u8 = 0x01;
 
@@ -42,6 +45,16 @@ pub(super) struct Recorded {
     text: &'static str,
 }
 
+/// One fixture file's staging: its key lives until the file is written, then is dropped.
+/// Completed files keep only their signed payloads and signatures, never a key.
+struct Staged {
+    signer: Option<Signer>,
+    registry: String,
+    cases: BTreeMap<String, (Vec<u8>, String)>,
+}
+
+static STAGED: Mutex<BTreeMap<&'static str, Staged>> = Mutex::new(BTreeMap::new());
+
 impl Recorded {
     pub(super) const fn new(file: &'static str, text: &'static str) -> Self {
         Self { file, text }
@@ -50,7 +63,8 @@ impl Recorded {
     /// The signature and signers line for one case.
     ///
     /// A normal run reads the recorded pair. A refresh run signs `statement` with
-    /// this file's key and rewrites the file's signers line and this case's signature.
+    /// this file's key, stages it, and rewrites the file once every recorded case
+    /// has been staged.
     pub(super) fn signature_for(&self, case: &str, statement: &Value) -> (String, String) {
         if std::env::var_os(REFRESH_ENV).is_none() {
             let recorded: Value = serde_json::from_str(self.text).unwrap();
@@ -59,20 +73,59 @@ impl Recorded {
                 recorded["signers"].as_str().unwrap().into(),
             );
         }
-        let mut signers = SIGNERS.get_or_init(Default::default).lock().unwrap();
-        let signer = signers.entry(self.file).or_insert_with(Signer::new);
-        let signature = signer.sign_statement(statement, USER_PRESENCE, GATE_NAMESPACE);
-        let registry = signer.registry_line(GATE_NAMESPACE);
-        let mut document = read(self.file);
-        document["signers"] = json!(registry);
-        document["signatures"][case] = json!(signature);
-        write(self.file, &document);
-        (signature, registry)
+        let recorded: Value = serde_json::from_str(self.text).unwrap();
+        let cases: BTreeSet<String> = recorded["signatures"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
+        assert!(
+            cases.contains(case),
+            "{case} is not a case recorded in {}",
+            self.file
+        );
+        let payload = gate_payload(statement);
+        let mut staged = STAGED.lock().unwrap();
+        let entry = staged.entry(self.file).or_insert_with(|| Staged {
+            signer: Some(Signer::new()),
+            registry: String::new(),
+            cases: BTreeMap::new(),
+        });
+        // A case that a second test builds again reuses its signature when the statement
+        // is the same. Its file is already complete, so no key is needed.
+        if let Some((staged_payload, signature)) = entry.cases.get(case) {
+            assert_eq!(
+                staged_payload, &payload,
+                "{case} builds two different statements in {}",
+                self.file
+            );
+            return (signature.clone(), entry.registry.clone());
+        }
+        let signer = entry
+            .signer
+            .as_ref()
+            .expect("a file without a staged key has every recorded case");
+        let signature = signer.sign(&payload, USER_PRESENCE, GATE_NAMESPACE);
+        entry.registry = signer.registry_line(GATE_NAMESPACE);
+        entry
+            .cases
+            .insert(case.into(), (payload, signature.clone()));
+        if entry.cases.keys().eq(cases.iter()) {
+            let signatures: BTreeMap<&String, &String> = entry
+                .cases
+                .iter()
+                .map(|(name, (_, value))| (name, value))
+                .collect();
+            let mut document = read(self.file);
+            document["signers"] = json!(entry.registry);
+            document["signatures"] = json!(signatures);
+            write(self.file, &document);
+            entry.signer = None;
+        }
+        (signature, entry.registry.clone())
     }
 }
-
-/// One ephemeral key per fixture file, shared by the cases that file records.
-static SIGNERS: OnceLock<Mutex<BTreeMap<&'static str, Signer>>> = OnceLock::new();
 
 /// Ephemeral signer: its private key lives only in `dir`, removed on drop.
 struct Signer {
@@ -80,43 +133,22 @@ struct Signer {
     blob: Vec<u8>,
 }
 
-fn string(bytes: &[u8]) -> Vec<u8> {
-    let mut out = (bytes.len() as u32).to_be_bytes().to_vec();
-    out.extend(bytes);
-    out
-}
-
-fn openssl_program() -> String {
-    std::env::var("POLICY_TEST_OPENSSL").unwrap_or_else(|_| "openssl".into())
-}
-
-fn openssl_stdout(dir: &Path, args: &[&str], input: &Path) -> Vec<u8> {
-    let output = Command::new(openssl_program())
-        .args(args)
-        .arg(input)
-        .current_dir(dir)
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    output.stdout
+fn openssl_program() -> PathBuf {
+    PathBuf::from(std::env::var("POLICY_TEST_OPENSSL").unwrap_or_else(|_| "openssl".into()))
 }
 
 impl Signer {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
+        let openssl = openssl_program();
         let key = dir.path().join("local.key");
-        let status = Command::new(openssl_program())
+        let status = Command::new(&openssl)
             .args(["genpkey", "-algorithm", "ED25519", "-out"])
             .arg(&key)
             .status()
             .unwrap();
         assert!(status.success());
-        let der = Command::new(openssl_program())
+        let der = Command::new(&openssl)
             .args(["pkey", "-in"])
             .arg(&key)
             .args(["-pubout", "-outform", "DER"])
@@ -124,14 +156,10 @@ impl Signer {
             .unwrap()
             .stdout;
         let public = &der[der.len() - 32..];
-        let mut blob = string(SK.as_bytes());
-        blob.extend(string(public));
-        blob.extend(string(APPLICATION));
+        let mut blob = local_signing::string(SK.as_bytes());
+        blob.extend(local_signing::string(public));
+        blob.extend(local_signing::string(APPLICATION));
         Self { dir, blob }
-    }
-
-    fn key(&self) -> PathBuf {
-        self.dir.path().join("local.key")
     }
 
     /// The registry line the gate reads, with the same shape as the recorded fixtures.
@@ -143,59 +171,24 @@ impl Signer {
     }
 
     fn sign(&self, payload: &[u8], flags: u8, namespace: &str) -> String {
-        let work = self.dir.path();
-        let input = work.join("input");
-        fs::write(&input, payload).unwrap();
-        let hash = openssl_stdout(work, &["dgst", "-sha512", "-binary"], &input);
-        let mut message = b"SSHSIG".to_vec();
-        message.extend(string(namespace.as_bytes()));
-        message.extend(string(b""));
-        message.extend(string(b"sha512"));
-        message.extend(string(&hash));
-
-        fs::write(&input, APPLICATION).unwrap();
-        let mut fido = openssl_stdout(work, &["dgst", "-sha256", "-binary"], &input);
-        fido.push(flags);
-        fido.extend(1u32.to_be_bytes());
-        fs::write(&input, &message).unwrap();
-        fido.extend(openssl_stdout(
-            work,
-            &["dgst", "-sha256", "-binary"],
-            &input,
-        ));
-        fs::write(&input, &fido).unwrap();
-        let signature = Command::new(openssl_program())
-            .args(["pkeyutl", "-sign", "-rawin", "-inkey"])
-            .arg(self.key())
-            .arg("-in")
-            .arg(&input)
-            .output()
-            .unwrap();
-        assert!(signature.status.success());
-
-        let mut inner = string(SK.as_bytes());
-        inner.extend(string(&signature.stdout));
-        inner.push(flags);
-        inner.extend(1u32.to_be_bytes());
-
-        let mut outer = b"SSHSIG".to_vec();
-        outer.extend(1u32.to_be_bytes());
-        outer.extend(string(&self.blob));
-        outer.extend(string(namespace.as_bytes()));
-        outer.extend(string(b""));
-        outer.extend(string(b"sha512"));
-        outer.extend(string(&inner));
-        format!(
-            "-----BEGIN SSH SIGNATURE-----\n{}\n-----END SSH SIGNATURE-----\n",
-            STANDARD.encode(outer)
-        )
+        let openssl = openssl_program();
+        SoftwareKey {
+            openssl: &openssl,
+            root: self.dir.path(),
+            blob: &self.blob,
+        }
+        .sign(payload, flags, namespace)
     }
 
-    /// Sign the gate statement exactly as the gate canonicalizes it.
     fn sign_statement(&self, statement: &Value, flags: u8, namespace: &str) -> String {
-        let typed: GateStatement = serde_json::from_value(statement.clone()).unwrap();
-        self.sign(&canonical_json(&typed).unwrap(), flags, namespace)
+        self.sign(&gate_payload(statement), flags, namespace)
     }
+}
+
+/// The bytes the gate verifies a signature over: the statement in canonical form.
+fn gate_payload(statement: &Value) -> Vec<u8> {
+    let typed: GateStatement = serde_json::from_value(statement.clone()).unwrap();
+    canonical_json(&typed).unwrap()
 }
 
 fn read(name: &str) -> Value {
@@ -237,7 +230,7 @@ fn refresh_signed_local_fixtures() {
         json!(signer.sign_statement(&interval, USER_PRESENCE, GATE_NAMESPACE));
 
     variants["other_namespace_signature"] =
-        json!(signer.sign_statement(&main, USER_PRESENCE, OTHER_NAMESPACE));
+        json!(signer.sign_statement(&main, USER_PRESENCE, local_signing::NS));
 
     for case in variants["policies"].as_object_mut().unwrap().values_mut() {
         let mut statement = main.clone();
