@@ -477,6 +477,14 @@ entries; do not use `latest` or build from source on every run. Downloaded
 checksums detect byte corruption but do not independently authenticate the release
 publisher. Binary distribution does not promote observations or grant readiness.
 
+### v0.1.8 release notes
+
+- Add the opt-in `require_base_tip` gate policy field. When it is true, a PR
+  head that lacks the current base branch tip is `not ready`. It is false when
+  omitted, and v0.1.7 and earlier reject the field.
+- Refresh the signed local gate fixtures for this verifier version. Signed
+  local results from v0.1.7 no longer verify; sign again after upgrading.
+
 ### v0.1.7 release notes
 
 - Protect evidence producers and their indirect inputs with
