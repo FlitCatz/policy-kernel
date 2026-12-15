@@ -20,6 +20,24 @@ candidate run, workflow or action changes, and closed PRs also yield unknown.
 The final read must agree on PR state, head, reported base, independently
 resolved base tip, labels, and file count. Review reads are advisory.
 
+## Required base tip
+
+A base gate policy can set `require_base_tip`. A PR head that lacks the resolved base tip is then not ready, whatever its checks show. The field is off by default.
+
+The gate reads GitHub's
+[[crates/policy-cli/src/gate/github.rs#Comparison]] of the tip with the head and refuses one whose base or counts disagree,
+which yields unknown. The decision comes before the changed-file guards, CI and
+signed local evidence, so it also covers PRs those would leave unknown. The
+[gate guide](../docs/integrations/ci-gate.md#require-the-base-branch-tip)
+describes rollout: v0.1.7 rejects the field, and a published status does not
+follow later base pushes.
+
+[[crates/policy-cli/src/gate/tests.rs#a_head_without_the_required_base_tip_is_not_ready_before_ci_is_read]],
+[[crates/policy-cli/src/gate/tests.rs#a_head_containing_the_required_base_tip_keeps_the_check_verdict]],
+[[crates/policy-cli/src/gate/tests.rs#a_stale_head_passes_when_the_policy_leaves_the_base_tip_requirement_off]]
+and [[crates/policy-cli/src/gate/tests.rs#an_unconfirmed_base_comparison_is_unknown]]
+cover the switch.
+
 ## Protected producer paths
 
 The base gate policy protects producers and their indirect inputs with repository-relative globs. A matching change, including either side of a rename, yields unknown before reading CI or signed local evidence.

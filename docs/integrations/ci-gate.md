@@ -20,7 +20,7 @@ verdict. The gate publishes no check, status, or comment.
 | CLI line | Exit | Meaning |
 | --- | ---: | --- |
 | `ready: …` | 0 | Every required check has passing evidence. The line names the evidence classes used. |
-| `not ready: …` | 2 | The evidence is complete and a required check did not pass. |
+| `not ready: …` | 2 | The evidence is complete and a required check did not pass, or the head lacks a [required base tip](#require-the-base-branch-tip). |
 | `unknown: …` | 3 | The policy, scope, or evidence could not be established, or an observation became obsolete. |
 | CLI diagnostic | 64 | Invalid command arguments or failure to write the report. |
 
@@ -110,6 +110,33 @@ modification, deletion, or rename with either path matching the list or naming
 one of its literal parent directories yields `unknown` with the matching path in
 the reason. The same changed-file check applies before reading CI jobs or signed
 local runs.
+
+## Require the base branch tip
+
+Set the optional top-level `require_base_tip` to `true` in the gate policy to
+withhold readiness from a PR that is behind its base branch:
+
+```json
+"require_base_tip": true
+```
+
+The gate compares the base tip it resolved with the PR head through GitHub's
+commit comparison. A head that does not contain the tip yields `not ready`, and
+the line names the tip and the number of base commits the head lacks. The gate
+decides this before it reads the changed files, CI or signed local runs, so the
+report lists no checks. It applies even to a PR that would otherwise be
+`unknown`, such as one that edits a workflow. A head that contains the tip is
+evaluated as usual. A comparison that cannot be read or does not match the tip
+yields `unknown`.
+
+The field is `false` when omitted. v0.1.7 and earlier reject it, so every PR
+they evaluate under such a policy is `unknown`: update the binary that runs the
+gate before you add the field. As with other policy changes, the value at the
+base branch tip applies, not the one in the PR.
+
+The verdict describes the base tip at the time of the run, and a status you
+publish from it stays on the head commit when the base branch moves. To keep
+statuses current, run the gate again for open PRs after each base branch push.
 
 ## Signed local runs
 

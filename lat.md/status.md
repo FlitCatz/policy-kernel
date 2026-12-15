@@ -39,6 +39,7 @@ The v0.1.7 source adds configurable evidence producer guards, case-insensitive
 protection for producer and CI paths, shared native CI jobs, and contextual
 bindings for native CI evidence.
 Binary publication requires a version tag.
+The current source adds an opt-in [[ci-gate#Required base tip]] that v0.1.7 does not include.
 See [[native-contracts#Native command distribution]].
 
 `policy-cli evaluate-ratchet --rule FILE --observation FILE` exposes the existing
