@@ -56,6 +56,7 @@ struct Fixture {
     base_tip: Value,
     final_base_tip: Option<Value>,
     base_reads: Cell<u32>,
+    compare: Option<Value>,
     files: Value,
     reviews: Option<Value>,
     policy: Option<Value>,
@@ -99,6 +100,7 @@ impl Fixture {
             base_tip: data["base_tip"].clone(),
             final_base_tip: None,
             base_reads: Cell::new(0),
+            compare: None,
             files: data["files"].clone(),
             reviews: Some(data["reviews"].clone()),
             policy: Some(policy()),
@@ -144,6 +146,15 @@ impl Fixture {
                 self.files.clone()
             }
             "/pulls?state=open&head=owner%3Afeature&per_page=2" => json!([self.pull]),
+            path if path
+                == format!(
+                    "/compare/{}...{}?per_page=1&page=2",
+                    self.base_tip["object"]["sha"].as_str().unwrap(),
+                    self.pull["head"]["sha"].as_str().unwrap()
+                ) =>
+            {
+                self.compare.clone().ok_or("comparison unavailable")?
+            }
             "/git/ref/heads/main" => {
                 let read = self.base_reads.replace(self.base_reads.get() + 1);
                 if read == 0 {
@@ -2428,5 +2439,100 @@ fn own_gate_policy_withholds_readiness_for_producer_inputs() {
             format!("PR modifies a protected evidence producer path: {path}")
         );
         assert_eq!(fixture.run_reads.get(), 0, "{path}");
+    }
+}
+
+// Intent: "Require the base branch tip" in docs/integrations/ci-gate.md.
+fn base_tip_fixture(comparison: &str) -> Fixture {
+    let mut fixture = Fixture::new();
+    fixture.policy.as_mut().unwrap()["require_base_tip"] = json!(true);
+    fixture.compare = Some(recorded()[comparison].clone());
+    fixture
+}
+
+#[test]
+fn a_head_without_the_required_base_tip_is_not_ready_before_ci_is_read() {
+    // A workflow edit is otherwise unknown; a stale head stays not ready.
+    for file in ["src/lib.rs", ".github/workflows/ci.yml"] {
+        let mut fixture = base_tip_fixture("compare_behind");
+        fixture.files = json!([{"filename":file,"status":"modified"}]);
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::NotReady, "{report:?}");
+        assert_eq!(report.verdict.exit_code(), 2);
+        assert_eq!(
+            report.line(&report.reason),
+            format!("not ready: PR head does not contain the base branch tip {BASE} (behind by 2); update the branch")
+        );
+        assert!(report.checks.is_empty());
+        assert!(report.evidence_classes.is_empty());
+        assert_eq!(fixture.run_reads.get(), 0);
+    }
+}
+
+#[test]
+fn another_open_pr_on_the_head_branch_keeps_a_stale_head_not_ready() {
+    let fixture = base_tip_fixture("compare_behind");
+    let get = |route: &str| {
+        if route.contains("/pulls?state=open") {
+            let mut sibling = fixture.pull.clone();
+            sibling["id"] = json!(56);
+            sibling["number"] = json!(43);
+            return Ok(serde_json::to_vec(&json!([fixture.pull, sibling]))?);
+        }
+        fixture.response(route)
+    };
+    let report = evaluate(&get, "owner/repo", 42, PATH, &NOW);
+    assert_eq!(report.verdict, Verdict::NotReady, "{report:?}");
+    assert!(report.final_pull.is_some() && report.final_base_tip.is_some());
+}
+
+#[test]
+fn a_head_containing_the_required_base_tip_keeps_the_check_verdict() {
+    for (conclusion, verdict) in [
+        ("success", Verdict::Ready),
+        ("failure", Verdict::NotReady),
+        ("cancelled", Verdict::Unknown),
+    ] {
+        let mut fixture = base_tip_fixture("compare_current");
+        fixture.ci().jobs[0]["conclusion"] = json!(conclusion);
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, verdict, "{report:?}");
+        assert_eq!(report.checks.len(), 2, "{report:?}");
+    }
+}
+
+#[test]
+fn a_stale_head_passes_when_the_policy_leaves_the_base_tip_requirement_off() {
+    for setting in [None, Some(false)] {
+        let mut fixture = base_tip_fixture("compare_behind");
+        let policy = fixture.policy.as_mut().unwrap().as_object_mut().unwrap();
+        match setting {
+            Some(value) => policy.insert("require_base_tip".into(), json!(value)),
+            None => policy.remove("require_base_tip"),
+        };
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Ready, "{report:?}");
+    }
+}
+
+#[test]
+fn an_unconfirmed_base_comparison_is_unknown() {
+    let mut other_base = recorded()["compare_current"].clone();
+    other_base["base_commit"]["sha"] = json!(NEW_BASE);
+    let mut contradicts_count = recorded()["compare_current"].clone();
+    contradicts_count["behind_by"] = json!(2);
+    let mut contradicts_merge_base = recorded()["compare_behind"].clone();
+    contradicts_merge_base["behind_by"] = json!(0);
+    for comparison in [
+        None,
+        Some(other_base),
+        Some(contradicts_count),
+        Some(contradicts_merge_base),
+    ] {
+        let mut fixture = base_tip_fixture("compare_current");
+        fixture.compare = comparison;
+        let report = fixture.evaluate();
+        assert_eq!(report.verdict, Verdict::Unknown, "{report:?}");
+        assert!(report.checks.is_empty(), "{report:?}");
     }
 }

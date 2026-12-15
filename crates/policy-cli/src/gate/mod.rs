@@ -36,6 +36,9 @@ struct GatePolicy {
     local_attestation: Option<LocalPolicy>,
     #[serde(default, deserialize_with = "deserialize_protected_producer_paths")]
     protected_producer_paths: Vec<String>,
+    /// Off unless set, so an existing policy keeps its verdicts.
+    #[serde(default)]
+    require_base_tip: bool,
 }
 
 fn deserialize_protected_producer_paths<'de, D: Deserializer<'de>>(
@@ -281,7 +284,8 @@ impl Evidence<'_> {
             Err(error) => self.advisory_review_error = Some(error.to_string()),
         }
         let result = result.and_then(|verdict| {
-            if verdict != Verdict::Unknown {
+            // A verdict that read no check has no evidence to attribute to this PR.
+            if verdict != Verdict::Unknown && !self.checks.is_empty() {
                 api.require_unique_head(&pull)?;
             }
             Ok(verdict)
@@ -318,6 +322,17 @@ impl Evidence<'_> {
         let settings: GatePolicy = serde_json::from_slice(&policy_bytes)
             .map_err(|error| format!("invalid gate policy at base tip: {error}"))?;
         let checks = settings.validate()?;
+        // Ahead of the change guards and CI reads: no check result can make a
+        // head that lacks the base tip ready.
+        if settings.require_base_tip {
+            let behind = api.commits_behind(base_tip, &pull.head.sha)?;
+            if behind > 0 {
+                self.reason = format!(
+                    "PR head does not contain the base branch tip {base_tip} (behind by {behind}); update the branch"
+                );
+                return Ok(Verdict::NotReady);
+            }
+        }
         let paths = api.files(pull)?;
         if let Some(reason) = settings.change_guard_reason(&paths)? {
             self.changed_paths = Some(paths);

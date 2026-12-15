@@ -13,6 +13,16 @@
     "ref": "refs/heads/main",
     "object": {"type":"commit","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
   },
+  "compare_current": {
+    "base_commit": {"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    "merge_base_commit": {"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    "status": "ahead", "ahead_by": 3, "behind_by": 0
+  },
+  "compare_behind": {
+    "base_commit": {"sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    "merge_base_commit": {"sha":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
+    "status": "diverged", "ahead_by": 1, "behind_by": 2
+  },
   "files": [{"filename":"src/lib.rs","status":"modified"}],
   "reviews": [{"id": 10, "state": "CHANGES_REQUESTED", "user": {"login":"reviewer"}}],
   "run": {

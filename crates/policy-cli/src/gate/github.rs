@@ -169,6 +169,13 @@ struct GitObject {
 }
 
 #[derive(Debug, Deserialize)]
+struct Comparison {
+    base_commit: GitObject,
+    merge_base_commit: GitObject,
+    behind_by: u64,
+}
+
+#[derive(Debug, Deserialize)]
 struct GitTree {
     sha: CommitSha,
     truncated: bool,
@@ -332,6 +339,19 @@ impl<'a> GitHub<'a> {
             return Err("GitHub did not resolve the requested base branch to a commit".into());
         }
         Ok(reference.object.sha)
+    }
+
+    /// How many commits of `base_tip` the head lacks, or zero when it contains the tip.
+    pub fn commits_behind(&self, base_tip: &CommitSha, head: &CommitSha) -> Result<u64> {
+        // The second page leaves out the changed files and their patches, which
+        // can exceed the transport's size limit, and keeps the comparison fields.
+        let comparison: Comparison =
+            self.json(&format!("/compare/{base_tip}...{head}?per_page=1&page=2"))?;
+        let contains = &comparison.merge_base_commit.sha == base_tip;
+        if &comparison.base_commit.sha != base_tip || contains != (comparison.behind_by == 0) {
+            return Err("GitHub comparison does not match the base branch tip".into());
+        }
+        Ok(comparison.behind_by)
     }
 
     pub fn require_unique_head(&self, pull: &Pull) -> Result<()> {

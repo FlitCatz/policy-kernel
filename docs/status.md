@@ -132,6 +132,11 @@ adds configurable evidence producer guards, case-insensitive protection for
 producer and CI paths, shared native CI jobs, and contextual bindings for
 native CI evidence. Binary publication requires a version tag.
 
+The current source also accepts an opt-in
+[`require_base_tip`](integrations/ci-gate.md#require-the-base-branch-tip) gate
+policy field, which reports `not ready` for a PR head that lacks the base branch
+tip. The v0.1.7 source does not include it.
+
 ## Policy v4 local-runner contract
 
 The [policy schema](../schemas/policy.schema.json) accepts versions 1–5. V4

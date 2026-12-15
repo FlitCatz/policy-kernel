@@ -174,6 +174,10 @@ policy-cli gate --repo owner/repo --pr 42 --policy .policy-kernel/gate.json --ou
 
 On Unix, the advisory gate uses the caller's authenticated `gh`. It reads policy at the
 tip of the PR's base branch and uses v5 path and label rules to select checks.
+Set `require_base_tip` to `true` in that policy to report `not ready` for a PR
+head that does not contain the current base branch tip. It is off by default, and
+v0.1.7 and earlier reject the field. See
+[Require the base branch tip](docs/integrations/ci-gate.md#require-the-base-branch-tip).
 Native checks can share one CI job and artifact. The gate verifies the selected
 checks and any group member whose observations appear in the artifact.
 Native CI checks can bind commands and configuration to the PR base SHA,
@@ -193,7 +197,8 @@ identifies evidence classes and the report records advisory reviews.
 Use the [evidence branch and dispatch workflow](docs/integrations/local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)
 to deliver the signed run and read the advisory verdict in GitHub Actions.
 Use `protected_producer_paths` in the base gate policy to make changes to
-matching evidence producer paths yield `unknown` for the whole gate. Matching
+matching evidence producer paths yield `unknown` for the whole gate, unless the
+head already lacks a required base tip. Matching
 ignores case.
 Include indirect inputs such as configuration, lock files, and loaded scripts.
 [Gate policy and artifact contract](docs/integrations/ci-gate.md)
