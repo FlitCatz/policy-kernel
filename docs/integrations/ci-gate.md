@@ -58,6 +58,9 @@ Both forms map a required job's conclusion the same way. A job that concluded
 `failure` or `timed_out` yields `not ready`. A cancelled, skipped, neutral, or
 other unsuccessful job yields `unknown`.
 
+The run and changed-file rules below apply to a head that passes the
+[required base tip](#require-the-base-branch-tip), when the policy sets it.
+
 The gate selects the newest non-skipped `pull_request` run for each required
 workflow at the observed head. GitHub must link the run to this PR. GitHub does
 not link runs for a PR opened from a fork, so such a PR yields `unknown`. A head
@@ -68,7 +71,7 @@ gate checks that required jobs actually started during the latest attempt. Use a
 full rerun when evidence for carried-forward jobs is required. An unrelated job
 failure does not override the scoped checks.
 
-Changes under `.github/workflows/` or `.github/actions/` yield `unknown`,
+On such a head, changes under `.github/workflows/` or `.github/actions/` yield `unknown`,
 including a rename into or out of either directory. A changed path that names
 `.github`, `.github/workflows`, or `.github/actions` itself, such as a symbolic
 link, also yields `unknown`. These comparisons ignore case by the same rule as
@@ -100,7 +103,8 @@ This repository's [gate policy](../../.policy-kernel/gate.json) lists known
 inputs to the `verify` job, including the verifier source, workspace and member
 manifests, the lockfile, toolchain selection, the ignore files that the schema
 check reads, and Cargo, Clippy, rustfmt, dependency policy, and audit
-configuration. A match makes the whole gate `unknown`, even when `run-ci` also
+configuration. On a head that passes any required base tip, a match makes the
+whole gate `unknown`, even when `run-ci` also
 requires the `lat.md knowledge graph` check. Cargo dependency-update
 PRs from Dependabot get `unknown` because they change a protected manifest or
 lockfile.
@@ -108,7 +112,7 @@ lockfile.
 The gate uses the list at the tip of the PR's base branch. An addition,
 modification, deletion, or rename with either path matching the list or naming
 one of its literal parent directories yields `unknown` with the matching path in
-the reason. The same changed-file check applies before reading CI jobs or signed
+the reason, unless the head already lacks a required base tip. The same changed-file check applies before reading CI jobs or signed
 local runs.
 
 ## Require the base branch tip
@@ -125,7 +129,8 @@ commit comparison. A head that does not contain the tip yields `not ready`, and
 the line names the tip and the number of base commits the head lacks. The gate
 decides this before it reads the changed files, CI or signed local runs, so the
 report lists no checks. It applies even to a PR that would otherwise be
-`unknown`, such as one that edits a workflow. A head that contains the tip is
+`unknown`, such as one that edits a workflow or whose head branch has another
+open PR. A head that contains the tip is
 evaluated as usual. A comparison that cannot be read or does not match the tip
 yields `unknown`.
 

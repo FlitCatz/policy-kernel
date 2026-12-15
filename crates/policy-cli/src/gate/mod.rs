@@ -284,7 +284,8 @@ impl Evidence<'_> {
             Err(error) => self.advisory_review_error = Some(error.to_string()),
         }
         let result = result.and_then(|verdict| {
-            if verdict != Verdict::Unknown {
+            // A verdict that read no check has no evidence to attribute to this PR.
+            if verdict != Verdict::Unknown && !self.checks.is_empty() {
                 api.require_unique_head(&pull)?;
             }
             Ok(verdict)

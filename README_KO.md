@@ -178,7 +178,8 @@ CI는 `source.bindings`를 사용합니다.
 [증거 브랜치와 수동 실행 워크플로](docs/integrations/local-runner-signing.md#deliver-the-signed-run-through-an-evidence-branch)를
 사용해 서명된 실행을 전달하고 GitHub Actions에서 자문 판정을 확인할 수 있습니다.
 대상 브랜치의 gate 정책에 `protected_producer_paths`를 설정하면 해당 패턴과
-일치하는 증거 생성 경로가 변경된 PR은 gate 전체에서 `unknown`으로 판정합니다. 경로를 비교할 때
+일치하는 증거 생성 경로가 변경된 PR은 gate 전체에서 `unknown`으로 판정합니다. 다만
+`require_base_tip`을 켠 상태에서 head가 뒤처졌으면 `not ready`가 먼저입니다. 경로를 비교할 때
 대소문자를 구분하지 않습니다. 설정 파일, 의존성 잠금 파일, 불러오는 스크립트 등
 간접 입력도 포함하세요.
 [Gate 정책 및 아티팩트 계약](docs/integrations/ci-gate.md)

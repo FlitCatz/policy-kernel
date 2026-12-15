@@ -2442,8 +2442,7 @@ fn own_gate_policy_withholds_readiness_for_producer_inputs() {
     }
 }
 
-// Intent: the user's ask for a gate policy switch under which a PR whose head
-// lacks the base branch tip is not ready.
+// Intent: "Require the base branch tip" in docs/integrations/ci-gate.md.
 fn base_tip_fixture(comparison: &str) -> Fixture {
     let mut fixture = Fixture::new();
     fixture.policy.as_mut().unwrap()["require_base_tip"] = json!(true);
@@ -2468,6 +2467,23 @@ fn a_head_without_the_required_base_tip_is_not_ready_before_ci_is_read() {
         assert!(report.evidence_classes.is_empty());
         assert_eq!(fixture.run_reads.get(), 0);
     }
+}
+
+#[test]
+fn another_open_pr_on_the_head_branch_keeps_a_stale_head_not_ready() {
+    let fixture = base_tip_fixture("compare_behind");
+    let get = |route: &str| {
+        if route.contains("/pulls?state=open") {
+            let mut sibling = fixture.pull.clone();
+            sibling["id"] = json!(56);
+            sibling["number"] = json!(43);
+            return Ok(serde_json::to_vec(&json!([fixture.pull, sibling]))?);
+        }
+        fixture.response(route)
+    };
+    let report = evaluate(&get, "owner/repo", 42, PATH, &NOW);
+    assert_eq!(report.verdict, Verdict::NotReady, "{report:?}");
+    assert!(report.final_pull.is_some() && report.final_base_tip.is_some());
 }
 
 #[test]
