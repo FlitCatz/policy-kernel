@@ -92,8 +92,8 @@ impl Recorded {
             registry: String::new(),
             cases: BTreeMap::new(),
         });
-        // A case that a second test builds again reuses its signature when the statement
-        // is the same. Its file is already complete, so no key is needed.
+        // A case built again, by the same or another test, reuses the signature staged for
+        // it when the statement is the same, whether or not the file is complete yet.
         if let Some((staged_payload, signature)) = entry.cases.get(case) {
             assert_eq!(
                 staged_payload, &payload,
@@ -127,9 +127,11 @@ impl Recorded {
     }
 }
 
-/// Ephemeral signer: its private key lives only in `dir`, removed on drop.
+/// Ephemeral signer: the private key is held in memory only. Each signature writes
+/// it to a temporary folder that is removed when that signature returns, so a partial
+/// or failed run leaves no key file behind.
 struct Signer {
-    dir: tempfile::TempDir,
+    key: Vec<u8>,
     blob: Vec<u8>,
 }
 
@@ -141,16 +143,16 @@ impl Signer {
     fn new() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let openssl = openssl_program();
-        let key = dir.path().join("local.key");
+        let path = dir.path().join("local.key");
         let status = Command::new(&openssl)
             .args(["genpkey", "-algorithm", "ED25519", "-out"])
-            .arg(&key)
+            .arg(&path)
             .status()
             .unwrap();
         assert!(status.success());
         let der = Command::new(&openssl)
             .args(["pkey", "-in"])
-            .arg(&key)
+            .arg(&path)
             .args(["-pubout", "-outform", "DER"])
             .output()
             .unwrap()
@@ -159,7 +161,8 @@ impl Signer {
         let mut blob = local_signing::string(SK.as_bytes());
         blob.extend(local_signing::string(public));
         blob.extend(local_signing::string(APPLICATION));
-        Self { dir, blob }
+        let key = fs::read(&path).unwrap();
+        Self { key, blob }
     }
 
     /// The registry line the gate reads, with the same shape as the recorded fixtures.
@@ -172,9 +175,11 @@ impl Signer {
 
     fn sign(&self, payload: &[u8], flags: u8, namespace: &str) -> String {
         let openssl = openssl_program();
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("local.key"), &self.key).unwrap();
         SoftwareKey {
             openssl: &openssl,
-            root: self.dir.path(),
+            root: dir.path(),
             blob: &self.blob,
         }
         .sign(payload, flags, namespace)
