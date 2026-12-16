@@ -55,7 +55,7 @@ mod integration {
     use std::{
         fs,
         os::unix::fs::PermissionsExt,
-        path::PathBuf,
+        path::{Path, PathBuf},
         sync::{
             atomic::{AtomicU64, Ordering},
             OnceLock,
@@ -89,35 +89,81 @@ mod integration {
         }
     }
 
-    // Compile the Rust-only process fixture once, using the dependencies Cargo
-    // built for this integration test. It is not a production binary target.
     fn fake_gh() -> &'static PathBuf {
         static EXE: OnceLock<PathBuf> = OnceLock::new();
         EXE.get_or_init(|| compile_process_fixture("fake_gh", &["serde_json", "policy_contracts"]))
     }
 
     fn compile_process_fixture(name: &str, dependencies: &[&str]) -> PathBuf {
-        let deps = std::env::current_exe()
-            .unwrap()
-            .parent()
-            .unwrap()
-            .to_path_buf();
-        let artifact = |name: &str| {
-            let mut paths: Vec<_> = fs::read_dir(&deps)
-                .unwrap()
-                .map(|e| e.unwrap().path())
-                .filter(|p| {
-                    p.file_name()
-                        .unwrap()
-                        .to_string_lossy()
-                        .starts_with(&format!("lib{name}-"))
-                        && p.extension().is_some_and(|e| e == "rlib")
-                })
-                .collect();
-            paths.sort_by_key(|p| fs::metadata(p).unwrap().modified().unwrap());
-            paths.pop().expect("Cargo must build fixture dependencies")
-        };
         let output = std::env::temp_dir().join(format!("policy-ci-{name}-{}", std::process::id()));
+        let result = fixture_compiler(name, dependencies, &mut fixture_build())
+            .arg("-o")
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        output
+    }
+
+    fn fixture_build() -> std::process::Command {
+        let mut cargo = std::process::Command::new(env!("CARGO"));
+        cargo.args([
+            "build",
+            "--locked",
+            "--offline",
+            "--jobs=2",
+            "--message-format=json,json-render-diagnostics",
+            "-p",
+            "policy-ci",
+        ]);
+        cargo
+    }
+
+    fn cargo_artifacts(cargo: &mut std::process::Command) -> Vec<Value> {
+        let output = cargo.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{cargo:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output
+            .stdout
+            .split(|&byte| byte == b'\n')
+            .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+            .filter(|event| event["reason"] == "compiler-artifact")
+            .collect()
+    }
+
+    fn cargo_rlib<'a>(artifacts: &'a [Value], name: &str) -> &'a Path {
+        let mut paths = artifacts
+            .iter()
+            .filter(|event| event["target"]["name"] == name)
+            .flat_map(|event| event["filenames"].as_array().unwrap())
+            .filter_map(Value::as_str)
+            .filter(|path| path.ends_with(".rlib"));
+        let path = paths
+            .next()
+            .unwrap_or_else(|| panic!("Cargo did not report lib{name}"));
+        assert!(
+            paths.next().is_none(),
+            "multiple lib{name} builds in Cargo output"
+        );
+        Path::new(path)
+    }
+
+    fn fixture_compiler(
+        name: &str,
+        dependencies: &[&str],
+        cargo: &mut std::process::Command,
+    ) -> std::process::Command {
+        // A cached build can be older than every leftover in deps, including
+        // libpolicy_ci itself. Only Cargo knows the active feature resolution.
+        let artifacts = cargo_artifacts(cargo.arg("--lib"));
+        let deps = cargo_rlib(&artifacts, "serde_json").parent().unwrap();
         let mut rustc =
             std::process::Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()));
         rustc
@@ -126,17 +172,81 @@ mod integration {
             .arg("-L")
             .arg(format!("dependency={}", deps.display()));
         for dependency in dependencies {
-            rustc
-                .arg("--extern")
-                .arg(format!("{dependency}={}", artifact(dependency).display()));
+            rustc.arg("--extern").arg(format!(
+                "{dependency}={}",
+                cargo_rlib(&artifacts, dependency).display()
+            ));
         }
-        let result = rustc.arg("-o").arg(&output).output().unwrap();
-        assert!(
-            result.status.success(),
-            "{}",
-            String::from_utf8_lossy(&result.stderr)
-        );
-        output
+        rustc
+    }
+
+    // A newer, compatible feature build can hide a wrong selection even when
+    // both fixtures compile. Check the actual --extern paths, not just success.
+    #[test]
+    fn fixture_dependencies_come_from_the_active_cargo_build() {
+        // Match filenames independently of cargo_rlib's target-name lookup.
+        fn reported_path<'a>(artifacts: &'a [Value], name: &str) -> &'a str {
+            let prefix = format!("lib{name}-");
+            artifacts
+                .iter()
+                .flat_map(|event| event["filenames"].as_array().unwrap())
+                .filter_map(Value::as_str)
+                .find(|path| {
+                    let file = Path::new(path).file_name().unwrap().to_str().unwrap();
+                    file.starts_with(&prefix) && file.ends_with(".rlib")
+                })
+                .unwrap_or_else(|| panic!("Cargo did not report {prefix}*.rlib"))
+        }
+
+        let target = tempfile::tempdir().unwrap();
+        let build = || {
+            let mut cargo = fixture_build();
+            cargo
+                .arg("--target-dir")
+                .arg(target.path())
+                .env("CARGO_PROFILE_DEV_DEBUG", "0");
+            cargo
+        };
+        // Building the binary makes Cargo report the hashed policy_ci rlib
+        // in deps instead of the unversioned top-level library output.
+        let current = cargo_artifacts(build().args(["--bin", "policy-ci"]));
+        let other = cargo_artifacts(build().args([
+            "--bin",
+            "policy-ci",
+            "--features",
+            "serde_json/raw_value",
+        ]));
+        for name in ["policy_ci", "serde_json", "policy_contracts"] {
+            let active = reported_path(&current, name);
+            let stale = reported_path(&other, name);
+            assert_ne!(active, stale, "expected two builds of {name}");
+            let modified = fs::metadata(active).unwrap().modified().unwrap();
+            fs::File::options()
+                .write(true)
+                .open(stale)
+                .unwrap()
+                .set_modified(modified + std::time::Duration::from_secs(60))
+                .unwrap();
+            assert!(fs::metadata(stale).unwrap().modified().unwrap() > modified);
+        }
+        for (name, dependencies) in [
+            ("fake_gh", &["serde_json", "policy_contracts"][..]),
+            (
+                "attester_fixture",
+                &["serde_json", "policy_contracts", "base64"][..],
+            ),
+        ] {
+            let rustc = fixture_compiler(name, dependencies, &mut build());
+            let args: Vec<_> = rustc.get_args().collect();
+            for dependency in dependencies {
+                let expected = format!("{dependency}={}", reported_path(&current, dependency));
+                assert!(
+                    args.windows(2)
+                        .any(|pair| pair[0] == "--extern" && pair[1] == expected.as_str()),
+                    "{name} must use {expected}: {rustc:?}"
+                );
+            }
+        }
     }
 
     struct Fixture {
